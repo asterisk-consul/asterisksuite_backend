@@ -46,8 +46,16 @@ export class ProductsController {
     @Query('q') query = '',
     @Query('usage') usage?: string,
     @Query('limit') limit?: string,
+    @Query('categories') categories?: string,
+    @Query('tags') tags?: string,
   ) {
-    return this.service.search(query, usage, Number(limit) || 30);
+    return this.service.search(
+      query,
+      usage,
+      Number(limit) || 30,
+      categories?.split(',').filter(Boolean),
+      tags?.split(',').filter(Boolean),
+    );
   }
 
   @Get('summary/counts')

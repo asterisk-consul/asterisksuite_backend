@@ -2,6 +2,9 @@ import { Injectable } from '@nestjs/common';
 import { PrismaService } from '@/prisma/prisma.service';
 import { UpdateIntlOpsSettingsDto } from './dto/update-intl-ops-settings.dto';
 
+export const DEFAULT_CONTAINER_DESCRIPTION_PREFIX = 'Contenedor N°';
+export const DEFAULT_CONTAINER_DESCRIPTION_NEXT_NUMBER = 1;
+
 export const DEFAULT_CONTAINER_FIELDS: Record<string, boolean> = {
   container_number: true,
   container_type: true,
@@ -51,6 +54,8 @@ export class IntlOpsSettingsService {
         settings_key: 'default',
         container_fields: DEFAULT_CONTAINER_FIELDS,
         operation_fields: DEFAULT_OPERATION_FIELDS,
+        container_description_prefix: DEFAULT_CONTAINER_DESCRIPTION_PREFIX,
+        container_description_next_number: DEFAULT_CONTAINER_DESCRIPTION_NEXT_NUMBER,
       },
     });
     // Merge defaults para registros viejos que no tengan las claves nuevas
@@ -58,6 +63,8 @@ export class IntlOpsSettingsService {
       ...record,
       container_fields: { ...DEFAULT_CONTAINER_FIELDS, ...((record.container_fields as Record<string, boolean>) ?? {}) },
       operation_fields: { ...DEFAULT_OPERATION_FIELDS, ...((record.operation_fields as Record<string, boolean>) ?? {}) },
+      container_description_prefix: record.container_description_prefix ?? DEFAULT_CONTAINER_DESCRIPTION_PREFIX,
+      container_description_next_number: record.container_description_next_number ?? DEFAULT_CONTAINER_DESCRIPTION_NEXT_NUMBER,
     };
   }
 
@@ -69,6 +76,8 @@ export class IntlOpsSettingsService {
         ...(dto.operation_fields !== undefined && { operation_fields: dto.operation_fields }),
         ...(dto.operation_statuses !== undefined && { operation_statuses: dto.operation_statuses }),
         ...(dto.container_statuses !== undefined && { container_statuses: dto.container_statuses }),
+        ...(dto.container_description_prefix !== undefined && { container_description_prefix: dto.container_description_prefix }),
+        ...(dto.container_description_next_number !== undefined && { container_description_next_number: dto.container_description_next_number }),
         updated_by: userId,
       },
       create: {
@@ -77,6 +86,8 @@ export class IntlOpsSettingsService {
         operation_fields: dto.operation_fields ?? DEFAULT_OPERATION_FIELDS,
         operation_statuses: dto.operation_statuses ?? null,
         container_statuses: dto.container_statuses ?? null,
+        container_description_prefix: dto.container_description_prefix ?? DEFAULT_CONTAINER_DESCRIPTION_PREFIX,
+        container_description_next_number: dto.container_description_next_number ?? DEFAULT_CONTAINER_DESCRIPTION_NEXT_NUMBER,
         created_by: userId,
         updated_by: userId,
       },

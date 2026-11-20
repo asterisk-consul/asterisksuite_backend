@@ -65,6 +65,12 @@ export class CreateTaskBoardDto {
   @IsOptional()
   @IsBoolean()
   allow_task_timer?: boolean;
+
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(8)
+  task_timer_max_hours?: number;
 }
 
 export class CreateTaskDto {
@@ -202,6 +208,12 @@ export class UpdateTaskBoardSettingsDto {
   @IsOptional()
   @IsBoolean()
   allow_task_timer?: boolean;
+
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(8)
+  task_timer_max_hours?: number;
 }
 
 export class FinishTaskTimerDto {

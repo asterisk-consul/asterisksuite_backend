@@ -4,6 +4,10 @@ import { CreateContainerDto } from './dto/create-container.dto';
 import { UpdateContainerDto } from './dto/update-container.dto';
 import { DocumentsPurchasesService } from '@/modules/erp/documents-purchases/documents_purchases.service';
 import { registerInternationalPurchaseInTransit } from '../international-stock';
+import {
+  DEFAULT_CONTAINER_DESCRIPTION_NEXT_NUMBER,
+  DEFAULT_CONTAINER_DESCRIPTION_PREFIX,
+} from '../settings/settings.service';
 
 @Injectable()
 export class ContainersService {
@@ -41,10 +45,49 @@ export class ContainersService {
   }
 
   async create(operationId: string, dto: CreateContainerDto) {
-    const operation = await this.prisma.international_operations.findFirst({
+    const prisma = this.prisma;
+    return prisma.$transaction(async (tx) => {
+      const operation = await tx.international_operations.findFirst({
+        where: { id: operationId, deleted_at: null },
+        select: { id: true },
+      });
+      if (!operation) throw new NotFoundException('Operación no encontrada');
+
+      return this.createWithClient(tx, operationId, dto);
+    });
+  }
+
+  async createInTransaction(tx: any, operationId: string, dto: CreateContainerDto) {
+    const operation = await tx.international_operations.findFirst({
       where: { id: operationId, deleted_at: null },
+      select: { id: true },
     });
     if (!operation) throw new NotFoundException('Operación no encontrada');
+
+    return this.createWithClient(tx, operationId, dto);
+  }
+
+  private async createWithClient(client: any, operationId: string, dto: CreateContainerDto) {
+    const settings = await client.international_operation_settings.upsert({
+      where: { settings_key: 'default' },
+      update: {},
+      create: {
+        settings_key: 'default',
+        container_description_prefix: DEFAULT_CONTAINER_DESCRIPTION_PREFIX,
+        container_description_next_number: DEFAULT_CONTAINER_DESCRIPTION_NEXT_NUMBER,
+      },
+      select: { id: true },
+    });
+    const sequence = await client.international_operation_settings.update({
+      where: { id: settings.id },
+      data: { container_description_next_number: { increment: 1 } },
+      select: {
+        container_description_prefix: true,
+        container_description_next_number: true,
+      },
+    });
+    const suggestedDescription = `${sequence.container_description_prefix}${sequence.container_description_next_number - 1} - `;
+    const description = dto.description ?? suggestedDescription;
 
     // Crear almacén virtual "En Tránsito" para este contenedor
     const sanitized = (dto.container_number ?? 'SN')
@@ -54,12 +97,12 @@ export class ContainersService {
     let code = `TR-${sanitized}`;
     let counter = 1;
     while (
-      await this.prisma.warehouses.findFirst({ where: { code, deleted_at: null } })
+      await client.warehouses.findFirst({ where: { code, deleted_at: null } })
     ) {
       counter += 1;
       code = `TR-${sanitized}-${counter}`;
     }
-    const transitWarehouse = await this.prisma.warehouses.create({
+    const transitWarehouse = await client.warehouses.create({
       data: {
         name: `EN-TRÁNSITO-${dto.container_number ?? code}`,
         code,
@@ -68,10 +111,11 @@ export class ContainersService {
       },
     });
 
-    return this.prisma.international_containers.create({
+    return client.international_containers.create({
       data: {
         operation_id: operationId,
         container_number: dto.container_number,
+        description,
         container_type: dto.container_type ?? 'TWENTY_DV',
         seal_number: dto.seal_number,
         booking_number: dto.booking_number,
@@ -173,6 +217,7 @@ export class ContainersService {
         where: { id },
         data: {
         ...(dto.container_number && { container_number: dto.container_number }),
+        ...(dto.description !== undefined && { description: dto.description }),
         ...(dto.container_type && { container_type: dto.container_type }),
         ...(dto.seal_number !== undefined && { seal_number: dto.seal_number }),
         ...(dto.booking_number !== undefined && { booking_number: dto.booking_number }),

@@ -250,16 +250,68 @@ export class ProductsService {
       paginationEnabled ? this.prisma.products.count({ where }) : Promise.resolve(0),
     ]);
     if (!paginationEnabled) return items;
+
+    const entityPhotos = (this.prisma as any).entity_photos;
+    if (items.length && typeof entityPhotos?.findMany === 'function') {
+      const productIds = items.map((item: any) => item.id);
+      const photos = await entityPhotos.findMany({
+        where: {
+          entity_type: 'product',
+          entity_id: { in: productIds },
+          deleted_at: null,
+          photo_type: { in: ['frontal', 'default'] },
+          files: { is: { deleted_at: null } },
+        },
+        select: {
+          entity_id: true,
+          file_id: true,
+          photo_type: true,
+          created_at: true,
+          files: { select: { mime_type: true } },
+        },
+        orderBy: { created_at: 'desc' },
+        // El listado solo necesita una miniatura; limitar metadatos evita leer galerías completas.
+        take: productIds.length * 2,
+      });
+      const preferredPhotoByProduct = new Map<string, { fileId: string; priority: number }>();
+
+      for (const photo of photos) {
+        if (photo.files?.mime_type && !photo.files.mime_type.startsWith('image/')) continue;
+        const priority = photo.photo_type === 'frontal' ? 0 : 1;
+        const current = preferredPhotoByProduct.get(photo.entity_id);
+        if (!current || priority < current.priority) {
+          preferredPhotoByProduct.set(photo.entity_id, {
+            fileId: photo.file_id,
+            priority,
+          });
+        }
+      }
+
+      for (const item of items as any[]) {
+        const photo = preferredPhotoByProduct.get(item.id);
+        item.thumbnail_url = photo ? `/api/media/files/${photo.fileId}/thumb` : null;
+      }
+    }
+
     return {
       items,
       pagination: { page: safePage, pageSize: safePageSize, total, pageCount: Math.ceil(total / safePageSize) },
     };
   }
 
-  async search(query: string, usage?: string, requestedLimit = 30) {
+  async search(
+    query: string,
+    usage?: string,
+    requestedLimit = 30,
+    requestedCategoryIds: string[] = [],
+    requestedTagIds: string[] = [],
+  ) {
     const term = query.trim();
     if (term.length === 1) return [];
     const limit = Math.min(Math.max(requestedLimit, 1), 50);
+    const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+    const categoryIds = requestedCategoryIds.filter(id => uuidPattern.test(id));
+    const tagIds = requestedTagIds.filter(id => uuidPattern.test(id));
     const usageTypes = usage === 'sale'
       ? ['SALE', 'BOTH']
       : usage === 'purchase'
@@ -271,6 +323,16 @@ export class ProductsService {
         deleted_at: null,
         active: true,
         ...(usageTypes ? { usage_type: { in: usageTypes as any } } : {}),
+        ...(categoryIds.length ? {
+          product_categories: {
+            some: { category_id: { in: categoryIds }, deleted_at: null },
+          },
+        } : {}),
+        ...(tagIds.length ? {
+          product_tags: {
+            some: { tag_id: { in: tagIds }, deleted_at: null },
+          },
+        } : {}),
         ...(term ? {
           OR: [
             { sku: { contains: term, mode: 'insensitive' } },

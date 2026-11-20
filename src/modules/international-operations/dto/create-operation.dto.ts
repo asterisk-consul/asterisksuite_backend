@@ -1,6 +1,7 @@
-import { IsString, IsOptional, IsEnum, IsDateString, MaxLength, IsUUID } from 'class-validator';
-import { Transform } from 'class-transformer';
+import { IsString, IsOptional, IsEnum, IsDateString, MaxLength, IsUUID, ValidateNested } from 'class-validator';
+import { Transform, Type } from 'class-transformer';
 import { OperationType, TransportType, Incoterm } from '@/generated/prisma/enums';
+import { CreateContainerDto } from '../containers/dto/create-container.dto';
 
 export class CreateOperationDto {
   @IsOptional()
@@ -94,4 +95,9 @@ export class CreateOperationDto {
   @IsOptional()
   @IsString()
   notes?: string;
+
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => CreateContainerDto)
+  initial_container?: CreateContainerDto;
 }

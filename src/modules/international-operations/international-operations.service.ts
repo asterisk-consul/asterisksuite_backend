@@ -3,6 +3,7 @@ import { PrismaService } from '@/prisma/prisma.service';
 import { convertWithMarketRate, normalizeMarketRate } from '@/common/utils/currency-conversion';
 import { DocumentSequencesService } from '@/modules/erp/document-sequences/document-sequences.service';
 import { CreateOperationDto } from './dto/create-operation.dto';
+import { ContainersService } from './containers/containers.service';
 import { UpdateOperationDto } from './dto/update-operation.dto';
 import { AssociateQuoteDto } from './dto/associate-quote.dto';
 import { ConvertQuoteDto } from './dto/convert-quote.dto';
@@ -19,6 +20,7 @@ export class InternationalOperationsService {
     private db: PrismaService,
     private sequencesService: DocumentSequencesService,
     private purchases: DocumentsPurchasesService,
+    private containers: ContainersService,
   ) {}
 
   private get prisma() {
@@ -40,38 +42,48 @@ export class InternationalOperationsService {
     const year = new Date().getFullYear();
     const number = `IMP-${year}-${String(nextNumber).padStart(5, '0')}`;
 
-    return this.prisma.international_operations.create({
-      data: {
-        number,
-        name: dto.name,
-        operation_type: dto.operation_type ?? 'IMPORT',
-        transport_type: dto.transport_type ?? 'MARITIME',
-        status: 'PLANNED',
-        primary_supplier_id: dto.primary_supplier_id,
-        origin_country: dto.origin_country,
-        origin_location: dto.origin_location,
-        origin_location_id: dto.origin_location_id,
-        destination_country: dto.destination_country,
-        destination_location: dto.destination_location,
-        destination_location_id: dto.destination_location_id,
-        estimated_departure_date: dto.estimated_departure_date
-          ? new Date(dto.estimated_departure_date)
-          : null,
-        estimated_arrival_date: dto.estimated_arrival_date
-          ? new Date(dto.estimated_arrival_date)
-          : null,
-        currency_code: dto.currency_code,
-        incoterm: dto.incoterm,
-        responsible_user_id: dto.responsible_user_id,
-        customs_broker_op_number: dto.customs_broker_op_number,
-        sim_number: dto.sim_number,
-        supplier_purchase_order: dto.supplier_purchase_order,
-        notes: dto.notes,
-      },
-      include: {
-        primary_supplier: { select: { id: true, name: true, tax_id: true } },
-        containers: true,
-      },
+    return this.prisma.$transaction(async (tx) => {
+      const operation = await tx.international_operations.create({
+        data: {
+          number,
+          name: dto.name,
+          operation_type: dto.operation_type ?? 'IMPORT',
+          transport_type: dto.transport_type ?? 'MARITIME',
+          status: 'PLANNED',
+          primary_supplier_id: dto.primary_supplier_id,
+          origin_country: dto.origin_country,
+          origin_location: dto.origin_location,
+          origin_location_id: dto.origin_location_id,
+          destination_country: dto.destination_country,
+          destination_location: dto.destination_location,
+          destination_location_id: dto.destination_location_id,
+          estimated_departure_date: dto.estimated_departure_date
+            ? new Date(dto.estimated_departure_date)
+            : null,
+          estimated_arrival_date: dto.estimated_arrival_date
+            ? new Date(dto.estimated_arrival_date)
+            : null,
+          currency_code: dto.currency_code,
+          incoterm: dto.incoterm,
+          responsible_user_id: dto.responsible_user_id,
+          customs_broker_op_number: dto.customs_broker_op_number,
+          sim_number: dto.sim_number,
+          supplier_purchase_order: dto.supplier_purchase_order,
+          notes: dto.notes,
+        },
+      });
+
+      if (dto.initial_container) {
+        await this.containers.createInTransaction(tx, operation.id, dto.initial_container);
+      }
+
+      return tx.international_operations.findUnique({
+        where: { id: operation.id },
+        include: {
+          primary_supplier: { select: { id: true, name: true, tax_id: true } },
+          containers: true,
+        },
+      });
     });
   }
 

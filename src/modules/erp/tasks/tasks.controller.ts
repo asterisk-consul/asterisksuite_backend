@@ -147,6 +147,12 @@ export class TasksController {
     return this.service.resumeTaskTimer(user);
   }
 
+  @Patch('timer/continuation/confirm')
+  @RequirePermissions('tasks.update')
+  confirmTaskTimerContinuation(@CurrentUser() user: AuthUser) {
+    return this.service.confirmTaskTimerContinuation(user);
+  }
+
   @Post('timer/finish')
   @RequirePermissions('tasks.update')
   finishTaskTimer(@Body() dto: FinishTaskTimerDto, @CurrentUser() user: AuthUser) {

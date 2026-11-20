@@ -1526,6 +1526,7 @@ export const International_containersScalarFieldEnum = {
   id: 'id',
   operation_id: 'operation_id',
   container_number: 'container_number',
+  description: 'description',
   container_type: 'container_type',
   seal_number: 'seal_number',
   booking_number: 'booking_number',
@@ -1601,6 +1602,8 @@ export const International_operation_settingsScalarFieldEnum = {
   operation_fields: 'operation_fields',
   operation_statuses: 'operation_statuses',
   container_statuses: 'container_statuses',
+  container_description_prefix: 'container_description_prefix',
+  container_description_next_number: 'container_description_next_number',
   created_at: 'created_at',
   updated_at: 'updated_at',
   created_by: 'created_by',
@@ -3371,6 +3374,7 @@ export const Task_boardsScalarFieldEnum = {
   is_default: 'is_default',
   require_work_log_on_transition: 'require_work_log_on_transition',
   allow_task_timer: 'allow_task_timer',
+  task_timer_max_hours: 'task_timer_max_hours',
   active: 'active',
   created_at: 'created_at',
   updated_at: 'updated_at',
@@ -3496,6 +3500,7 @@ export const Task_active_timersScalarFieldEnum = {
   task_id: 'task_id',
   started_at: 'started_at',
   elapsed_seconds: 'elapsed_seconds',
+  continuation_confirmed_at: 'continuation_confirmed_at',
   created_at: 'created_at',
   updated_at: 'updated_at'
 } as const
