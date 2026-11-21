@@ -691,7 +691,10 @@ export class DocumentsPurchasesService {
       throw new BadRequestException('No se puede modificar un documento confirmado');
     }
 
-    if (doc.status === STATUS_CANCELLED) {
+    if (doc.status === getCancelledDocumentStatus(
+      doc.document_types?.category ?? '',
+      doc.document_types?.direction ?? -1,
+    )) {
       throw new BadRequestException('No se puede modificar un documento anulado');
     }
 
@@ -871,6 +874,15 @@ export class DocumentsPurchasesService {
     }
 
     await this.prisma.$transaction(async (tx) => {
+      if (
+        docCategory === 'QUOTE'
+        && Number(doc.document_types?.direction) === -1
+        && dto.status === getCancelledDocumentStatus(docCategory, -1)
+      ) {
+        await tx.$queryRaw`SELECT id FROM tenant.documents WHERE id = ${id}::uuid FOR UPDATE`;
+        await this.assertPurchaseQuoteCanBeCancelled(tx, id);
+      }
+
       if (items && totals) {
         await tx.document_item_taxes.deleteMany({
           where: {
@@ -1385,6 +1397,16 @@ export class DocumentsPurchasesService {
             document_types: { select: { code: true, description: true, category: true, direction: true } },
           },
           orderBy: { created_at: 'asc' },
+        },
+
+        international_operation_quotes: {
+          where: { deleted_at: null },
+          select: {
+            id: true,
+            operation_id: true,
+            container_id: true,
+            operation: { select: { id: true, number: true, name: true } },
+          },
         },
 
         orden_compra_doc: true,
@@ -2101,14 +2123,29 @@ export class DocumentsPurchasesService {
   // ─────────────────────────────────────────────
   // CANCEL
   // ─────────────────────────────────────────────
-  async cancel(id: string, userId: string) {
-    return this.prisma.$transaction(async (tx) => {
+  private async assertPurchaseQuoteCanBeCancelled(client: any, documentId: string) {
+    const association = await client.international_operation_quotes.findFirst({
+      where: { document_id: documentId, deleted_at: null },
+      select: { operation_id: true, container_id: true },
+    });
+    if (association) {
+      throw new BadRequestException(
+        'No se puede anular el presupuesto mientras siga asociado a una operación internacional. Desasocialo desde la operación; si generó una OC o factura, primero anulá y desasociá ese comprobante.',
+      );
+    }
+  }
+
+  async cancel(id: string, userId: string, transactionClient?: any) {
+    const cancelDocument = async (tx: any) => {
       await tx.$queryRaw`SELECT id FROM tenant.documents WHERE id = ${id}::uuid FOR UPDATE`;
       const doc = await this.findOne(id, tx);
       const cancelledStatus = getCancelledDocumentStatus(
         doc.document_types?.category ?? '',
         doc.document_types?.direction ?? -1,
       );
+      if (doc.document_types?.category === 'QUOTE' && Number(doc.document_types?.direction) === -1) {
+        await this.assertPurchaseQuoteCanBeCancelled(tx, id);
+      }
       const internationalLink = await tx.international_operation_documents.findFirst({ where: { document_id: id, container_id: { not: null } }, select: { container_id: true } });
       if (internationalLink?.container_id) await tx.$queryRaw`SELECT id FROM tenant.international_containers WHERE id = ${internationalLink.container_id}::uuid FOR UPDATE`;
 
@@ -2200,7 +2237,11 @@ export class DocumentsPurchasesService {
       }
 
       return tx.documents.findUnique({ where: { id } });
-    });
+    };
+
+    return transactionClient
+      ? cancelDocument(transactionClient)
+      : this.prisma.$transaction(cancelDocument);
   }
 
   // ─────────────────────────────────────────────
