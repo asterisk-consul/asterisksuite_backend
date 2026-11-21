@@ -198,6 +198,7 @@ model international_containers {
   id                       String          @id @default(uuid()) @db.Uuid
   operation_id             String          @db.Uuid
   container_number         String          @db.VarChar(50)
+    description              String?         @db.VarChar(255)
   container_type           ContainerType   @default(TWENTY_DV)
   seal_number              String?         @db.VarChar(50)
   booking_number           String?         @db.VarChar(50)
@@ -287,16 +288,18 @@ model international_operation_payments {
 }
 
 model international_operation_settings {
-  id                 String    @id @default(uuid()) @db.Uuid
-  settings_key       String    @unique @default("default") @db.VarChar(30)
-  container_fields   Json      @default("{}")
-  operation_fields   Json      @default("{}")
-  operation_statuses Json?
-  container_statuses Json?
-  created_at         DateTime  @default(now()) @db.Timestamp(6)
-  updated_at         DateTime? @updatedAt @db.Timestamp(6)
-  created_by         String?   @db.Uuid
-  updated_by         String?   @db.Uuid
+  id                                String    @id @default(uuid()) @db.Uuid
+  settings_key                      String    @unique @default("default") @db.VarChar(30)
+  container_fields                  Json      @default("{}")
+  operation_fields                  Json      @default("{}")
+  operation_statuses                Json?
+  container_statuses                Json?
+  container_description_prefix      String    @default("Contenedor N°") @db.VarChar(100)
+  container_description_next_number Int       @default(1)
+  created_at                        DateTime  @default(now()) @db.Timestamp(6)
+  updated_at                        DateTime? @updatedAt @db.Timestamp(6)
+  created_by                        String?   @db.Uuid
+  updated_by                        String?   @db.Uuid
 
   @@schema("tenant")
 }

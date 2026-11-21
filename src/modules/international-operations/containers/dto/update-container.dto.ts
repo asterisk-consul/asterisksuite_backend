@@ -9,6 +9,11 @@ export class UpdateContainerDto {
   container_number?: string;
 
   @IsOptional()
+  @IsString()
+  @MaxLength(255)
+  description?: string;
+
+  @IsOptional()
   @IsEnum(ContainerType)
   container_type?: ContainerType;
 

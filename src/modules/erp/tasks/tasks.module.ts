@@ -5,11 +5,12 @@ import { FilesModule } from '@/modules/logistica/media/files/files.module';
 import { NotificationsModule } from '@/modules/notifications/notifications.module';
 import { TasksController } from './tasks.controller';
 import { TasksService } from './tasks.service';
+import { TaskTimerScheduler } from './task-timer.scheduler';
 
 @Module({
   imports: [AccessControlModule, PrismaModule, FilesModule, NotificationsModule],
   controllers: [TasksController],
-  providers: [TasksService],
+  providers: [TasksService, TaskTimerScheduler],
   exports: [TasksService],
 })
 export class TasksModule {}

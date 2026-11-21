@@ -6,6 +6,7 @@ model task_boards {
   is_default                     Boolean              @default(false)
   require_work_log_on_transition Boolean              @default(false)
   allow_task_timer               Boolean              @default(false)
+  task_timer_max_hours           Int                  @default(8)
   active                         Boolean              @default(true)
   created_at                     DateTime             @default(now()) @db.Timestamp(6)
   updated_at                     DateTime             @updatedAt @db.Timestamp(6)
@@ -162,11 +163,13 @@ model task_active_timers {
   task_id         String    @db.Uuid
   started_at      DateTime? @db.Timestamp(6)
   elapsed_seconds Int       @default(0)
+  continuation_confirmed_at DateTime? @db.Timestamp(6)
   created_at      DateTime  @default(now()) @db.Timestamp(6)
   updated_at      DateTime  @default(now()) @updatedAt @db.Timestamp(6)
   task            tasks     @relation(fields: [task_id], references: [id], onDelete: Cascade)
 
   @@index([task_id])
+  @@index([started_at])
   @@schema("tenant")
 }
 

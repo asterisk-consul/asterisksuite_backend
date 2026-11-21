@@ -159,6 +159,25 @@ export class InternationalOperationsController {
     return this.operationsService.disassociateQuote(id, quoteId);
   }
 
+  @Post(':id/quotes/:quoteId/cancel-and-disassociate')
+  @RequirePermissions('international_operations.update')
+  async cancelAndDisassociateQuote(
+    @Param('id') id: string,
+    @Param('quoteId') quoteId: string,
+    @CurrentUser() user: AuthUser,
+    @Req() req: any,
+  ) {
+    const documentId = await this.operationsService.getQuoteDocumentId(id, quoteId);
+    await this.documentAccess.assertDocument(
+      user.id,
+      req['companyUserRole'] as string | undefined,
+      'purchases',
+      documentId,
+      'cancel',
+    );
+    return this.operationsService.cancelAndDisassociateQuote(id, quoteId, user.id);
+  }
+
   @Post(':id/containers')
   @RequirePermissions('international_operations.update')
   createContainer(@Param('id') id: string, @Body() dto: CreateContainerDto) {

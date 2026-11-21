@@ -3,13 +3,14 @@ import { PrismaService } from '@/prisma/prisma.service';
 import { convertWithMarketRate, normalizeMarketRate } from '@/common/utils/currency-conversion';
 import { DocumentSequencesService } from '@/modules/erp/document-sequences/document-sequences.service';
 import { CreateOperationDto } from './dto/create-operation.dto';
+import { ContainersService } from './containers/containers.service';
 import { UpdateOperationDto } from './dto/update-operation.dto';
 import { AssociateQuoteDto } from './dto/associate-quote.dto';
 import { ConvertQuoteDto } from './dto/convert-quote.dto';
 import { DocumentsPurchasesService } from '@/modules/erp/documents-purchases/documents_purchases.service';
 import { OperationStatus, InternationalExpenseType, QuoteStatus } from '@/generated/prisma/enums';
+import { getCancelledDocumentStatus } from '@/modules/erp/documents/types/document-statuses';
 import {
-  hasInternationalTransitMovements,
   receiveInternationalRemitoFromTransit,
   registerInternationalPurchaseInTransit,
 } from './international-stock';
@@ -20,6 +21,7 @@ export class InternationalOperationsService {
     private db: PrismaService,
     private sequencesService: DocumentSequencesService,
     private purchases: DocumentsPurchasesService,
+    private containers: ContainersService,
   ) {}
 
   private get prisma() {
@@ -41,38 +43,48 @@ export class InternationalOperationsService {
     const year = new Date().getFullYear();
     const number = `IMP-${year}-${String(nextNumber).padStart(5, '0')}`;
 
-    return this.prisma.international_operations.create({
-      data: {
-        number,
-        name: dto.name,
-        operation_type: dto.operation_type ?? 'IMPORT',
-        transport_type: dto.transport_type ?? 'MARITIME',
-        status: 'PLANNED',
-        primary_supplier_id: dto.primary_supplier_id,
-        origin_country: dto.origin_country,
-        origin_location: dto.origin_location,
-        origin_location_id: dto.origin_location_id,
-        destination_country: dto.destination_country,
-        destination_location: dto.destination_location,
-        destination_location_id: dto.destination_location_id,
-        estimated_departure_date: dto.estimated_departure_date
-          ? new Date(dto.estimated_departure_date)
-          : null,
-        estimated_arrival_date: dto.estimated_arrival_date
-          ? new Date(dto.estimated_arrival_date)
-          : null,
-        currency_code: dto.currency_code,
-        incoterm: dto.incoterm,
-        responsible_user_id: dto.responsible_user_id,
-        customs_broker_op_number: dto.customs_broker_op_number,
-        sim_number: dto.sim_number,
-        supplier_purchase_order: dto.supplier_purchase_order,
-        notes: dto.notes,
-      },
-      include: {
-        primary_supplier: { select: { id: true, name: true, tax_id: true } },
-        containers: true,
-      },
+    return this.prisma.$transaction(async (tx) => {
+      const operation = await tx.international_operations.create({
+        data: {
+          number,
+          name: dto.name,
+          operation_type: dto.operation_type ?? 'IMPORT',
+          transport_type: dto.transport_type ?? 'MARITIME',
+          status: 'PLANNED',
+          primary_supplier_id: dto.primary_supplier_id,
+          origin_country: dto.origin_country,
+          origin_location: dto.origin_location,
+          origin_location_id: dto.origin_location_id,
+          destination_country: dto.destination_country,
+          destination_location: dto.destination_location,
+          destination_location_id: dto.destination_location_id,
+          estimated_departure_date: dto.estimated_departure_date
+            ? new Date(dto.estimated_departure_date)
+            : null,
+          estimated_arrival_date: dto.estimated_arrival_date
+            ? new Date(dto.estimated_arrival_date)
+            : null,
+          currency_code: dto.currency_code,
+          incoterm: dto.incoterm,
+          responsible_user_id: dto.responsible_user_id,
+          customs_broker_op_number: dto.customs_broker_op_number,
+          sim_number: dto.sim_number,
+          supplier_purchase_order: dto.supplier_purchase_order,
+          notes: dto.notes,
+        },
+      });
+
+      if (dto.initial_container) {
+        await this.containers.createInTransaction(tx, operation.id, dto.initial_container);
+      }
+
+      return tx.international_operations.findUnique({
+        where: { id: operation.id },
+        include: {
+          primary_supplier: { select: { id: true, name: true, tax_id: true } },
+          containers: true,
+        },
+      });
     });
   }
 
@@ -177,7 +189,19 @@ export class InternationalOperationsService {
           where: { deleted_at: null },
           include: {
             container: { select: { id: true, container_number: true } },
-            converted_document: { select: { id: true, number: true, status: true, deleted_at: true, document_types: { select: { code: true, category: true } } } },
+            converted_document: {
+              select: {
+                id: true,
+                number: true,
+                status: true,
+                deleted_at: true,
+                document_types: { select: { code: true, category: true, direction: true } },
+                international_operation_docs: {
+                  where: { operation_id: id },
+                  select: { document_id: true },
+                },
+              },
+            },
             document: {
               include: {
                 document_types: { select: { code: true, description: true, category: true } },
@@ -727,21 +751,154 @@ export class InternationalOperationsService {
   }
 
   async disassociateDocument(operationId: string, documentId: string) {
-    await this.findOne(operationId);
+    return this.prisma.$transaction(async (tx) => {
+      const operation = await tx.international_operations.findFirst({
+        where: { id: operationId, deleted_at: null },
+        select: { id: true },
+      });
+      if (!operation) throw new NotFoundException('Operación no encontrada');
 
-    const existing = await this.prisma.international_operation_documents.findUnique({
-      where: { operation_id_document_id: { operation_id: operationId, document_id: documentId } },
-    });
-    if (!existing) {
-      throw new NotFoundException('El documento no está asociado a esta operación');
-    }
+      await tx.$queryRaw`SELECT id FROM tenant.international_operations WHERE id = ${operationId}::uuid FOR UPDATE`;
+      await tx.$queryRaw`SELECT operation_id FROM tenant.international_operation_documents WHERE operation_id = ${operationId}::uuid AND document_id = ${documentId}::uuid FOR UPDATE`;
 
-    if (await hasInternationalTransitMovements(this.prisma, documentId)) {
-      throw new BadRequestException('No se puede desasociar el documento porque ya generó movimientos de stock en tránsito');
-    }
+      const existing = await tx.international_operation_documents.findUnique({
+        where: { operation_id_document_id: { operation_id: operationId, document_id: documentId } },
+        include: {
+          document: {
+            select: {
+              id: true,
+              document_types: { select: { category: true, direction: true } },
+              parent_document: { select: { id: true, document_types: { select: { category: true } } } },
+            },
+          },
+        },
+      });
+      if (!existing) throw new NotFoundException('El documento ya no está asociado a esta operación');
+      if (existing.container_id) {
+        await tx.$queryRaw`SELECT id FROM tenant.international_containers WHERE id = ${existing.container_id}::uuid FOR UPDATE`;
+      }
 
-    return this.prisma.international_operation_documents.delete({
-      where: { operation_id_document_id: { operation_id: operationId, document_id: documentId } },
+      const category = existing.document.document_types?.category ?? '';
+      const direction = Number(existing.document.document_types?.direction ?? 0);
+      const rootDocumentId = category === 'INVOICE' && existing.document.parent_document?.document_types?.category === 'ORDER'
+        ? existing.document.parent_document.id
+        : documentId;
+      const family = await tx.documents.findMany({
+        where: {
+          deleted_at: null,
+          document_types: { direction: -1, category: { in: ['ORDER', 'INVOICE', 'REMITO'] } },
+          OR: [
+            { id: rootDocumentId },
+            { parent_document_id: rootDocumentId },
+            { parent_document: { parent_document_id: rootDocumentId } },
+          ],
+        },
+        select: { id: true },
+      });
+      const familyIds = [...new Set([documentId, ...family.map((doc) => doc.id)])];
+      const otherFamilyIds = familyIds.filter((id) => id !== documentId);
+
+      const transitMovements = await tx.warehouse_stock_movements.findMany({
+        where: {
+          reference_type: { in: ['intl_order_transit', 'intl_invoice_transit', 'intl_remito_receipt'] },
+          reference_id: { in: familyIds },
+          deleted_at: null,
+        },
+        select: {
+          id: true,
+          warehouse_id: true,
+          product_id: true,
+          direction: true,
+          quantity: true,
+          reference_id: true,
+          reference_type: true,
+          created_at: true,
+        },
+      });
+
+      const reversedTransitMovements: Array<{ id: string; product_id: string; quantity: unknown }> = [];
+      if (transitMovements.length) {
+        if (existing.expense_type === 'MERCHANDISE' && otherFamilyIds.length) {
+          const remainingFamilyLink = await tx.international_operation_documents.findFirst({
+            where: {
+              operation_id: operationId,
+              expense_type: 'MERCHANDISE',
+              document_id: { in: otherFamilyIds },
+            },
+            select: { document_id: true },
+          });
+          if (remainingFamilyLink) {
+            throw new BadRequestException('No se puede desasociar este documento mientras su OC o factura vinculada siga asociada a la operación. Desasociá primero el otro comprobante de la misma mercadería.');
+          }
+        }
+
+        const expectedReferenceType = category === 'ORDER' ? 'intl_order_transit' : 'intl_invoice_transit';
+        const onlyReversibleEntries = existing.expense_type === 'MERCHANDISE'
+          && direction === -1
+          && transitMovements.every((movement) =>
+            movement.reference_id === documentId
+            && movement.reference_type === expectedReferenceType
+            && movement.direction === 'IN',
+          );
+        if (!onlyReversibleEntries) {
+          throw new BadRequestException('El documento ya tiene movimientos de recepción u otros movimientos asociados. Revertí primero esos movimientos para poder desasociarlo sin alterar el stock.');
+        }
+
+        for (const movement of transitMovements) {
+          await tx.$queryRaw`SELECT id FROM tenant.warehouse_stock_movements WHERE id = ${movement.id}::uuid FOR UPDATE`;
+          await tx.$queryRaw`SELECT id FROM tenant.warehouse_stock WHERE warehouse_id = ${movement.warehouse_id}::uuid AND product_id = ${movement.product_id}::uuid FOR UPDATE`;
+
+          const stock = await tx.warehouse_stock.findUnique({
+            where: { warehouse_id_product_id: { warehouse_id: movement.warehouse_id, product_id: movement.product_id } },
+            select: { quantity: true, reserved_quantity: true, deleted_at: true },
+          });
+          if (!stock || stock.deleted_at || stock.quantity.lessThan(movement.quantity)) {
+            throw new BadRequestException('El stock de tránsito ya no contiene toda la cantidad del documento. Regularizá las salidas antes de desasociarlo.');
+          }
+
+          const remainingQuantity = stock.quantity.sub(movement.quantity);
+          if (remainingQuantity.lessThan(stock.reserved_quantity)) {
+            throw new BadRequestException('No se puede retirar este ingreso porque el stock restante quedaría por debajo de las unidades reservadas. Liberá o reasigná esas reservas primero.');
+          }
+
+          const laterOutflow = await tx.warehouse_stock_movements.findFirst({
+            where: {
+              warehouse_id: movement.warehouse_id,
+              product_id: movement.product_id,
+              direction: 'OUT',
+              created_at: { gte: movement.created_at },
+              deleted_at: null,
+            },
+            select: { id: true },
+          });
+          if (laterOutflow) {
+            throw new BadRequestException('El producto tuvo una salida posterior desde el depósito de tránsito. Revisá y regularizá ese movimiento antes de desasociarlo.');
+          }
+
+          await tx.warehouse_stock.update({
+            where: { warehouse_id_product_id: { warehouse_id: movement.warehouse_id, product_id: movement.product_id } },
+            data: { quantity: { decrement: movement.quantity }, updated_at: new Date() },
+          });
+          await tx.warehouse_stock_movements.update({
+            where: { id: movement.id },
+            data: { deleted_at: new Date(), updated_at: new Date() },
+          });
+          reversedTransitMovements.push({ id: movement.id, product_id: movement.product_id, quantity: movement.quantity });
+        }
+      }
+
+      if (category === 'ORDER' && direction === -1) {
+        await tx.orden_compra_documents.updateMany({
+          where: { document_id: documentId, international_operation_id: operationId },
+          data: { international_operation_id: null, updated_at: new Date() },
+        });
+      }
+
+      await tx.international_operation_documents.delete({
+        where: { operation_id_document_id: { operation_id: operationId, document_id: documentId } },
+      });
+
+      return { operation_id: operationId, document_id: documentId, reversed_transit_movements: reversedTransitMovements };
     });
   }
 
@@ -832,6 +989,14 @@ export class InternationalOperationsService {
     return this.prisma.$transaction(async tx => {
       await tx.$queryRaw`SELECT id FROM tenant.international_operations WHERE id = ${operationId}::uuid FOR UPDATE`;
       await this.requireContainer(tx, operationId, assignment.container_id);
+      await tx.$queryRaw`SELECT id FROM tenant.documents WHERE id = ${documentId}::uuid FOR UPDATE`;
+      const currentDocument = await tx.documents.findFirst({
+        where: { id: documentId, deleted_at: null },
+        include: { document_types: { select: { category: true, direction: true } } },
+      });
+      if (!currentDocument || currentDocument.status === getCancelledDocumentStatus('QUOTE', -1)) {
+        throw new BadRequestException('No se puede asociar un presupuesto de compra anulado');
+      }
       return tx.international_operation_quotes.create({ data: { operation_id: operationId, document_id: documentId, container_id: assignment.container_id, expense_type: assignment.expense_type, custom_expense_description: assignment.expense_type === 'OTHER' ? assignment.custom_expense_description?.trim() : null, exchange_rate: rate } });
     });
   }
@@ -918,19 +1083,101 @@ export class InternationalOperationsService {
     }, { timeout: 30_000 });
   }
 
-  async disassociateQuote(operationId: string, quoteId: string) {
-    await this.findOne(operationId);
-
+  async getQuoteDocumentId(operationId: string, quoteId: string) {
     const quote = await this.prisma.international_operation_quotes.findFirst({
       where: { id: quoteId, operation_id: operationId, deleted_at: null },
+      select: { document_id: true },
     });
     if (!quote) throw new NotFoundException('Presupuesto no encontrado');
+    return quote.document_id;
+  }
 
-    if (quote.converted_document_id) throw new BadRequestException('No se puede desasociar un presupuesto transformado; conserva el vínculo con el documento generado');
-
-    return this.prisma.international_operation_quotes.delete({
-      where: { id: quoteId },
+  private async findReleasableQuote(tx: any, operationId: string, quoteId: string) {
+    const quote = await tx.international_operation_quotes.findFirst({
+      where: { id: quoteId, operation_id: operationId, deleted_at: null },
+      include: {
+        document: {
+          select: {
+            id: true,
+            deleted_at: true,
+            status: true,
+            document_types: { select: { category: true, direction: true } },
+          },
+        },
+      },
     });
+    if (!quote) throw new NotFoundException('Presupuesto no encontrado');
+    if (
+      !quote.document
+      || quote.document.deleted_at
+      || quote.document.document_types?.category !== 'QUOTE'
+      || Number(quote.document.document_types?.direction) !== -1
+    ) {
+      throw new BadRequestException('La propuesta ya no referencia un presupuesto de compra activo');
+    }
+
+    const quoteAlreadyCancelled = Number(quote.document.status) === getCancelledDocumentStatus('QUOTE', -1);
+
+    if (quote.converted_document_id) {
+      const generated = await tx.documents.findFirst({
+        where: { id: quote.converted_document_id },
+        include: { document_types: { select: { category: true, direction: true } } },
+      });
+      if (!generated || generated.deleted_at || !generated.document_types
+        || !['ORDER', 'INVOICE'].includes(generated.document_types.category)
+        || Number(generated.document_types.direction) !== -1) {
+        throw new BadRequestException('No se pudo verificar el comprobante generado por este presupuesto');
+      }
+      // Si el presupuesto ya estaba anulado (por datos históricos previos al bloqueo),
+      // se puede quitar su vínculo sin modificar una OC/factura activa de la operación.
+      if (!quoteAlreadyCancelled) {
+        const cancelledStatus = getCancelledDocumentStatus(
+          generated.document_types.category,
+          generated.document_types.direction,
+        );
+        if (Number(generated.status) !== cancelledStatus) {
+          throw new BadRequestException('Primero anulá el comprobante generado para poder liberar el presupuesto');
+        }
+
+        const linkedDocument = await tx.international_operation_documents.findFirst({
+          where: { operation_id: operationId, document_id: generated.id },
+          select: { document_id: true },
+        });
+        if (linkedDocument) {
+          throw new BadRequestException('Primero desasociá de esta operación el comprobante generado y luego liberá el presupuesto');
+        }
+      }
+    }
+
+    return quote;
+  }
+
+  async disassociateQuote(operationId: string, quoteId: string) {
+    return this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM tenant.international_operations WHERE id = ${operationId}::uuid FOR UPDATE`;
+      const operation = await tx.international_operations.findFirst({
+        where: { id: operationId, deleted_at: null },
+        select: { id: true },
+      });
+      if (!operation) throw new NotFoundException('Operación internacional no encontrada');
+      const quote = await this.findReleasableQuote(tx, operationId, quoteId);
+      return tx.international_operation_quotes.delete({ where: { id: quote.id } });
+    });
+  }
+
+  async cancelAndDisassociateQuote(operationId: string, quoteId: string, userId: string) {
+    return this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM tenant.international_operations WHERE id = ${operationId}::uuid FOR UPDATE`;
+      const operation = await tx.international_operations.findFirst({
+        where: { id: operationId, deleted_at: null },
+        select: { id: true },
+      });
+      if (!operation) throw new NotFoundException('Operación internacional no encontrada');
+      const quote = await this.findReleasableQuote(tx, operationId, quoteId);
+      await tx.international_operation_quotes.delete({ where: { id: quote.id } });
+      const document = await this.purchases.cancel(quote.document_id, userId, tx);
+      return { document, disassociated: true };
+    }, { timeout: 30_000 });
   }
 
   async associatePurchaseOrder(operationId: string, documentId: string, containerId?: string, expenseType?: InternationalExpenseType, customExpenseDescription?: string, exchangeRate?: number) {
@@ -944,18 +1191,6 @@ export class InternationalOperationsService {
   }
 
   async disassociatePurchaseOrder(operationId: string, documentId: string) {
-    await this.findOne(operationId);
-
-    const po = await this.prisma.orden_compra_documents.findFirst({
-      where: { document_id: documentId, international_operation_id: operationId },
-    });
-    if (!po) {
-      throw new NotFoundException('La orden de compra no está asociada a esta operación');
-    }
-
-    return this.prisma.orden_compra_documents.update({
-      where: { document_id: documentId },
-      data: { international_operation_id: null },
-    });
+    return this.disassociateDocument(operationId, documentId);
   }
 }
