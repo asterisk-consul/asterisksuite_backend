@@ -17,6 +17,14 @@ export class CreateCheckDto {
   @IsUUID()
   bank_account_external_id?: string;
 
+  @IsOptional()
+  @IsUUID()
+  bank_concept_id?: string;
+
+  @IsOptional()
+  @IsUUID()
+  bank_concept_external_id?: string;
+
   @IsNotEmpty()
   @IsString()
   @MaxLength(20)
@@ -78,6 +86,10 @@ export class CreateCheckDto {
   @IsOptional()
   @IsBoolean()
   is_own?: boolean;
+
+  @IsOptional()
+  @IsIn(['PAPER', 'ECHEQ'])
+  check_format?: 'PAPER' | 'ECHEQ';
 
   @IsOptional()
   @IsString()

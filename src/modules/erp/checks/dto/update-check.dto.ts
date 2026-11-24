@@ -38,6 +38,18 @@ export class UpdateCheckDto {
   bank_account_external_id?: string;
 
   @IsOptional()
+  @IsUUID()
+  bank_concept_id?: string | null;
+
+  @IsOptional()
+  @IsUUID()
+  bank_concept_external_id?: string | null;
+
+  @IsOptional()
+  @IsIn(['PAPER', 'ECHEQ'])
+  check_format?: 'PAPER' | 'ECHEQ';
+
+  @IsOptional()
   @IsString()
   @MaxLength(100)
   bank_branch?: string;

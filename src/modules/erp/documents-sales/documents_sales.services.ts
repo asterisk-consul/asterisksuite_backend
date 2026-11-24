@@ -2009,7 +2009,11 @@ export class DocumentsSalesService {
           direction: 1,
           category: { not: 'CREDIT_NOTE' },
         },
-        OR: [{ document_types: { direction: 1, affects_payment: true } }, { commercial_operation_id: { not: null } }],
+        OR: [
+          { document_types: { direction: 1, affects_payment: true } },
+          { document_types: { direction: 1, category: 'OPENING_BALANCE' } },
+          { commercial_operation_id: { not: null } },
+        ],
         status: { in: [2, 5] },
         deleted_at: null,
         ...(partyId ? { party_id: partyId } : {}),

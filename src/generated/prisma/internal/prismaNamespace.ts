@@ -20732,6 +20732,8 @@ export const ChecksScalarFieldEnum = {
   bank_account_id: 'bank_account_id',
   bank_account_company_id: 'bank_account_company_id',
   bank_account_external_id: 'bank_account_external_id',
+  bank_concept_id: 'bank_concept_id',
+  bank_concept_external_id: 'bank_concept_external_id',
   check_number: 'check_number',
   bank_name: 'bank_name',
   bank_branch: 'bank_branch',
@@ -20747,6 +20749,7 @@ export const ChecksScalarFieldEnum = {
   issue_date: 'issue_date',
   due_date: 'due_date',
   status: 'status',
+  check_format: 'check_format',
   is_own: 'is_own',
   notes: 'notes',
   payment_date: 'payment_date',
@@ -22317,6 +22320,20 @@ export type EnumCheckStatusFieldRefInput<$PrismaModel> = FieldRefInputType<$Pris
  * Reference to a field of type 'CheckStatus[]'
  */
 export type ListEnumCheckStatusFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'CheckStatus[]'>
+    
+
+
+/**
+ * Reference to a field of type 'CheckFormat'
+ */
+export type EnumCheckFormatFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'CheckFormat'>
+    
+
+
+/**
+ * Reference to a field of type 'CheckFormat[]'
+ */
+export type ListEnumCheckFormatFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'CheckFormat[]'>
     
 
 

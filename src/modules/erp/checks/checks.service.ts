@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '@/prisma/prisma.service';
 import { CreateCheckDto } from './dto/create-check.dto';
 import { UpdateCheckDto } from './dto/update-check.dto';
@@ -10,6 +10,8 @@ import { requestContext } from '@/common/context/request-context';
 
 @Injectable()
 export class ChecksService {
+  private readonly logger = new Logger(ChecksService.name);
+
   constructor(
     private db: PrismaService,
     private bankMovements: BankMovementsService,
@@ -44,6 +46,18 @@ export class ChecksService {
     }
   }
 
+  private async validateCreditBankConcept(bankConceptId: string | null | undefined) {
+    if (!bankConceptId) return;
+    const concept = await this.prisma.bank_concepts.findFirst({
+      where: { id: bankConceptId, deleted_at: null, is_active: true },
+      select: { id: true, nature: true, affects_balance: true },
+    });
+    if (!concept) throw new NotFoundException('Concepto bancario no encontrado o inactivo');
+    if (concept.nature !== 'CREDIT' || !concept.affects_balance) {
+      throw new BadRequestException('El concepto de acreditación debe ser de naturaleza crédito y afectar el saldo bancario');
+    }
+  }
+
   private async validateBankTarget(input: {
     localId?: string | null;
     companyId?: string | null;
@@ -71,11 +85,38 @@ export class ChecksService {
   }
 
   async create(dto: CreateCheckDto, userId: string) {
-    if (dto.is_own && !dto.bank_account_id && !(dto.bank_account_company_id && dto.bank_account_external_id)) {
+    const isOwn = dto.is_own ?? false;
+    const checkFormat = dto.check_format ?? 'PAPER';
+    const hasSharedTarget = Boolean(dto.bank_account_company_id || dto.bank_account_external_id);
+    const hasCompleteSharedTarget = Boolean(dto.bank_account_company_id && dto.bank_account_external_id);
+    if (isOwn && !dto.bank_account_id && !(dto.bank_account_company_id && dto.bank_account_external_id)) {
       throw new BadRequestException('Seleccioná la cuenta bancaria que se debitará para el cheque propio');
     }
-    if (!dto.is_own && (dto.bank_account_company_id || dto.bank_account_external_id)) {
+    if (!isOwn && hasSharedTarget && checkFormat !== 'ECHEQ') {
       throw new BadRequestException('La cuenta compartida se elige al depositar el cheque de terceros');
+    }
+    if (isOwn && (dto.bank_concept_id || dto.bank_concept_external_id)) {
+      throw new BadRequestException('El concepto bancario de acreditación solo corresponde a eCheq recibidos de terceros');
+    }
+    if (!isOwn && checkFormat === 'ECHEQ') {
+      if (!dto.bank_account_id && !hasCompleteSharedTarget) {
+        throw new BadRequestException('Elegí una cuenta bancaria local o compartida donde se acreditará el eCheq al vencimiento');
+      }
+      if (hasSharedTarget && dto.bank_concept_id) {
+        throw new BadRequestException('Para una cuenta compartida elegí un concepto bancario de la empresa titular');
+      }
+      if (!hasSharedTarget && dto.bank_concept_external_id) {
+        throw new BadRequestException('El concepto bancario externo solo se puede usar con una cuenta compartida');
+      }
+      if (hasSharedTarget && dto.bank_concept_external_id) {
+        await this.intercompanyTreasury.validateAvailableCreditConcept(
+          dto.bank_account_company_id!, dto.bank_account_external_id!, dto.bank_concept_external_id,
+        );
+      } else {
+        await this.validateCreditBankConcept(dto.bank_concept_id);
+      }
+    } else if (dto.bank_concept_id || dto.bank_concept_external_id) {
+      throw new BadRequestException('El concepto bancario solo se puede asociar a un eCheq recibido de terceros');
     }
     await this.validateBankTarget({
       localId: dto.bank_account_id, companyId: dto.bank_account_company_id,
@@ -103,9 +144,190 @@ export class ChecksService {
         notes: dto.notes,
         payment_date: dto.payment_date ? new Date(dto.payment_date) : null,
         status: 'PENDING',
+        check_format: checkFormat,
+        bank_concept_id: !isOwn && checkFormat === 'ECHEQ' && !hasSharedTarget ? dto.bank_concept_id ?? null : null,
+        bank_concept_external_id: !isOwn && checkFormat === 'ECHEQ' && hasSharedTarget ? dto.bank_concept_external_id ?? null : null,
         created_by: userId,
       },
     });
+  }
+
+  /**
+   * Acredita eCheq recibidos vencidos. Se ejecuta en el cliente tenant entregado
+   * por el scheduler y bloquea cada cheque para que dos instancias no dupliquen
+   * el movimiento bancario.
+   */
+  async autoAccreditDueEchecks(prisma: any, throughDate: Date) {
+    const batchSize = 100;
+    let afterId: string | undefined;
+    let accredited = 0;
+    let reconciled = 0;
+    let skipped = 0;
+    let failed = 0;
+
+    while (true) {
+      const candidates = await prisma.checks.findMany({
+        where: {
+          check_format: 'ECHEQ',
+          is_own: false,
+          status: { in: ['PENDING', 'CONFIRMED'] },
+          due_date: { lte: throughDate },
+          OR: [
+            { bank_account_id: { not: null }, bank_account_company_id: null, bank_account_external_id: null },
+            { bank_account_id: null, bank_account_company_id: { not: null }, bank_account_external_id: { not: null } },
+          ],
+          deleted_at: null,
+          ...(afterId ? { id: { gt: afterId } } : {}),
+        },
+        select: { id: true },
+        orderBy: { id: 'asc' },
+        take: batchSize,
+      });
+      if (!candidates.length) break;
+
+      for (const candidate of candidates) {
+        try {
+          const result = await prisma.$transaction(async (tx: any) => {
+            await tx.$queryRaw`SELECT id FROM tenant.checks WHERE id = ${candidate.id}::uuid FOR UPDATE`;
+            const check = await tx.checks.findFirst({
+              where: {
+                id: candidate.id,
+                check_format: 'ECHEQ',
+                is_own: false,
+                status: { in: ['PENDING', 'CONFIRMED'] },
+                due_date: { lte: throughDate },
+                deleted_at: null,
+              },
+            });
+            if (!check) return 'SKIPPED';
+
+            const amount = Number(check.available_amount ?? check.amount);
+            if (!Number.isFinite(amount) || amount <= 0) return 'SKIPPED';
+
+            if (check.bank_account_company_id && check.bank_account_external_id) {
+              const sourceCompanyId = requestContext.getStore()?.companyId;
+              if (!sourceCompanyId) throw new BadRequestException('No se pudo resolver la empresa del eCheq');
+              await this.intercompanyTreasury.applyUsage({
+                ownerCompanyId: check.bank_account_company_id,
+                fundType: 'BANK_ACCOUNT',
+                fundId: check.bank_account_external_id,
+                sourceType: 'check',
+                sourceId: check.id,
+                operationType: 'COLLECTION',
+                amount,
+                currencyCode: check.currency_code,
+                date: check.due_date,
+                description: `eCheq #${check.check_number} acreditado automáticamente al vencimiento`,
+                userId: null,
+                bankConceptId: check.bank_concept_external_id,
+              });
+              await tx.checks.update({
+                where: { id: check.id },
+                data: {
+                  status: 'CLEARED', available_amount: 0,
+                  deposit_date: check.due_date, clearing_date: check.due_date,
+                  updated_at: new Date(),
+                },
+              });
+              return 'ACCREDITED';
+            }
+
+            const bankAccountId = check.bank_account_id;
+            if (!bankAccountId) return 'SKIPPED';
+
+            const account = await tx.bank_accounts.findFirst({
+              where: { id: bankAccountId, active: true, deleted_at: null },
+              select: { id: true, currency_code: true },
+            });
+            if (!account || account.currency_code !== check.currency_code) {
+              throw new BadRequestException('La cuenta de acreditación del eCheq está inactiva o tiene otra moneda');
+            }
+
+            const [lastCredit, lastReversal] = await Promise.all([
+              tx.bank_account_movements.findFirst({
+                where: {
+                  reference_type: 'check', reference_id: check.id,
+                  type: 'COLLECTION', deleted_at: null,
+                },
+                select: { id: true, created_at: true },
+                orderBy: { created_at: 'desc' },
+              }),
+              tx.bank_account_movements.findFirst({
+                where: {
+                  reference_type: 'check_reversal', reference_id: check.id,
+                  deleted_at: null,
+                },
+                select: { id: true, created_at: true },
+                orderBy: { created_at: 'desc' },
+              }),
+            ]);
+            if (lastCredit && (!lastReversal || lastCredit.created_at > lastReversal.created_at)) {
+              await tx.checks.update({
+                where: { id: check.id },
+                data: {
+                  status: 'CLEARED', available_amount: 0,
+                  deposit_date: check.due_date, clearing_date: check.due_date,
+                  updated_at: new Date(),
+                },
+              });
+              return 'RECONCILED';
+            }
+
+            await this.bankMovements.addMovement({
+              bankAccountId,
+              conceptId: check.bank_concept_id,
+              type: 'COLLECTION',
+              nature: 'CREDIT',
+              amount,
+              currencyCode: check.currency_code,
+              exchangeRate: check.exchange_rate ? Number(check.exchange_rate) : null,
+              rateType: check.rate_type ?? null,
+              convertedAmount: check.converted_amount ? Number(check.converted_amount) : null,
+              description: `eCheq #${check.check_number} acreditado automáticamente al vencimiento`,
+              referenceType: 'check',
+              referenceId: check.id,
+              paymentId: check.payment_id,
+              date: check.due_date,
+              userId: null,
+            }, tx);
+            await this.bankMovements.addAutomaticBankTax({
+              bankAccountId,
+              sourceNature: 'CREDIT',
+              sourceDescription: `eCheq #${check.check_number} acreditado automáticamente`,
+              baseAmount: amount,
+              currencyCode: check.currency_code,
+              exchangeRate: check.exchange_rate ? Number(check.exchange_rate) : null,
+              rateType: check.rate_type ?? null,
+              convertedAmount: check.converted_amount ? Number(check.converted_amount) : null,
+              paymentId: check.payment_id,
+              referenceType: 'check',
+              referenceId: check.id,
+              date: check.due_date,
+              userId: null,
+            }, tx);
+            await tx.checks.update({
+              where: { id: check.id },
+              data: {
+                status: 'CLEARED', available_amount: 0,
+                deposit_date: check.due_date, clearing_date: check.due_date,
+                updated_at: new Date(),
+              },
+            });
+            return 'ACCREDITED';
+          }, { timeout: 20_000 });
+
+          if (result === 'ACCREDITED') accredited += 1;
+          else if (result === 'RECONCILED') reconciled += 1;
+          else skipped += 1;
+        } catch (error) {
+          failed += 1;
+          this.logger.warn(`No se pudo acreditar automáticamente el eCheq ${candidate.id}: ${String(error)}`);
+        }
+      }
+      afterId = candidates[candidates.length - 1].id;
+    }
+
+    return { accredited, reconciled, skipped, failed };
   }
 
   async findAvailable(isOwn?: boolean) {
@@ -132,6 +354,7 @@ export class ChecksService {
         bank_account: {
           select: { id: true, name: true, bank_name: true, currency_code: true },
         },
+        bank_concept: { select: { id: true, code: true, name: true, nature: true } },
       },
     });
   }
@@ -162,6 +385,7 @@ export class ChecksService {
             number: true,
             type: true,
             status: true,
+            deleted_at: true,
             amount: true,
             party_id: true,
             party_type: true,
@@ -177,6 +401,7 @@ export class ChecksService {
                 number: true,
                 type: true,
                 status: true,
+                deleted_at: true,
                 amount: true,
                 party_id: true,
                 party_type: true,
@@ -188,7 +413,41 @@ export class ChecksService {
         bank_account: {
           select: { id: true, name: true, bank_name: true, currency_code: true },
         },
+        bank_concept: { select: { id: true, code: true, name: true, nature: true } },
       },
+    });
+  }
+
+  async releaseInactivePaymentLink(id: string, userId: string) {
+    return this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM tenant.checks WHERE id = ${id}::uuid FOR UPDATE`;
+      const check = await tx.checks.findFirst({
+        where: { id, deleted_at: null },
+        select: { id: true, payment_id: true, status: true },
+      });
+      if (!check) throw new NotFoundException('Cheque no encontrado');
+      if (!check.payment_id) throw new BadRequestException('El cheque ya no tiene un pago asociado');
+
+      await tx.$queryRaw`SELECT id FROM tenant.payments WHERE id = ${check.payment_id}::uuid FOR UPDATE`;
+      const payment = await tx.payments.findUnique({
+        where: { id: check.payment_id },
+        select: { id: true, status: true, deleted_at: true },
+      });
+      const paymentIsInactive = !payment
+        || Boolean(payment.deleted_at)
+        || ['CANCELLED', 'REVERSED'].includes(payment.status);
+      if (!paymentIsInactive) {
+        throw new BadRequestException('Solo se puede liberar el vínculo de un pago anulado, rechazado o eliminado');
+      }
+      return tx.checks.update({
+        where: { id },
+        data: {
+          payment_id: null,
+          ...(check.status === 'CONFIRMED' ? { status: 'PENDING', confirmed_by: null, confirmed_at: null } : {}),
+          updated_at: new Date(),
+          updated_by: userId,
+        },
+      });
     });
   }
 
@@ -197,11 +456,12 @@ export class ChecksService {
       where: { id, deleted_at: null },
       include: {
         payment: {
-          select: { id: true, number: true, type: true, status: true, amount: true, party_id: true },
+          select: { id: true, number: true, type: true, status: true, deleted_at: true, amount: true, party_id: true },
         },
         bank_account: {
           select: { id: true, name: true, bank_name: true, currency_code: true },
         },
+        bank_concept: { select: { id: true, code: true, name: true, nature: true } },
       },
     });
     if (!check) throw new NotFoundException('Cheque no encontrado');
@@ -217,8 +477,15 @@ export class ChecksService {
 
     const bankTargetChanged = dto.bank_account_id !== undefined
       || dto.bank_account_company_id !== undefined || dto.bank_account_external_id !== undefined;
-    if (bankTargetChanged && check.status === 'CLEARED') {
-      throw new BadRequestException('No se puede cambiar la cuenta de un cheque ya cobrado o debitado');
+    const nextFormat = dto.check_format ?? check.check_format ?? 'PAPER';
+    const nextConceptId = dto.bank_concept_id !== undefined ? dto.bank_concept_id : check.bank_concept_id;
+    const nextExternalConceptId = dto.bank_concept_external_id !== undefined
+      ? dto.bank_concept_external_id
+      : check.bank_concept_external_id;
+    const formatChanged = nextFormat !== check.check_format;
+    const conceptChanged = nextConceptId !== check.bank_concept_id || nextExternalConceptId !== check.bank_concept_external_id;
+    if ((bankTargetChanged || formatChanged || conceptChanged) && check.status === 'CLEARED') {
+      throw new BadRequestException('No se puede cambiar el tipo, la cuenta ni el concepto de un cheque ya cobrado o debitado');
     }
     const selectingLocal = Boolean(dto.bank_account_id);
     const selectingShared = Boolean(dto.bank_account_company_id || dto.bank_account_external_id);
@@ -233,6 +500,24 @@ export class ChecksService {
     if (check.is_own && !target.localId && !(target.companyId && target.externalId)) {
       throw new BadRequestException('El cheque propio debe tener una cuenta bancaria a debitar');
     }
+    if (!check.is_own && nextFormat === 'ECHEQ') {
+      if (!target.localId && !(target.companyId && target.externalId)) {
+        throw new BadRequestException('El eCheq recibido requiere una cuenta bancaria local o compartida para su acreditación automática');
+      }
+      if (target.companyId && nextConceptId) {
+        throw new BadRequestException('Para una cuenta compartida elegí un concepto bancario de la empresa titular');
+      }
+      if (!target.companyId && nextExternalConceptId) {
+        throw new BadRequestException('El concepto bancario externo solo se puede usar con una cuenta compartida');
+      }
+      if (target.companyId && nextExternalConceptId) {
+        await this.intercompanyTreasury.validateAvailableCreditConcept(target.companyId, target.externalId!, nextExternalConceptId);
+      } else {
+        await this.validateCreditBankConcept(nextConceptId);
+      }
+    } else if (nextConceptId || nextExternalConceptId) {
+      throw new BadRequestException('El concepto bancario solo se puede asociar a un eCheq recibido de terceros');
+    }
     await this.validateBankTarget({ ...target, currencyCode: dto.currency_code ?? check.currency_code, use: check.is_own ? 'PAYMENT' : 'COLLECTION' });
 
     const data: Record<string, any> = {
@@ -241,6 +526,11 @@ export class ChecksService {
     };
 
     if (dto.check_number !== undefined) data.check_number = dto.check_number;
+    if (dto.check_format !== undefined) data.check_format = nextFormat;
+    if (formatChanged || conceptChanged || dto.bank_concept_id !== undefined || dto.bank_concept_external_id !== undefined) {
+      data.bank_concept_id = !check.is_own && nextFormat === 'ECHEQ' && !target.companyId ? nextConceptId ?? null : null;
+      data.bank_concept_external_id = !check.is_own && nextFormat === 'ECHEQ' && target.companyId ? nextExternalConceptId ?? null : null;
+    }
     if (dto.issue_date !== undefined) data.issue_date = new Date(dto.issue_date);
     if (dto.currency_code !== undefined) data.currency_code = dto.currency_code;
     if (dto.bank_name !== undefined && dto.bank_name !== '') data.bank_name = dto.bank_name;
@@ -297,6 +587,9 @@ export class ChecksService {
     const check = await this.findOne(id);
     if (check.is_own) {
       throw new BadRequestException('Los cheques propios se debitan manualmente desde la cuenta asociada');
+    }
+    if (check.check_format === 'ECHEQ') {
+      throw new BadRequestException('El eCheq se acredita automáticamente en la cuenta indicada al llegar su vencimiento');
     }
     if (!['PENDING', 'CONFIRMED'].includes(check.status)) {
       throw new BadRequestException('Solo se pueden cobrar cheques pendientes o confirmados');
@@ -372,6 +665,9 @@ export class ChecksService {
     const check = await this.findOne(id);
     if (check.is_own) {
       throw new BadRequestException('Los cheques propios se debitan manualmente desde la cuenta asociada');
+    }
+    if (check.check_format === 'ECHEQ') {
+      throw new BadRequestException('El eCheq se acredita automáticamente en la cuenta indicada al llegar su vencimiento');
     }
     if (!['PENDING', 'CONFIRMED'].includes(check.status)) {
       throw new BadRequestException('Solo se pueden depositar cheques pendientes o confirmados');
@@ -489,6 +785,9 @@ export class ChecksService {
     const check = await this.findOne(id);
     if (check.is_own) {
       throw new BadRequestException('Los cheques propios se debitan desde su cuenta bancaria');
+    }
+    if (check.check_format === 'ECHEQ') {
+      throw new BadRequestException('Un eCheq no se cobra en efectivo de caja; se acredita automáticamente en el banco al vencimiento');
     }
     if (!['PENDING', 'CONFIRMED'].includes(check.status)) {
       throw new BadRequestException('Solo se pueden cobrar cheques pendientes o confirmados');

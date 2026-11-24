@@ -1673,6 +1673,13 @@ export type EnumCheckStatusFilter<$PrismaModel = never> = {
   not?: Prisma.NestedEnumCheckStatusFilter<$PrismaModel> | $Enums.CheckStatus
 }
 
+export type EnumCheckFormatFilter<$PrismaModel = never> = {
+  equals?: $Enums.CheckFormat | Prisma.EnumCheckFormatFieldRefInput<$PrismaModel>
+  in?: $Enums.CheckFormat[] | Prisma.ListEnumCheckFormatFieldRefInput<$PrismaModel>
+  notIn?: $Enums.CheckFormat[] | Prisma.ListEnumCheckFormatFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumCheckFormatFilter<$PrismaModel> | $Enums.CheckFormat
+}
+
 export type EnumCheckStatusWithAggregatesFilter<$PrismaModel = never> = {
   equals?: $Enums.CheckStatus | Prisma.EnumCheckStatusFieldRefInput<$PrismaModel>
   in?: $Enums.CheckStatus[] | Prisma.ListEnumCheckStatusFieldRefInput<$PrismaModel>
@@ -1681,6 +1688,16 @@ export type EnumCheckStatusWithAggregatesFilter<$PrismaModel = never> = {
   _count?: Prisma.NestedIntFilter<$PrismaModel>
   _min?: Prisma.NestedEnumCheckStatusFilter<$PrismaModel>
   _max?: Prisma.NestedEnumCheckStatusFilter<$PrismaModel>
+}
+
+export type EnumCheckFormatWithAggregatesFilter<$PrismaModel = never> = {
+  equals?: $Enums.CheckFormat | Prisma.EnumCheckFormatFieldRefInput<$PrismaModel>
+  in?: $Enums.CheckFormat[] | Prisma.ListEnumCheckFormatFieldRefInput<$PrismaModel>
+  notIn?: $Enums.CheckFormat[] | Prisma.ListEnumCheckFormatFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumCheckFormatWithAggregatesFilter<$PrismaModel> | $Enums.CheckFormat
+  _count?: Prisma.NestedIntFilter<$PrismaModel>
+  _min?: Prisma.NestedEnumCheckFormatFilter<$PrismaModel>
+  _max?: Prisma.NestedEnumCheckFormatFilter<$PrismaModel>
 }
 
 export type EnumCreditCardTypeFilter<$PrismaModel = never> = {
@@ -3382,6 +3399,13 @@ export type NestedEnumCheckStatusFilter<$PrismaModel = never> = {
   not?: Prisma.NestedEnumCheckStatusFilter<$PrismaModel> | $Enums.CheckStatus
 }
 
+export type NestedEnumCheckFormatFilter<$PrismaModel = never> = {
+  equals?: $Enums.CheckFormat | Prisma.EnumCheckFormatFieldRefInput<$PrismaModel>
+  in?: $Enums.CheckFormat[] | Prisma.ListEnumCheckFormatFieldRefInput<$PrismaModel>
+  notIn?: $Enums.CheckFormat[] | Prisma.ListEnumCheckFormatFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumCheckFormatFilter<$PrismaModel> | $Enums.CheckFormat
+}
+
 export type NestedEnumCheckStatusWithAggregatesFilter<$PrismaModel = never> = {
   equals?: $Enums.CheckStatus | Prisma.EnumCheckStatusFieldRefInput<$PrismaModel>
   in?: $Enums.CheckStatus[] | Prisma.ListEnumCheckStatusFieldRefInput<$PrismaModel>
@@ -3390,6 +3414,16 @@ export type NestedEnumCheckStatusWithAggregatesFilter<$PrismaModel = never> = {
   _count?: Prisma.NestedIntFilter<$PrismaModel>
   _min?: Prisma.NestedEnumCheckStatusFilter<$PrismaModel>
   _max?: Prisma.NestedEnumCheckStatusFilter<$PrismaModel>
+}
+
+export type NestedEnumCheckFormatWithAggregatesFilter<$PrismaModel = never> = {
+  equals?: $Enums.CheckFormat | Prisma.EnumCheckFormatFieldRefInput<$PrismaModel>
+  in?: $Enums.CheckFormat[] | Prisma.ListEnumCheckFormatFieldRefInput<$PrismaModel>
+  notIn?: $Enums.CheckFormat[] | Prisma.ListEnumCheckFormatFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumCheckFormatWithAggregatesFilter<$PrismaModel> | $Enums.CheckFormat
+  _count?: Prisma.NestedIntFilter<$PrismaModel>
+  _min?: Prisma.NestedEnumCheckFormatFilter<$PrismaModel>
+  _max?: Prisma.NestedEnumCheckFormatFilter<$PrismaModel>
 }
 
 export type NestedEnumCreditCardTypeFilter<$PrismaModel = never> = {

@@ -220,6 +220,14 @@ export const CheckStatus = {
 export type CheckStatus = (typeof CheckStatus)[keyof typeof CheckStatus]
 
 
+export const CheckFormat = {
+  PAPER: 'PAPER',
+  ECHEQ: 'ECHEQ'
+} as const
+
+export type CheckFormat = (typeof CheckFormat)[keyof typeof CheckFormat]
+
+
 export const AccountEntryType = {
   PAYMENT: 'PAYMENT',
   COLLECTION: 'COLLECTION',

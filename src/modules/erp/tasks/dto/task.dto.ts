@@ -226,10 +226,22 @@ export class FinishTaskTimerDto {
 export class CreateTaskManualWorkLogDto extends TaskWorkLogInputDto {}
 
 export class CreateTaskLabelDto {
+  @IsOptional()
   @IsString()
-  @MinLength(1)
   @MaxLength(50)
-  name!: string;
+  name?: string | null;
+
+  @IsOptional()
+  @IsString()
+  @IsIn(['primary', 'success', 'info', 'warning', 'error', 'neutral'])
+  color?: string;
+}
+
+export class UpdateTaskLabelDto {
+  @IsOptional()
+  @IsString()
+  @MaxLength(50)
+  name?: string | null;
 
   @IsOptional()
   @IsString()

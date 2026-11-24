@@ -3,17 +3,106 @@ import { Cron } from '@nestjs/schedule';
 import { PrismaService } from '@/prisma/prisma.service';
 import { WhatsAppNotificationsService } from '@/modules/notifications/whatsapp-notifications.service';
 import { PlatformModulesService } from '@/modules/core/platform-modules/platform-modules.service';
+import { ChecksService } from '../checks.service';
+import { requestContext } from '@/common/context/request-context';
 
 @Injectable()
 export class CheckNotificationScheduler {
   private readonly logger = new Logger(CheckNotificationScheduler.name);
   private running = false;
+  private accrediting = false;
 
   constructor(
     private db: PrismaService,
     private readonly whatsApp: WhatsAppNotificationsService,
     private readonly platformModules: PlatformModulesService,
+    private readonly checks: ChecksService,
   ) {}
+
+  @Cron('5 0 * * *', { timeZone: 'America/Argentina/Buenos_Aires' })
+  async accreditDueEchecks() {
+    if (this.accrediting) {
+      this.logger.warn('La acreditación automática anterior sigue en ejecución; se omite esta corrida');
+      return;
+    }
+    this.accrediting = true;
+    const startedAt = Date.now();
+    let tenantsProcessed = 0;
+    let tenantsFailed = 0;
+    let tenantsSkipped = 0;
+    try {
+      const allowedTenants = (process.env.SCHEDULER_TENANT_DATABASES ?? '')
+        .split(',')
+        .map((value) => value.trim())
+        .filter(Boolean);
+      const publicClient = this.db.getDefaultClient();
+      const throughDate = this.argentinaDate();
+      this.logger.log(JSON.stringify({
+        event: 'scheduler_start', scheduler: 'echeq_auto_accreditation',
+        at: new Date().toISOString(), dueThrough: throughDate.toISOString(),
+        tenantFilterCount: allowedTenants.length || 'all',
+        runtime: this.db.getRuntimeMemoryDiagnostics(),
+      }));
+
+      let afterId: string | undefined;
+      while (true) {
+        const companies = await publicClient.companies.findMany({
+          where: {
+            deleted_at: null,
+            schema_name: allowedTenants.length ? { in: allowedTenants } : { not: null },
+            ...(afterId ? { id: { gt: afterId } } : {}),
+          },
+          select: { id: true, schema_name: true, name: true },
+          orderBy: { id: 'asc' },
+          take: 100,
+        });
+        if (!companies.length) break;
+
+        for (const company of companies) {
+          if (!company.schema_name) continue;
+          const tenantStartedAt = Date.now();
+          try {
+            if (!(await this.platformModules.hasModuleOrLegacyAccess(company.id, 'TREASURY'))) {
+              tenantsSkipped += 1;
+              continue;
+            }
+            const result = await requestContext.run({ companyId: company.id }, () =>
+              this.db.withTemporaryTenantClient(company.schema_name!, (client) =>
+                this.checks.autoAccreditDueEchecks(client, throughDate),
+              ),
+            );
+            tenantsProcessed += 1;
+            this.logger.log(JSON.stringify({
+              event: 'scheduler_tenant_complete', scheduler: 'echeq_auto_accreditation',
+              tenant: company.name, durationMs: Date.now() - tenantStartedAt, ...result,
+              runtime: this.db.getRuntimeMemoryDiagnostics(),
+            }));
+          } catch (error) {
+            const code = (error as { code?: string })?.code;
+            if (code === 'P2021' || code === 'P2022') {
+              tenantsSkipped += 1;
+              this.logger.warn(`Acreditación automática de eCheq omitida para ${company.name}: falta aplicar la migración de formato de cheque y concepto bancario`);
+              continue;
+            }
+            tenantsFailed += 1;
+            this.logger.error(`Error acreditando eCheq vencidos en ${company.name}`, error);
+          }
+        }
+        afterId = companies[companies.length - 1].id;
+      }
+    } catch (error) {
+      this.logger.error('Falló la corrida de acreditación automática de eCheq', error);
+      throw error;
+    } finally {
+      this.accrediting = false;
+      this.logger.log(JSON.stringify({
+        event: 'scheduler_complete', scheduler: 'echeq_auto_accreditation',
+        at: new Date().toISOString(), durationMs: Date.now() - startedAt,
+        tenantsProcessed, tenantsFailed, tenantsSkipped,
+        runtime: this.db.getRuntimeMemoryDiagnostics(),
+      }));
+    }
+  }
 
   @Cron('0 9 * * *', { timeZone: 'America/Argentina/Buenos_Aires' })
   async sendCheckNotifications() {

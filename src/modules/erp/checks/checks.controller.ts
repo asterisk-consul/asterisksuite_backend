@@ -75,6 +75,12 @@ export class ChecksController {
     return this.checksService.update(id, dto, user.id);
   }
 
+  @Patch(':id/release-inactive-payment-link')
+  @RequirePermissions('checks.update')
+  releaseInactivePaymentLink(@Param('id') id: string, @CurrentUser() user: AuthUser) {
+    return this.checksService.releaseInactivePaymentLink(id, user.id);
+  }
+
   @Patch(':id/clear')
   @RequirePermissions('checks.deposit')
   clear(

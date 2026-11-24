@@ -1246,6 +1246,10 @@ export class PaymentsService {
         updated_by: userId,
       },
     });
+    await this.prisma.checks.updateMany({
+      where: { payment_id: id, deleted_at: null },
+      data: { payment_id: null, updated_at: new Date(), updated_by: userId },
+    });
     if (payment.withholding_remittance_id) await this.prisma.withholding_remittances.updateMany({ where: { id: payment.withholding_remittance_id, status: 'PAID' }, data: { status: 'REGISTERED', paid_at: null, updated_by: userId } })
     await this.refreshPaymentOperations(id);
     return rejected;
@@ -1302,6 +1306,10 @@ export class PaymentsService {
         updated_at: new Date(),
         updated_by: userId,
       },
+    });
+    await this.prisma.checks.updateMany({
+      where: { payment_id: id, deleted_at: null },
+      data: { payment_id: null, updated_at: new Date(), updated_by: userId },
     });
     if (payment.withholding_remittance_id) await this.prisma.withholding_remittances.updateMany({ where: { id: payment.withholding_remittance_id, status: 'PAID' }, data: { status: 'REGISTERED', paid_at: null, updated_by: userId } })
     await this.refreshPaymentOperations(id);
@@ -1516,6 +1524,37 @@ export class PaymentsService {
         tenders: {
           where: { deleted_at: null },
           select: { bank_account_company_id: true, cash_box_company_id: true },
+        },
+        checks: {
+          select: {
+            id: true,
+            check_number: true,
+            bank_name: true,
+            issuer_name: true,
+            amount: true,
+            currency_code: true,
+            due_date: true,
+            is_own: true,
+            status: true,
+          },
+        },
+        payment_allocations: {
+          select: {
+            amount_applied: true,
+            check: {
+              select: {
+                id: true,
+                check_number: true,
+                bank_name: true,
+                issuer_name: true,
+                amount: true,
+                currency_code: true,
+                due_date: true,
+                is_own: true,
+                status: true,
+              },
+            },
+          },
         },
         documents: {
           where: { deleted_at: null },
@@ -1792,8 +1831,24 @@ export class PaymentsService {
                 currency_code: true,
                 due_date: true,
                 is_own: true,
+                status: true,
+                deleted_at: true,
               },
             },
+          },
+        },
+        checks: {
+          select: {
+            id: true,
+            check_number: true,
+            bank_name: true,
+            issuer_name: true,
+            amount: true,
+            currency_code: true,
+            due_date: true,
+            is_own: true,
+            status: true,
+            deleted_at: true,
           },
         },
         tenders: {
@@ -2055,19 +2110,38 @@ export class PaymentsService {
         }
 
         for (const requested of requestedChecks) {
+          await tx.$queryRaw`SELECT id FROM tenant.checks WHERE id = ${requested.check_id}::uuid FOR UPDATE`;
           const check = await tx.checks.findFirst({ where: { id: requested.check_id, deleted_at: null } });
           if (!check) throw new NotFoundException(`Cheque ${requested.check_id} no encontrado`);
           if (check.payment_id && check.payment_id !== id) {
-            throw new BadRequestException(`El cheque #${check.check_number} ya está vinculado a otro pago`);
+            await tx.$queryRaw`SELECT id FROM tenant.payments WHERE id = ${check.payment_id}::uuid FOR UPDATE`;
+            const previousPayment = await tx.payments.findUnique({
+              where: { id: check.payment_id },
+              select: { id: true, status: true, deleted_at: true },
+            });
+            const previousPaymentIsInactive = !previousPayment
+              || Boolean(previousPayment.deleted_at)
+              || ['CANCELLED', 'REVERSED'].includes(previousPayment.status);
+            if (!previousPaymentIsInactive) {
+              throw new BadRequestException(`El cheque #${check.check_number} ya está vinculado a un pago activo`);
+            }
           }
           const available = check.available_amount != null ? Number(check.available_amount) : Number(check.amount);
           if (requested.amount_applied > 0 && requested.amount_applied > available + 0.01) {
             throw new BadRequestException(`El cheque #${check.check_number} no tiene saldo suficiente`);
           }
           const amountApplied = available;
+          const previousLinkWasInactive = Boolean(check.payment_id && check.payment_id !== id);
           await tx.checks.update({
             where: { id: check.id },
-            data: { payment_id: id, updated_at: new Date(), updated_by: userId },
+            data: {
+              payment_id: id,
+              ...(previousLinkWasInactive && check.status === 'CONFIRMED'
+                ? { status: 'PENDING', confirmed_by: null, confirmed_at: null }
+                : {}),
+              updated_at: new Date(),
+              updated_by: userId,
+            },
           });
           await tx.payment_checks.upsert({
             where: { payment_id_check_id: { payment_id: id, check_id: check.id } },
@@ -2712,15 +2786,25 @@ export class PaymentsService {
         data: { clearing_status: 'FAILED', updated_by: userId },
       });
     }
-    return this.prisma.payments.update({
+    const now = new Date();
+    const deleted = await this.prisma.payments.update({
       where: { id },
       data: {
-        deleted_at: new Date(),
+        deleted_at: now,
         deleted_by: userId,
-        updated_at: new Date(),
+        updated_at: now,
         updated_by: userId,
       },
     });
+    await this.prisma.checks.updateMany({
+      where: { payment_id: id, deleted_at: null },
+      data: { payment_id: null, updated_at: now, updated_by: userId },
+    });
+    if (payment.status === 'DRAFT') {
+      // Una reserva de borrador no es una imputación histórica.
+      await this.prisma.payment_checks.deleteMany({ where: { payment_id: id } });
+    }
+    return deleted;
   }
 
   // ═══════════════════════════════════════════
@@ -3652,9 +3736,6 @@ export class PaymentsService {
       } else {
         // Revertir estado del cheque de tercero según la decisión tomada al
         // anular. Al devolverlo a cartera recupera el valor físico completo.
-        const allocation = await this.prisma.payment_checks.findUnique({
-          where: { payment_id_check_id: { payment_id: payment.id, check_id: check.id } },
-        });
         await this.prisma.checks.update({
           where: { id: check.id },
           data: {
@@ -3666,11 +3747,8 @@ export class PaymentsService {
           },
         });
 
-        if (allocation) {
-          await this.prisma.payment_checks.delete({
-            where: { payment_id_check_id: { payment_id: payment.id, check_id: check.id } },
-          });
-        }
+        // La relación payment_checks conserva el historial de qué cheque se
+        // usó en este pago; checks.payment_id es la reserva vigente y se libera.
       }
     }
   }
@@ -3679,7 +3757,34 @@ export class PaymentsService {
   // APPLY ADVANCE — vincula anticipo a factura
   // ═══════════════════════════════════════════
 
-  async applyAdvance(paymentId: string, dto: { document_id: string; amount: number }, userId: string) {
+  async applyAdvance(
+    paymentId: string,
+    dto: {
+      document_id?: string;
+      amount?: number;
+      applications?: Array<{ document_id: string; amount: number }>;
+    },
+    userId: string,
+  ) {
+    if (dto.applications?.length && (dto.document_id || dto.amount != null)) {
+      throw new BadRequestException('Enviá aplicaciones múltiples o una aplicación individual, no ambas formas');
+    }
+    const requestedApplications = dto.applications?.length
+      ? dto.applications
+      : dto.document_id && dto.amount != null
+        ? [{ document_id: dto.document_id, amount: dto.amount }]
+        : [];
+    if (requestedApplications.length === 0 || requestedApplications.length > 20) {
+      throw new BadRequestException('Indicá entre 1 y 20 documentos para aplicar el anticipo');
+    }
+    const normalizedApplications = requestedApplications.map((application) => ({
+      document_id: application.document_id.toLowerCase(),
+      amount: Number(application.amount),
+    }));
+    if (new Set(normalizedApplications.map((application) => application.document_id)).size !== normalizedApplications.length) {
+      throw new BadRequestException('No repitas un documento en la misma aplicación');
+    }
+
     return this.prisma.$transaction(async (tx) => {
       await tx.$queryRaw`SELECT id FROM tenant.payments WHERE id = ${paymentId}::uuid FOR UPDATE`;
       const payment = await tx.payments.findUnique({ where: { id: paymentId } });
@@ -3691,9 +3796,13 @@ export class PaymentsService {
         throw new BadRequestException('Este pago no es un anticipo');
       }
 
-      await tx.$queryRaw`SELECT id FROM tenant.documents WHERE id = ${dto.document_id}::uuid FOR UPDATE`;
-      const document = await tx.documents.findUnique({
-        where: { id: dto.document_id },
+      // Bloquea en orden estable para evitar carreras y deadlocks cuando dos
+      // aplicaciones incluyen varios comprobantes.
+      for (const documentId of normalizedApplications.map((application) => application.document_id).sort()) {
+        await tx.$queryRaw`SELECT id FROM tenant.documents WHERE id = ${documentId}::uuid FOR UPDATE`;
+      }
+      const documents: any[] = await tx.documents.findMany({
+        where: { id: { in: normalizedApplications.map((application) => application.document_id) } },
         include: {
           document_types: { select: { category: true, direction: true, affects_payment: true } },
           commercial_operation: {
@@ -3706,183 +3815,217 @@ export class PaymentsService {
           },
         },
       });
-      if (!document || document.deleted_at) throw new NotFoundException('Documento no encontrado');
-      if (document.party_id !== payment.party_id) {
-        throw new BadRequestException('El documento no pertenece al mismo tercero del pago');
+      const documentsById = new Map<string, any>(documents.map((document) => [document.id, document]));
+      if (documentsById.size !== normalizedApplications.length) throw new NotFoundException('Documento no encontrado');
+      for (const document of documents) {
+        if (document.deleted_at) throw new NotFoundException('Documento no encontrado');
+        if (document.party_id !== payment.party_id) {
+          throw new BadRequestException('Todos los documentos deben pertenecer al mismo tercero del anticipo');
+        }
       }
 
-      const category = document.document_types?.category;
-      const direction = Number(document.document_types?.direction);
-      const isEligibleStatus = category === 'ORDER'
-        ? [2, 5].includes(Number(document.status))
-        : Number(document.status) === 2;
-      if (!isEligibleStatus) {
-        throw new BadRequestException('Solo se pueden aplicar anticipos a documentos confirmados');
-      }
-      let operation = document.commercial_operation;
-      if (payment.type === 'COLLECTION') {
-        if (direction !== 1 || !['ORDER', 'INVOICE'].includes(category ?? '')) {
-          throw new BadRequestException('El anticipo de cobro debe aplicarse a una OV o factura de venta');
-        }
-        const basis = operation?.payment_document_basis;
-        if (basis && ((category === 'ORDER' && !['ORDER', 'BOTH'].includes(basis))
-          || (category === 'INVOICE' && basis !== 'INVOICE'))) {
-          throw new BadRequestException('El documento no corresponde a la base de pagos configurada para el circuito de ventas');
-        }
-        if (!operation && !document.document_types?.affects_payment) {
-          throw new BadRequestException('El documento no está configurado para afectar pagos');
-        }
-      } else if (payment.type === 'PAYMENT') {
-        if (direction !== -1 || category !== 'INVOICE' || !document.document_types?.affects_payment) {
-          throw new BadRequestException('El anticipo de pago debe aplicarse a una factura de compra que afecte pagos');
-        }
-      } else {
-        throw new BadRequestException('El tipo de anticipo no permite aplicar facturas');
+      const operationIds: string[] = [...new Set<string>(documents
+        .filter((document) => payment.type === 'COLLECTION'
+          && ['ORDER', 'INVOICE'].includes(document.document_types?.category ?? '')
+          && document.commercial_operation?.id)
+        .map((document) => document.commercial_operation!.id))].sort();
+      for (const operationId of operationIds) {
+        await tx.$queryRaw`SELECT id FROM tenant.commercial_operations WHERE id = ${operationId}::uuid FOR UPDATE`;
       }
 
-      if (payment.type === 'COLLECTION' && operation?.id) {
-        await tx.$queryRaw`SELECT id FROM tenant.commercial_operations WHERE id = ${operation.id}::uuid FOR UPDATE`;
-        operation = await this.commercialFlow.refresh(operation.id, tx) ?? operation;
+      const refreshedOperations = new Map<string, any>();
+      for (const operationId of operationIds) {
+        refreshedOperations.set(operationId, await this.commercialFlow.refresh(operationId, tx));
       }
-      const isOrder = category === 'ORDER' && Boolean(operation);
-      const operationCredits = isOrder
-        ? await getSalesCreditNoteTotalsByOperation(tx, [operation!.id])
+
+      const operationCredits: Map<string, number> = payment.type === 'COLLECTION' && operationIds.length
+        ? await getSalesCreditNoteTotalsByOperation(tx, operationIds)
         : new Map<string, number>();
-      const invoiceCredits = category === 'INVOICE'
+      const invoiceIds: string[] = normalizedApplications
+        .map((application) => documentsById.get(application.document_id)!)
+        .filter((document) => document.document_types?.category === 'INVOICE')
+        .map((document) => document.id);
+      const invoiceCredits: Map<string, number> = invoiceIds.length
         ? payment.type === 'COLLECTION'
-          ? await getSalesCreditNoteTotalsByInvoice(tx, [document.id])
-          : await getPurchaseCreditNoteTotalsByInvoice(tx, [document.id])
+          ? await getSalesCreditNoteTotalsByInvoice(tx, invoiceIds)
+          : await getPurchaseCreditNoteTotalsByInvoice(tx, invoiceIds)
         : new Map<string, number>();
-      const total = isOrder
-        ? Number(operation!.ordered_total)
-        : Number(document.total);
-      const paid = isOrder
-        ? Number(operation!.paid_total)
-        : Number(document.paid_amount);
-      const credited = isOrder
-        ? operationCredits.get(operation!.id) ?? 0
-        : invoiceCredits.get(document.id) ?? 0;
-      const documentPending = Math.max(0, total - paid - credited);
-      if (documentPending <= 0.01) throw new BadRequestException('El documento ya está saldado');
 
       const paymentCurrency = payment.currency_code?.toUpperCase();
-      const documentCurrency = (document.currency_code ?? payment.currency_code)?.toUpperCase();
-      if (paymentCurrency !== documentCurrency) {
-        const isSupportedCurrencyPair = ['ARS', 'USD'].includes(paymentCurrency ?? '')
-          && ['ARS', 'USD'].includes(documentCurrency ?? '');
-        if (!isSupportedCurrencyPair) {
-          throw new BadRequestException(`No hay una conversión configurada entre ${documentCurrency} y ${paymentCurrency}`);
+      const plans: Array<{
+        document: any;
+        category: string | undefined;
+        operation: any;
+        requestedAmount: number;
+        amountInDocumentCurrency: number;
+      }> = normalizedApplications.map((application) => {
+        const document = documentsById.get(application.document_id)!;
+        const category = document.document_types?.category;
+        const direction = Number(document.document_types?.direction);
+        const operation = ['ORDER', 'INVOICE'].includes(category ?? '') && document.commercial_operation?.id
+          ? refreshedOperations.get(document.commercial_operation.id) ?? document.commercial_operation
+          : null;
+        const isEligibleStatus = category === 'ORDER'
+          ? [2, 5].includes(Number(document.status))
+          : Number(document.status) === 2;
+        if (!isEligibleStatus) {
+          throw new BadRequestException('Solo se pueden aplicar anticipos a documentos confirmados');
         }
-        if (!this.paymentExchangeRate(payment, document)) {
-          throw new BadRequestException('Falta una cotización válida en el anticipo o en la factura para aplicar entre monedas');
-        }
-      }
 
-      // Validar saldo disponible DENTRO de la transacción (evita race condition)
+        if (category === 'OPENING_BALANCE') {
+          const expectedDirection = payment.type === 'COLLECTION' ? 1 : -1;
+          if (direction !== expectedDirection) {
+            throw new BadRequestException('El saldo inicial no corresponde al tipo de cobro o pago');
+          }
+        } else if (payment.type === 'COLLECTION') {
+          if (direction !== 1 || !['ORDER', 'INVOICE'].includes(category ?? '')) {
+            throw new BadRequestException('El anticipo de cobro debe aplicarse a una OV, factura o saldo inicial de venta');
+          }
+          const basis = operation?.payment_document_basis;
+          if (basis && ((category === 'ORDER' && !['ORDER', 'BOTH'].includes(basis))
+            || (category === 'INVOICE' && basis !== 'INVOICE'))) {
+            throw new BadRequestException('El documento no corresponde a la base de pagos configurada para el circuito de ventas');
+          }
+          if (!operation && !document.document_types?.affects_payment) {
+            throw new BadRequestException('El documento no está configurado para afectar pagos');
+          }
+        } else if (payment.type === 'PAYMENT') {
+          if (direction !== -1 || category !== 'INVOICE' || !document.document_types?.affects_payment) {
+            throw new BadRequestException('El anticipo de pago debe aplicarse a una factura de compra o saldo inicial que afecte pagos');
+          }
+        } else {
+          throw new BadRequestException('El tipo de anticipo no permite aplicar estos documentos');
+        }
+
+        const isOrder = category === 'ORDER' && Boolean(operation);
+        const total = isOrder ? Number(operation!.ordered_total) : Number(document.total);
+        const paid = isOrder ? Number(operation!.paid_total) : Number(document.paid_amount);
+        const credited = isOrder
+          ? operationCredits.get(operation!.id) ?? 0
+          : category === 'INVOICE' ? invoiceCredits.get(document.id) ?? 0 : 0;
+        const documentPending = Math.max(0, total - paid - credited);
+        if (documentPending <= 0.01) throw new BadRequestException('Uno de los documentos seleccionados ya está saldado');
+
+        const documentCurrency = (document.currency_code ?? payment.currency_code)?.toUpperCase();
+        if (paymentCurrency !== documentCurrency) {
+          const isSupportedCurrencyPair = ['ARS', 'USD'].includes(paymentCurrency ?? '')
+            && ['ARS', 'USD'].includes(documentCurrency ?? '');
+          if (!isSupportedCurrencyPair) {
+            throw new BadRequestException(`No hay una conversión configurada entre ${documentCurrency} y ${paymentCurrency}`);
+          }
+          if (!this.paymentExchangeRate(payment, document)) {
+            throw new BadRequestException('Falta una cotización válida en el anticipo o en uno de los documentos para aplicar entre monedas');
+          }
+        }
+
+        const rawRequestedAmount = Number(application.amount);
+        if (!Number.isFinite(rawRequestedAmount) || rawRequestedAmount <= 0) {
+          throw new BadRequestException('Cada importe a aplicar debe ser mayor a cero');
+        }
+        const requestedAmount = Number(rawRequestedAmount.toFixed(2));
+        const pendingInPaymentCurrency = this.documentAmountInPaymentCurrency(documentPending, document, payment);
+        if (requestedAmount > pendingInPaymentCurrency + 0.001) {
+          throw new BadRequestException(`El importe aplicado a ${category === 'OPENING_BALANCE' ? 'un saldo inicial' : 'un documento'} excede su saldo pendiente (${pendingInPaymentCurrency} ${payment.currency_code})`);
+        }
+        const amountInDocumentCurrency = this.paymentAmountInDocumentCurrency(requestedAmount, payment, document);
+        if (amountInDocumentCurrency > documentPending + 0.001) {
+          throw new BadRequestException('Un importe convertido supera el saldo pendiente del documento');
+        }
+
+        return { document, category, operation, requestedAmount, amountInDocumentCurrency };
+      });
+
+      const requestedTotal = Number(plans.reduce((sum, plan) => sum + plan.requestedAmount, 0).toFixed(2));
       const applied = await tx.payment_documents.aggregate({
         _sum: { amount_applied: true },
         where: { payment_id: paymentId, deleted_at: null },
       });
       const totalApplied = applied._sum.amount_applied?.toNumber() ?? 0;
       const available = payment.amount.toNumber() - totalApplied;
-
-      const rawRequestedAmount = Number(dto.amount);
-      if (!Number.isFinite(rawRequestedAmount) || rawRequestedAmount <= 0) {
-        throw new BadRequestException('El importe a aplicar debe ser mayor a cero');
-      }
-      const requestedAmount = Number(rawRequestedAmount.toFixed(2));
-      if (requestedAmount <= 0) throw new BadRequestException('El importe a aplicar debe ser mayor a cero');
-      if (requestedAmount > available + 0.001) {
+      if (requestedTotal > available + 0.001) {
         throw new BadRequestException(
-          `El monto solicitado (${requestedAmount}) excede el saldo disponible (${available}) del anticipo`,
+          `El total solicitado (${requestedTotal}) excede el saldo disponible (${available}) del anticipo`,
         );
-      }
-
-      const pendingInPaymentCurrency = this.documentAmountInPaymentCurrency(documentPending, document, payment);
-      if (requestedAmount > pendingInPaymentCurrency + 0.001) {
-        throw new BadRequestException(
-          `El monto (${requestedAmount}) excede el saldo pendiente (${pendingInPaymentCurrency} ${payment.currency_code}) del documento`,
-        );
-      }
-      const amountInDocumentCurrency = this.paymentAmountInDocumentCurrency(requestedAmount, payment, document);
-      if (amountInDocumentCurrency > documentPending + 0.001) {
-        throw new BadRequestException('El importe convertido supera el saldo pendiente del documento');
       }
 
       // Compatibilidad con anticipos anteriores: si todavía no tienen el
       // movimiento de saldo disponible, se registra solo la parte no aplicada.
       await this.syncAdvanceCurrentAccountEntry(tx, payment, userId, available);
 
-      // Verificar si ya existe un link para este pago-documento (upsert)
-      const existingLink = await tx.payment_documents.findUnique({
-        where: { payment_id_document_id: { payment_id: paymentId, document_id: dto.document_id } },
-      });
-      if (existingLink) {
-        // Incrementar monto aplicado en link existente
-        await tx.payment_documents.update({
-          where: { id: existingLink.id },
+      for (const plan of plans) {
+        const { document, category, requestedAmount, amountInDocumentCurrency } = plan;
+        const existingLink = await tx.payment_documents.findUnique({
+          where: { payment_id_document_id: { payment_id: paymentId, document_id: document.id } },
+        });
+        if (existingLink) {
+          await tx.payment_documents.update({
+            where: { id: existingLink.id },
+            data: {
+              amount_applied: { increment: requestedAmount },
+              updated_at: new Date(),
+              updated_by: userId,
+            },
+          });
+        } else {
+          await tx.payment_documents.create({
+            data: {
+              payment_id: paymentId,
+              document_id: document.id,
+              amount_applied: requestedAmount,
+              created_by: userId,
+            },
+          });
+        }
+
+        await tx.documents.update({
+          where: { id: document.id },
           data: {
-            amount_applied: { increment: requestedAmount },
+            paid_amount: { increment: amountInDocumentCurrency },
+            ...(document.converted_paid_amount != null && document.currency_code?.toUpperCase() === 'ARS'
+              ? { converted_paid_amount: { increment: amountInDocumentCurrency } }
+              : document.converted_paid_amount != null && document.exchange_rate != null
+                ? { converted_paid_amount: { increment: Number((amountInDocumentCurrency * Number(document.exchange_rate)).toFixed(2)) } }
+                : {}),
             updated_at: new Date(),
             updated_by: userId,
           },
         });
-      } else {
-        // Crear nuevo link
-        await tx.payment_documents.create({
-          data: {
-            payment_id: paymentId,
-            document_id: dto.document_id,
-            amount_applied: requestedAmount,
-            created_by: userId,
-          },
-        });
-      }
 
-      // Incrementar paid_amount del documento
-      await tx.documents.update({
-        where: { id: dto.document_id },
-        data: {
-          paid_amount: { increment: amountInDocumentCurrency },
-          ...(document.converted_paid_amount != null && document.currency_code?.toUpperCase() === 'ARS'
-            ? { converted_paid_amount: { increment: amountInDocumentCurrency } }
-            : document.converted_paid_amount != null && document.exchange_rate != null
-              ? { converted_paid_amount: { increment: Number((amountInDocumentCurrency * Number(document.exchange_rate)).toFixed(2)) } }
-              : {}),
-          updated_at: new Date(),
-          updated_by: userId,
-        },
-      });
-
-      // Crear entrada en cuenta corriente usando CurrentAccountsService
-      if (payment.party_id) {
-        await this.currentAccountsService.addEntry(
-          {
-            party_id: payment.party_id,
-            party_type: payment.party_type ?? (payment.type === 'COLLECTION' ? 'CUSTOMER' : 'SUPPLIER'),
-            currency_code: payment.currency_code,
-            type: payment.type,
-            amount: requestedAmount,
-            exchange_rate: this.paymentExchangeRate(payment, document) ?? undefined,
-            rate_type: payment.rate_type ?? document.rate_type ?? undefined,
-            description: `Anticipo #${payment.number} aplicado a ${category === 'ORDER' ? 'orden de venta' : 'factura'}`,
-            reference_type: 'payment_advance_application',
-            reference_id: document.id,
-            payment_id: paymentId,
-            date: new Date().toISOString(),
-          },
-          userId,
-          tx,
-        );
+        if (payment.party_id) {
+          const documentLabel = category === 'OPENING_BALANCE'
+            ? 'saldo inicial'
+            : category === 'ORDER' ? 'orden de venta' : 'factura';
+          await this.currentAccountsService.addEntry(
+            {
+              party_id: payment.party_id,
+              party_type: payment.party_type ?? (payment.type === 'COLLECTION' ? 'CUSTOMER' : 'SUPPLIER'),
+              currency_code: payment.currency_code,
+              type: payment.type,
+              amount: requestedAmount,
+              exchange_rate: this.paymentExchangeRate(payment, document) ?? undefined,
+              rate_type: payment.rate_type ?? document.rate_type ?? undefined,
+              description: `A cuenta #${payment.number} aplicado a ${documentLabel}`,
+              reference_type: 'payment_advance_application',
+              reference_id: document.id,
+              payment_id: paymentId,
+              // Asociar el anticipo no cambia cuándo se realizó el pago. La
+              // imputación conserva la fecha original y created_at deja la
+              // fecha técnica en la que se hizo la asociación.
+              date: payment.date instanceof Date ? payment.date.toISOString().split('T')[0] : payment.date,
+            },
+            userId,
+            tx,
+          );
+        }
       }
 
       // La imputación ya genera su movimiento de cobro/pago. Reducimos en la
       // misma proporción el crédito disponible del anticipo para no duplicar
       // el efecto sobre la cuenta corriente.
-      await this.syncAdvanceCurrentAccountEntry(tx, payment, userId, available - requestedAmount);
+      await this.syncAdvanceCurrentAccountEntry(tx, payment, userId, available - requestedTotal);
 
-      if (payment.type === 'COLLECTION' && document.commercial_operation?.id) {
-        await this.commercialFlow.refresh(document.commercial_operation.id, tx);
+      for (const operationId of operationIds) {
+        await this.commercialFlow.refresh(operationId, tx);
       }
 
       // Retornar pago actualizado

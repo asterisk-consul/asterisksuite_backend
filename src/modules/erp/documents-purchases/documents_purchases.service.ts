@@ -1442,6 +1442,7 @@ export class DocumentsPurchasesService {
         document_types: {
           OR: [
             { direction: -1, affects_payment: true },
+            { direction: -1, category: 'OPENING_BALANCE' },
             // Los vales de RRHH son obligaciones pagables aunque el tipo
             // documental del tenant no tenga actualizado affects_payment.
             { category: 'VALE' },

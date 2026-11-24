@@ -6,7 +6,7 @@ import { NotificationsService } from '@/modules/notifications/notifications.serv
 import { WhatsAppNotificationsService } from '@/modules/notifications/whatsapp-notifications.service';
 import type { AuthUser } from '@/auth/types/auth-user.interface';
 import { finalizeActiveTaskTimer } from './task-timer.utils';
-import { CreateTaskBoardDto, CreateTaskCategoryDto, CreateTaskChecklistDto, CreateTaskChecklistItemDto, CreateTaskColumnDto, CreateTaskCommentDto, CreateTaskDto, CreateTaskLabelDto, CreateTaskManualWorkLogDto, FinishTaskTimerDto, MoveAllTasksDto, MoveTaskColumnDto, SetTaskCompletionDto, TaskBoardQueryDto, TaskColumnPreferencesDto, TaskMemberInputDto, TaskPriorityDto, TaskWorkLogInputDto, UpdateTaskBoardSettingsDto, UpdateTaskCategoryDto, UpdateTaskChecklistItemDto, UpdateTaskDto } from './dto/task.dto';
+import { CreateTaskBoardDto, CreateTaskCategoryDto, CreateTaskChecklistDto, CreateTaskChecklistItemDto, CreateTaskColumnDto, CreateTaskCommentDto, CreateTaskDto, CreateTaskLabelDto, CreateTaskManualWorkLogDto, FinishTaskTimerDto, MoveAllTasksDto, MoveTaskColumnDto, SetTaskCompletionDto, TaskBoardQueryDto, TaskColumnPreferencesDto, TaskMemberInputDto, TaskPriorityDto, TaskWorkLogInputDto, UpdateTaskBoardSettingsDto, UpdateTaskCategoryDto, UpdateTaskChecklistItemDto, UpdateTaskLabelDto, UpdateTaskDto } from './dto/task.dto';
 
 const DEFAULT_COLUMNS = [
   { name: 'Pendiente', color: 'neutral', is_closed: false },
@@ -652,14 +652,34 @@ export class TasksService {
 
   async createLabel(dto: CreateTaskLabelDto, user: AuthUser) {
     const tenant = this.tenant;
-    const name = dto.name.trim();
-    const existing = await tenant.task_labels.findUnique({ where: { name } });
-    if (existing) {
-      if (!existing.active) return tenant.task_labels.update({ where: { id: existing.id }, data: { active: true, color: dto.color ?? existing.color } });
-      return existing;
+    const name = dto.name?.trim() || null;
+    if (name) {
+      const existing = await tenant.task_labels.findUnique({ where: { name } });
+      if (existing) {
+        if (!existing.active) return tenant.task_labels.update({ where: { id: existing.id }, data: { active: true, color: dto.color ?? existing.color } });
+        return existing;
+      }
     }
     return tenant.task_labels.create({
       data: { name, color: dto.color ?? 'primary', created_by: user.id },
+      select: { id: true, name: true, color: true },
+    });
+  }
+
+  async updateLabel(labelId: string, dto: UpdateTaskLabelDto) {
+    const tenant = this.tenant;
+    const current = await tenant.task_labels.findUnique({ where: { id: labelId }, select: { id: true } });
+    if (!current) throw new NotFoundException('Etiqueta no encontrada');
+
+    const name = dto.name === undefined ? undefined : dto.name?.trim() || null;
+    if (typeof name === 'string') {
+      const duplicate = await tenant.task_labels.findUnique({ where: { name }, select: { id: true } });
+      if (duplicate && duplicate.id !== labelId) throw new BadRequestException('Ya existe una etiqueta con ese nombre');
+    }
+
+    return tenant.task_labels.update({
+      where: { id: labelId },
+      data: { ...(dto.name !== undefined ? { name } : {}), ...(dto.color !== undefined ? { color: dto.color } : {}) },
       select: { id: true, name: true, color: true },
     });
   }

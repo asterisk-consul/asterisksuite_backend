@@ -193,6 +193,13 @@ enum CheckStatus {
   @@schema("tenant")
 }
 
+enum CheckFormat {
+  PAPER
+  ECHEQ
+
+  @@schema("tenant")
+}
+
 enum AccountEntryType {
   PAYMENT
   COLLECTION

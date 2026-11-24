@@ -136,6 +136,45 @@ export class IntercompanyTreasuryService {
     return options;
   }
 
+  async listAvailableCreditConcepts(ownerCompanyId: string, bankAccountId: string) {
+    const share = await this.validateUse(ownerCompanyId, 'BANK_ACCOUNT', bankAccountId, 'COLLECTION');
+    return this.db.withTemporaryTenantClient(share.owner_company.schema_name!, async (tenant) => {
+      const account = await tenant.bank_accounts.findFirst({
+        where: { id: bankAccountId, active: true, deleted_at: null },
+        select: { id: true },
+      });
+      if (!account) throw new BadRequestException('La cuenta bancaria compartida no está activa');
+      return tenant.bank_concepts.findMany({
+        where: {
+          deleted_at: null,
+          is_active: true,
+          nature: 'CREDIT',
+          affects_balance: true,
+        },
+        select: { id: true, code: true, name: true },
+        orderBy: { name: 'asc' },
+      });
+    });
+  }
+
+  async validateAvailableCreditConcept(ownerCompanyId: string, bankAccountId: string, bankConceptId: string) {
+    const share = await this.validateUse(ownerCompanyId, 'BANK_ACCOUNT', bankAccountId, 'COLLECTION');
+    return this.db.withTemporaryTenantClient(share.owner_company.schema_name!, async (tenant) => {
+      const concept = await tenant.bank_concepts.findFirst({
+        where: {
+          id: bankConceptId,
+          deleted_at: null,
+          is_active: true,
+          nature: 'CREDIT',
+          affects_balance: true,
+        },
+        select: { id: true },
+      });
+      if (!concept) throw new BadRequestException('El concepto debe estar activo, ser de crédito y afectar el saldo de la cuenta titular');
+      return concept;
+    });
+  }
+
   async validateUse(companyId: string, type: FundType, fundId: string, use: UseType) {
     if (!this.companyId) throw new BadRequestException('No se pudo resolver la empresa actual');
     if (companyId === this.companyId) throw new BadRequestException('Las cajas y cuentas locales no se registran como fondos intercompany');
@@ -152,7 +191,8 @@ export class IntercompanyTreasuryService {
 
   async applyUsage(input: {
     ownerCompanyId: string; fundType: FundType; fundId: string; sourceType: string; sourceId: string;
-    operationType: 'PAYMENT' | 'COLLECTION'; accessUse?: UseType; amount: number; currencyCode: string; date: Date; description: string; userId: string;
+    operationType: 'PAYMENT' | 'COLLECTION'; accessUse?: UseType; amount: number; currencyCode: string; date: Date; description: string; userId: string | null;
+    bankConceptId?: string | null;
   }) {
     if (!Number.isFinite(input.amount) || input.amount <= 0) throw new BadRequestException('El importe intercompany debe ser mayor a cero');
     const share = await this.validateUse(input.ownerCompanyId, input.fundType, input.fundId, input.accessUse ?? input.operationType);
@@ -310,7 +350,7 @@ export class IntercompanyTreasuryService {
               throw new BadRequestException('Saldo insuficiente en la cuenta bancaria compartida para debitar el cheque');
             }
             const bankOperation = await this.bankMovements.openOperation({ bankAccountId: input.fundId, operationType: input.sourceType === 'check' ? 'CHECK' : input.operationType, sourceType: input.sourceType, sourceId: operation.id, date: input.date, currencyCode: input.currencyCode, description: postedDescription, userId: input.userId }, tx);
-            const movement = await this.bankMovements.addMovement({ bankAccountId: input.fundId, type: input.sourceType === 'check' ? input.operationType === 'PAYMENT' ? 'CHECK_ISSUED' : 'CHECK_RECEIVED' : input.operationType, nature: input.operationType === 'PAYMENT' ? 'DEBIT' : 'CREDIT', amount: input.operationType === 'PAYMENT' ? -Math.abs(input.amount) : Math.abs(input.amount), currencyCode: input.currencyCode, operationId: bankOperation.id, description: postedDescription, referenceType, referenceId: operation.id, date: input.date, userId: input.userId }, tx);
+            const movement = await this.bankMovements.addMovement({ bankAccountId: input.fundId, type: input.sourceType === 'check' ? input.operationType === 'PAYMENT' ? 'CHECK_ISSUED' : 'CHECK_RECEIVED' : input.operationType, nature: input.operationType === 'PAYMENT' ? 'DEBIT' : 'CREDIT', amount: input.operationType === 'PAYMENT' ? -Math.abs(input.amount) : Math.abs(input.amount), currencyCode: input.currencyCode, operationId: bankOperation.id, conceptId: input.bankConceptId ?? null, description: postedDescription, referenceType, referenceId: operation.id, date: input.date, userId: input.userId }, tx);
             return movement.id;
           }, { timeout: 20_000 });
         }
@@ -326,7 +366,7 @@ export class IntercompanyTreasuryService {
     sourceCompanyId: string,
     sourceType: string,
     sourceId: string,
-    userId: string,
+    userId: string | null,
     operationId?: string,
     removeOriginalMovement = false,
   ) {

@@ -48,6 +48,12 @@ export class IntercompanyTreasuryController {
   @AllowCompanyAdmins()
   getBankAccountSharing(@Param('id') id: string) { return this.service.getSharing('BANK_ACCOUNT', id); }
 
+  @Get('bank-accounts/:companyId/:accountId/credit-concepts')
+  @RequireAnyPermission('payments.create', 'payments.update', 'payments.read', 'checks.create', 'checks.update')
+  creditConcepts(@Param('companyId') companyId: string, @Param('accountId') accountId: string) {
+    return this.service.listAvailableCreditConcepts(companyId, accountId);
+  }
+
   @Post('bank-accounts/:id/shares')
   @RequirePermissions('bank_accounts.update')
   @AllowCompanyAdmins()
@@ -56,7 +62,7 @@ export class IntercompanyTreasuryController {
   }
 
   @Get('available/payments')
-  @RequireAnyPermission('payments.create', 'payments.update', 'payments.read')
+  @RequireAnyPermission('payments.create', 'payments.update', 'payments.read', 'checks.create', 'checks.update')
   paymentFunds(@Query('use') use: 'PAYMENT' | 'COLLECTION', @Query('currency_code') currency?: string) {
     return this.service.listAvailable(use === 'COLLECTION' ? 'COLLECTION' : 'PAYMENT', currency?.toUpperCase());
   }

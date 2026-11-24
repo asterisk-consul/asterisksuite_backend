@@ -29,6 +29,7 @@ model bank_concepts {
   deleted_by            String?            @db.Uuid
 
   movements    bank_account_movements[]
+  checks       checks[]
   charges      payment_bank_charges[]
   charge_rules bank_charge_rules[]
 

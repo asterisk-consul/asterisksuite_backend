@@ -9,6 +9,85 @@ import { recalculateCurrentAccountLedger, removeDocumentAccountEffects } from '.
 
 const STATUS_CANCELLED = 3;
 
+const currentAccountPaymentDetailsSelect = {
+  id: true,
+  number: true,
+  type: true,
+  status: true,
+  deleted_at: true,
+  date: true,
+  payment_date: true,
+  amount: true,
+  currency_code: true,
+  exchange_rate: true,
+  payment_method: true,
+  reference: true,
+  description: true,
+  cash_box: { select: { id: true, name: true } },
+  bank_account: { select: { id: true, name: true, bank_name: true } },
+  documents: {
+    where: { deleted_at: null },
+    select: {
+      id: true,
+      amount_applied: true,
+      document: {
+        select: {
+          id: true,
+          number: true,
+          date: true,
+          total: true,
+          currency_code: true,
+          document_types: { select: { code: true, description: true } },
+        },
+      },
+    },
+  },
+  checks: {
+    where: { deleted_at: null },
+    select: {
+      id: true,
+      check_number: true,
+      bank_name: true,
+      issuer_name: true,
+      amount: true,
+      currency_code: true,
+      issue_date: true,
+      due_date: true,
+      status: true,
+      is_own: true,
+    },
+  },
+  payment_allocations: {
+    select: {
+      amount_applied: true,
+      check: {
+        select: {
+          id: true,
+          check_number: true,
+          bank_name: true,
+          issuer_name: true,
+          amount: true,
+          currency_code: true,
+          issue_date: true,
+          due_date: true,
+          status: true,
+          is_own: true,
+        },
+      },
+    },
+  },
+  tenders: {
+    where: { deleted_at: null },
+    select: {
+      id: true,
+      method: true,
+      amount: true,
+      cash_box: { select: { id: true, name: true } },
+      bank_account: { select: { id: true, name: true, bank_name: true } },
+    },
+  },
+} as const;
+
 @Injectable()
 export class CurrentAccountsService {
   constructor(
@@ -579,7 +658,8 @@ export class CurrentAccountsService {
       user_name: e.created_by ? (userMap.get(e.created_by) ?? null) : null,
     }));
 
-    return this.enrichEntriesWithDocumentChain(entriesWithUser);
+    const entriesWithPayments = await this.enrichEntriesWithPayments(entriesWithUser);
+    return this.enrichEntriesWithDocumentChain(entriesWithPayments);
   }
 
   async getStatement(partyId: string, userId?: string) {
@@ -615,7 +695,8 @@ export class CurrentAccountsService {
       user_name: e.created_by ? (userMap.get(e.created_by) ?? null) : null,
     }));
 
-    const enrichedEntries = await this.enrichEntriesWithDocumentChain(entriesWithUser);
+    const entriesWithPayments = await this.enrichEntriesWithPayments(entriesWithUser);
+    const enrichedEntries = await this.enrichEntriesWithDocumentChain(entriesWithPayments);
 
     return {
       account,
@@ -798,6 +879,29 @@ export class CurrentAccountsService {
     return entries.map((e) => ({
       ...e,
       document_chain: chainMap.get(e.reference_id) ?? null,
+    }));
+  }
+
+  private async enrichEntriesWithPayments(entries: any[]) {
+    const getPaymentId = (entry: any) => entry.payment_id
+      ?? (entry.reference_type === 'payment' ? entry.reference_id : null);
+    const paymentIds = [...new Set(entries.map(getPaymentId).filter(Boolean))] as string[];
+    if (!paymentIds.length) return entries;
+
+    const paymentsById = new Map<string, any>();
+    const batchSize = 200;
+    for (let offset = 0; offset < paymentIds.length; offset += batchSize) {
+      const batchIds = paymentIds.slice(offset, offset + batchSize);
+      const payments = await this.prisma.payments.findMany({
+        where: { id: { in: batchIds } },
+        select: currentAccountPaymentDetailsSelect,
+      });
+      for (const payment of payments) paymentsById.set(payment.id, payment);
+    }
+
+    return entries.map((entry) => ({
+      ...entry,
+      payment: paymentsById.get(getPaymentId(entry)) ?? null,
     }));
   }
 }
