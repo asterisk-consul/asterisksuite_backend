@@ -157,7 +157,11 @@ export class ChecksService {
    * por el scheduler y bloquea cada cheque para que dos instancias no dupliquen
    * el movimiento bancario.
    */
-  async autoAccreditDueEchecks(prisma: any, throughDate: Date) {
+  async autoAccreditDueEchecks(
+    prisma: any,
+    throughDate: Date,
+    notificationAudience?: { memberIds: Set<string>; administratorIds: string[] },
+  ) {
     const batchSize = 100;
     let afterId: string | undefined;
     let accredited = 0;
@@ -316,18 +320,145 @@ export class ChecksService {
             return 'ACCREDITED';
           }, { timeout: 20_000 });
 
-          if (result === 'ACCREDITED') accredited += 1;
-          else if (result === 'RECONCILED') reconciled += 1;
-          else skipped += 1;
+          if (result === 'ACCREDITED' || result === 'RECONCILED') {
+            if (result === 'ACCREDITED') accredited += 1;
+            else reconciled += 1;
+            try {
+              await this.notifyEcheckAccreditation(prisma, candidate.id, result, notificationAudience);
+            } catch (notificationError) {
+              this.logger.warn(`No se pudo notificar la acreditación automática del eCheq ${candidate.id}: ${String(notificationError)}`);
+            }
+          } else skipped += 1;
         } catch (error) {
           failed += 1;
           this.logger.warn(`No se pudo acreditar automáticamente el eCheq ${candidate.id}: ${String(error)}`);
+          try {
+            await this.notifyEcheckAccreditationFailure(prisma, candidate.id, notificationAudience);
+          } catch (notificationError) {
+            this.logger.warn(`No se pudo notificar el fallo de acreditación del eCheq ${candidate.id}: ${String(notificationError)}`);
+          }
         }
       }
       afterId = candidates[candidates.length - 1].id;
     }
 
     return { accredited, reconciled, skipped, failed };
+  }
+
+  private async getEcheckNotificationContext(
+    prisma: any,
+    checkId: string,
+    audience?: { memberIds: Set<string>; administratorIds: string[] },
+  ) {
+    const check = await prisma.checks.findFirst({
+      where: { id: checkId, deleted_at: null },
+      select: {
+        id: true,
+        check_number: true,
+        due_date: true,
+        created_by: true,
+        payment: { select: { created_by: true } },
+        payment_allocations: { select: { payment: { select: { created_by: true } } } },
+        bank_account_company_id: true,
+        bank_account: { select: { bank_name: true, name: true } },
+      },
+    });
+    if (!check || !audience) return null;
+
+    const creators = [
+      check.created_by,
+      check.payment?.created_by,
+      ...check.payment_allocations.map((allocation: any) => allocation.payment?.created_by),
+    ].filter((userId): userId is string => Boolean(userId) && audience.memberIds.has(userId));
+    const recipients = [...new Set([...audience.administratorIds, ...creators])];
+    if (!recipients.length) return null;
+
+    const accountName = check.bank_account
+      ? [check.bank_account.bank_name, check.bank_account.name].filter(Boolean).join(' · ')
+      : check.bank_account_company_id ? 'la cuenta bancaria compartida' : 'la cuenta bancaria seleccionada';
+    return { check, recipients, accountName };
+  }
+
+  private async upsertEcheckNotification(
+    prisma: any,
+    context: { check: any; recipients: string[] },
+    type: 'CHECK_ACCREDITED' | 'CHECK_ACCREDITATION_FAILED',
+    title: string,
+    message: string,
+  ) {
+    for (const recipientUserId of context.recipients) {
+      const existing = await prisma.user_notifications.findFirst({
+        where: {
+          recipient_user_id: recipientUserId,
+          type,
+          target_type: type,
+          target_id: context.check.id,
+        },
+        select: { id: true },
+      });
+      const notificationData = {
+        actor_user_id: null,
+        type,
+        title,
+        message,
+        target_path: `/erp/treasury/checks/${context.check.id}/edit`,
+        target_type: type,
+        target_id: context.check.id,
+      };
+      if (existing) {
+        await prisma.user_notifications.update({ where: { id: existing.id }, data: notificationData });
+      } else {
+        await prisma.user_notifications.create({
+          data: {
+            ...notificationData,
+            recipient_user_id: recipientUserId,
+            created_at: new Date(),
+            read_at: null,
+          },
+        });
+      }
+    }
+  }
+
+  private async notifyEcheckAccreditation(
+    prisma: any,
+    checkId: string,
+    result: 'ACCREDITED' | 'RECONCILED',
+    audience?: { memberIds: Set<string>; administratorIds: string[] },
+  ) {
+    const context = await this.getEcheckNotificationContext(prisma, checkId, audience);
+    if (!context) return;
+
+    const dueDate = context.check.due_date.toISOString().slice(0, 10);
+    const title = result === 'ACCREDITED' ? 'Movimiento de eCheq registrado en Asterisk' : 'Movimiento existente vinculado al eCheq';
+    const message = result === 'ACCREDITED'
+      ? `Asterisk registró el movimiento de crédito del eCheq #${context.check.check_number} en ${context.accountName}, con fecha ${dueDate}. Esto confirma el registro en el sistema; verificá el extracto para confirmar el impacto efectivo del banco.`
+      : `Asterisk encontró un movimiento de crédito existente para el eCheq #${context.check.check_number} y lo marcó como cobrado. Verificá que corresponda al extracto de ${context.accountName}.`;
+
+    await this.upsertEcheckNotification(prisma, context, 'CHECK_ACCREDITED', title, message);
+    await prisma.user_notifications.deleteMany({
+      where: {
+        type: 'CHECK_ACCREDITATION_FAILED',
+        target_type: 'CHECK_ACCREDITATION_FAILED',
+        target_id: checkId,
+      },
+    });
+  }
+
+  private async notifyEcheckAccreditationFailure(
+    prisma: any,
+    checkId: string,
+    audience?: { memberIds: Set<string>; administratorIds: string[] },
+  ) {
+    const context = await this.getEcheckNotificationContext(prisma, checkId, audience);
+    if (!context) return;
+    await this.upsertEcheckNotification(
+      prisma,
+      context,
+      'CHECK_ACCREDITATION_FAILED',
+      'No se registró el movimiento del eCheq',
+      `El eCheq #${context.check.check_number} sigue pendiente y no se registró el movimiento. Revisá ${context.accountName} y la configuración del cheque. Si continúa, consultá a un administrador.`,
+    );
   }
 
   async findAvailable(isOwn?: boolean) {

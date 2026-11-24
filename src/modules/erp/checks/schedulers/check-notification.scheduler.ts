@@ -66,9 +66,19 @@ export class CheckNotificationScheduler {
               tenantsSkipped += 1;
               continue;
             }
+            const memberships = await publicClient.company_users.findMany({
+              where: { company_id: company.id, user: { active: true, deleted_at: null } },
+              select: { user_id: true, role: true },
+            });
+            const notificationAudience = {
+              memberIds: new Set<string>(memberships.map((membership) => String(membership.user_id))),
+              administratorIds: memberships
+                .filter((membership) => membership.role === 'OWNER' || membership.role === 'ADMIN')
+                .map((membership) => membership.user_id),
+            };
             const result = await requestContext.run({ companyId: company.id }, () =>
               this.db.withTemporaryTenantClient(company.schema_name!, (client) =>
-                this.checks.autoAccreditDueEchecks(client, throughDate),
+                this.checks.autoAccreditDueEchecks(client, throughDate, notificationAudience),
               ),
             );
             tenantsProcessed += 1;
