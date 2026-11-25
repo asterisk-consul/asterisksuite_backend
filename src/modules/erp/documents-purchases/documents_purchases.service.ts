@@ -2147,6 +2147,29 @@ export class DocumentsPurchasesService {
       if (doc.document_types?.category === 'QUOTE' && Number(doc.document_types?.direction) === -1) {
         await this.assertPurchaseQuoteCanBeCancelled(tx, id);
       }
+
+      const sourceCredit = await tx.payments.findFirst({
+        where: {
+          source_document_id: doc.id,
+          deleted_at: null,
+          status: { notIn: ['CANCELLED', 'REVERSED'] },
+        },
+        select: { id: true, number: true },
+      });
+      if (sourceCredit) {
+        const applications = await tx.payment_documents.count({
+          where: { payment_id: sourceCredit.id, deleted_at: null },
+        });
+        if (applications > 0) {
+          throw new BadRequestException(
+            `No se puede anular el saldo inicial porque su crédito está aplicado en ${applications} documento(s). Desasociá primero las aplicaciones del pago a cuenta #${sourceCredit.number}.`,
+          );
+        }
+        await tx.payments.update({
+          where: { id: sourceCredit.id },
+          data: { status: 'CANCELLED', updated_at: new Date(), updated_by: userId },
+        });
+      }
       const internationalLink = await tx.international_operation_documents.findFirst({ where: { document_id: id, container_id: { not: null } }, select: { container_id: true } });
       if (internationalLink?.container_id) await tx.$queryRaw`SELECT id FROM tenant.international_containers WHERE id = ${internationalLink.container_id}::uuid FOR UPDATE`;
 

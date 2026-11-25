@@ -154,6 +154,7 @@ enum PaymentMethod {
   DEBIT_CARD
   VIRTUAL_WALLET
   PAYROLL_DEDUCTION
+  ACCOUNT_CREDIT
 
   @@schema("tenant")
 }

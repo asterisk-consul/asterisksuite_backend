@@ -273,6 +273,9 @@ export class PaymentsService {
   // ═══════════════════════════════════════════
 
   async create(dto: CreatePaymentDto, userId: string) {
+    if (dto.payment_method === 'ACCOUNT_CREDIT') {
+      throw new BadRequestException('El crédito de cuenta corriente se genera desde un saldo inicial a favor');
+    }
     if (dto.installments_total != null && (!Number.isInteger(dto.installments_total) || dto.installments_total < 1 || dto.installments_total > 48)) {
       throw new BadRequestException('La cantidad de cuotas debe ser un número entero entre 1 y 48');
     }
@@ -1198,6 +1201,9 @@ export class PaymentsService {
 
   async markAsPaid(id: string, userId: string) {
     const payment = await this.findOne(id);
+    if (payment.source_document_id) {
+      throw new BadRequestException('El crédito de saldo inicial no es un pago con dinero y no se marca como pagado');
+    }
     if (payment.status !== 'CONFIRMED') {
       throw new BadRequestException('Solo se pueden marcar como pagados pagos confirmados');
     }
@@ -1224,6 +1230,9 @@ export class PaymentsService {
 
   async reject(id: string, userId: string) {
     const payment = await this.findOne(id);
+    if (payment.source_document_id) {
+      throw new BadRequestException('Este crédito se anula desde el saldo inicial de origen, después de desasociar sus aplicaciones');
+    }
     if (payment.status !== 'CONFIRMED') {
       throw new BadRequestException('Solo se pueden rechazar pagos confirmados');
     }
@@ -1261,6 +1270,9 @@ export class PaymentsService {
 
   async reverse(id: string, userId: string, checkAction: 'RETURN_TO_PORTFOLIO' | 'CANCEL' = 'RETURN_TO_PORTFOLIO') {
     const payment = await this.findOne(id);
+    if (payment.source_document_id) {
+      throw new BadRequestException('Este crédito proviene de un saldo inicial. Para anularlo, anulá el saldo inicial después de desasociar sus aplicaciones.');
+    }
     if (payment.status === 'DRAFT') {
       throw new BadRequestException('No se puede anular un pago en borrador. Use eliminar.');
     }
@@ -1337,6 +1349,9 @@ export class PaymentsService {
         },
       });
       if (!payment) throw new NotFoundException('Pago o cobro no encontrado');
+      if (payment.source_document_id) {
+        throw new BadRequestException('Este crédito se administra desde el saldo inicial de origen');
+      }
       if (payment.status !== 'CANCELLED') {
         throw new BadRequestException('Solo se pueden recuperar como borrador pagos o cobros anulados');
       }
@@ -1520,6 +1535,16 @@ export class PaymentsService {
       orderBy: { number: 'desc' },
       include: {
         party: { select: { id: true, name: true } },
+        source_document: {
+          select: {
+            id: true,
+            number: true,
+            date: true,
+            total: true,
+            currency_code: true,
+            document_types: { select: { description: true, code: true } },
+          },
+        },
         account: { select: { id: true, code: true, name: true, account_type: true } },
         tenders: {
           where: { deleted_at: null },
@@ -1806,6 +1831,16 @@ export class PaymentsService {
       where: { id, deleted_at: null },
       include: {
         party: { select: { id: true, name: true } },
+        source_document: {
+          select: {
+            id: true,
+            number: true,
+            date: true,
+            total: true,
+            currency_code: true,
+            document_types: { select: { description: true, code: true } },
+          },
+        },
         bank_account: {
           select: {
             id: true,
@@ -1862,6 +1897,7 @@ export class PaymentsService {
           },
         },
         documents: {
+          where: { deleted_at: null },
           include: {
             document: {
               select: {
@@ -3191,7 +3227,9 @@ export class PaymentsService {
     userId: string,
     targetAvailableAmount: number,
   ) {
-    if (!payment.party_id) return;
+    // El saldo inicial ya produjo el único impacto en cuenta corriente. El
+    // anticipo derivado solo administra disponibilidad y aplicaciones.
+    if (!payment.party_id || payment.source_document_id) return;
 
     const targetAmount = Math.max(0, Math.round((Number(targetAvailableAmount) + Number.EPSILON) * 100) / 100);
     const existing = await tx.current_account_entries.findFirst({
@@ -3795,6 +3833,21 @@ export class PaymentsService {
       if (payment.payment_mode !== 'ADVANCE') {
         throw new BadRequestException('Este pago no es un anticipo');
       }
+      if (payment.source_document_id) {
+        await tx.$queryRaw`SELECT id FROM tenant.documents WHERE id = ${payment.source_document_id}::uuid FOR UPDATE`;
+        const sourceBalance = await tx.documents.findFirst({
+          where: { id: payment.source_document_id, deleted_at: null },
+          include: { document_types: { select: { category: true, direction: true } } },
+        });
+        if (!sourceBalance || sourceBalance.status !== 2
+          || sourceBalance.document_types?.category !== 'OPENING_BALANCE'
+          || Number(sourceBalance.document_types?.direction) !== -1
+          || Number(sourceBalance.total) >= 0
+          || sourceBalance.party_id !== payment.party_id
+          || sourceBalance.currency_code?.toUpperCase() !== payment.currency_code?.toUpperCase()) {
+          throw new BadRequestException('El saldo inicial a favor ya no está disponible para aplicar');
+        }
+      }
 
       // Bloquea en orden estable para evitar carreras y deadlocks cuando dos
       // aplicaciones incluyen varios comprobantes.
@@ -3991,7 +4044,7 @@ export class PaymentsService {
           },
         });
 
-        if (payment.party_id) {
+        if (payment.party_id && !payment.source_document_id) {
           const documentLabel = category === 'OPENING_BALANCE'
             ? 'saldo inicial'
             : category === 'ORDER' ? 'orden de venta' : 'factura';
@@ -4115,7 +4168,7 @@ export class PaymentsService {
         where: { id: link.id },
       });
 
-      let applicationEntries = await tx.current_account_entries.findMany({
+      let applicationEntries = payment.source_document_id ? [] : await tx.current_account_entries.findMany({
         where: {
           payment_id: paymentId,
           reference_type: 'payment_advance_application',
@@ -4123,13 +4176,13 @@ export class PaymentsService {
           deleted_at: null,
         },
       });
-      if (!applicationEntries.length && linkedDocumentsCount === 1) {
+      if (!payment.source_document_id && !applicationEntries.length && linkedDocumentsCount === 1) {
         // Compatibilidad con anticipos aplicados antes de registrar cada
         // imputación en una entrada de cuenta corriente identificable.
         applicationEntries = await tx.current_account_entries.findMany({
           where: { payment_id: paymentId, reference_type: 'payment', deleted_at: null },
         });
-      } else if (!applicationEntries.length && linkedDocumentsCount > 1) {
+      } else if (!payment.source_document_id && !applicationEntries.length && linkedDocumentsCount > 1) {
         const legacyEntries = await tx.current_account_entries.count({
           where: { payment_id: paymentId, reference_type: 'payment', deleted_at: null },
         });
@@ -4256,6 +4309,84 @@ export class PaymentsService {
     }
 
     return results;
+  }
+
+  /** Genera un anticipo no monetario desde un saldo inicial acreedor de proveedor. */
+  async createOpeningBalanceAdvance(documentId: string, userId: string) {
+    return this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM tenant.documents WHERE id = ${documentId}::uuid FOR UPDATE`;
+      const document = await tx.documents.findFirst({
+        where: { id: documentId, deleted_at: null },
+        include: {
+          document_types: { select: { category: true, direction: true } },
+          business_parties: {
+            select: {
+              id: true,
+              type: true,
+              name: true,
+              roles: { where: { active: true }, select: { role: true } },
+            },
+          },
+        },
+      });
+      if (!document) throw new NotFoundException('Saldo inicial no encontrado');
+      if (document.status !== 2
+        || document.document_types?.category !== 'OPENING_BALANCE'
+        || Number(document.document_types?.direction) !== -1
+        || Number(document.total) >= 0) {
+        throw new BadRequestException('Solo se puede usar como crédito un saldo inicial confirmado a favor del proveedor');
+      }
+      if (!document.party_id || !document.business_parties) {
+        throw new BadRequestException('El saldo inicial debe estar asociado a un proveedor');
+      }
+      const payablePartyTypes = new Set(['SUPPLIER', 'SERVICE_PROVIDER', 'UTILITY', 'FINANCIAL', 'TAX_AUTHORITY']);
+      if (!payablePartyTypes.has(document.business_parties.type)
+        && !document.business_parties.roles.some((role) => payablePartyTypes.has(role.role))) {
+        throw new BadRequestException('El tercero del saldo inicial no está habilitado como proveedor o entidad pagable');
+      }
+
+      const existing = await tx.payments.findUnique({ where: { source_document_id: document.id } });
+      if (existing) {
+        if (existing.deleted_at || ['CANCELLED', 'REVERSED'].includes(existing.status)) {
+          throw new BadRequestException('Este saldo inicial ya tuvo un crédito a cuenta anulado; revisá su historial antes de volver a habilitarlo');
+        }
+        return existing;
+      }
+
+      const amount = Math.max(0, Math.abs(Number(document.total)) - Math.max(0, Number(document.paid_amount ?? 0)));
+      if (!Number.isFinite(amount) || amount <= 0.01) {
+        throw new BadRequestException('El saldo inicial no tiene crédito disponible para aplicar');
+      }
+      const currencyCode = document.currency_code?.trim().toUpperCase();
+      if (!currencyCode) throw new BadRequestException('El saldo inicial no tiene moneda');
+
+      const lastPayment = await tx.payments.aggregate({ _max: { number: true } });
+      const now = new Date();
+      return tx.payments.create({
+        data: {
+          number: (lastPayment._max.number ?? 0) + 1,
+          type: 'PAYMENT',
+          payment_mode: 'ADVANCE',
+          payment_method: 'ACCOUNT_CREDIT',
+          date: document.date,
+          party_id: document.party_id,
+          party_type: document.business_parties.type ?? 'SUPPLIER',
+          source_document_id: document.id,
+          amount,
+          currency_code: currencyCode,
+          exchange_rate: document.exchange_rate,
+          rate_type: document.rate_type,
+          converted_amount: document.converted_total == null
+            ? null
+            : Math.max(0, Math.abs(Number(document.converted_total)) - Math.max(0, Math.abs(Number(document.converted_paid_amount ?? 0)))),
+          description: `Saldo inicial a favor · ${document.business_parties.name} · #${document.number}`,
+          status: 'CONFIRMED',
+          confirmed_at: now,
+          confirmed_by: userId,
+          created_by: userId,
+        },
+      });
+    }, { timeout: 15_000 });
   }
 
   // ═══════════════════════════════════════════

@@ -1,6 +1,8 @@
 model task_boards {
   id                             String               @id @default(uuid()) @db.Uuid
   name                           String               @db.VarChar(120)
+  task_key_prefix                String               @default("TK") @db.VarChar(8)
+  task_number_counter            Int                  @default(0)
   description                    String?              @db.VarChar(500)
   party_id                       String?              @db.Uuid
   is_default                     Boolean              @default(false)
@@ -43,40 +45,62 @@ model task_board_columns {
 }
 
 model tasks {
-  id           String                   @id @default(uuid()) @db.Uuid
-  board_id     String                   @db.Uuid
-  column_id    String                   @db.Uuid
-  party_id     String?                  @db.Uuid
-  category_id  String?                  @db.Uuid
-  title        String                   @db.VarChar(200)
-  description  String?                  @db.Text
-  priority     TaskPriority             @default(NORMAL)
-  assigned_to  String?                  @db.Uuid
-  start_at     DateTime?                @db.Timestamp(6)
-  due_at       DateTime?                @db.Timestamp(6)
-  position     Int                      @default(0)
-  completed_at DateTime?                @db.Timestamp(6)
-  created_at   DateTime                 @default(now()) @db.Timestamp(6)
-  updated_at   DateTime                 @updatedAt @db.Timestamp(6)
-  deleted_at   DateTime?                @db.Timestamp(6)
-  created_by   String?                  @db.Uuid
-  updated_by   String?                  @db.Uuid
-  board        task_boards              @relation(fields: [board_id], references: [id], onDelete: Cascade)
-  column       task_board_columns       @relation(fields: [column_id], references: [id], onDelete: Restrict)
-  party        business_parties?        @relation(fields: [party_id], references: [id], onDelete: SetNull)
-  category     task_categories?         @relation(fields: [category_id], references: [id], onDelete: SetNull)
-  comments     task_comments[]
-  labels       task_label_assignments[]
-  checklists   task_checklists[]
-  members      task_members[]
-  work_logs    task_work_logs[]
-  active_timers task_active_timers[]
+  id             String                   @id @default(uuid()) @db.Uuid
+  board_id       String                   @db.Uuid
+  column_id      String                   @db.Uuid
+  party_id       String?                  @db.Uuid
+  category_id    String?                  @db.Uuid
+  parent_task_id String?                  @db.Uuid
+  task_number    Int
+  title          String                   @db.VarChar(200)
+  description    String?                  @db.Text
+  priority       TaskPriority             @default(NORMAL)
+  assigned_to    String?                  @db.Uuid
+  start_at       DateTime?                @db.Timestamp(6)
+  due_at         DateTime?                @db.Timestamp(6)
+  position       Int                      @default(0)
+  completed_at   DateTime?                @db.Timestamp(6)
+  created_at     DateTime                 @default(now()) @db.Timestamp(6)
+  updated_at     DateTime                 @updatedAt @db.Timestamp(6)
+  deleted_at     DateTime?                @db.Timestamp(6)
+  created_by     String?                  @db.Uuid
+  updated_by     String?                  @db.Uuid
+  board          task_boards              @relation(fields: [board_id], references: [id], onDelete: Cascade)
+  column         task_board_columns       @relation(fields: [column_id], references: [id], onDelete: Restrict)
+  party          business_parties?        @relation(fields: [party_id], references: [id], onDelete: SetNull)
+  category       task_categories?         @relation(fields: [category_id], references: [id], onDelete: SetNull)
+  comments       task_comments[]
+  labels         task_label_assignments[]
+  checklists     task_checklists[]
+  members        task_members[]
+  work_logs      task_work_logs[]
+  active_timers  task_active_timers[]
+  parent_task    tasks?                   @relation("TaskSubtasks", fields: [parent_task_id], references: [id], onDelete: SetNull)
+  subtasks       tasks[]                  @relation("TaskSubtasks")
+  relations_from task_relations[]         @relation("TaskRelationSource")
+  relations_to   task_relations[]         @relation("TaskRelationTarget")
 
+  @@unique([board_id, task_number])
   @@index([board_id, column_id, position])
   @@index([party_id, due_at])
   @@index([assigned_to, due_at])
   @@index([category_id, updated_at])
   @@index([deleted_at, updated_at])
+  @@index([parent_task_id, deleted_at])
+  @@schema("tenant")
+}
+
+model task_relations {
+  source_task_id String   @db.Uuid
+  target_task_id String   @db.Uuid
+  relation_type  String   @db.VarChar(20)
+  created_at     DateTime @default(now()) @db.Timestamp(6)
+  created_by     String?  @db.Uuid
+  source_task    tasks    @relation("TaskRelationSource", fields: [source_task_id], references: [id], onDelete: Cascade)
+  target_task    tasks    @relation("TaskRelationTarget", fields: [target_task_id], references: [id], onDelete: Cascade)
+
+  @@id([source_task_id, target_task_id])
+  @@index([target_task_id, source_task_id])
   @@schema("tenant")
 }
 
@@ -159,14 +183,14 @@ model task_work_logs {
 }
 
 model task_active_timers {
-  user_id         String    @id @db.Uuid
-  task_id         String    @db.Uuid
-  started_at      DateTime? @db.Timestamp(6)
+  user_id                   String    @id @db.Uuid
+  task_id                   String    @db.Uuid
+  started_at                DateTime? @db.Timestamp(6)
   elapsed_seconds           Int       @default(0)
   continuation_confirmed_at DateTime? @db.Timestamp(6)
-  created_at      DateTime  @default(now()) @db.Timestamp(6)
-  updated_at      DateTime  @default(now()) @updatedAt @db.Timestamp(6)
-  task            tasks     @relation(fields: [task_id], references: [id], onDelete: Cascade)
+  created_at                DateTime  @default(now()) @db.Timestamp(6)
+  updated_at                DateTime  @default(now()) @updatedAt @db.Timestamp(6)
+  task                      tasks     @relation(fields: [task_id], references: [id], onDelete: Cascade)
 
   @@index([task_id])
   @@index([started_at])

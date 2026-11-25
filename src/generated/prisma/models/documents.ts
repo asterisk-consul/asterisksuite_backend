@@ -623,6 +623,7 @@ export type documentsWhereInput = {
   business_parties?: Prisma.XOR<Prisma.Business_partiesNullableScalarRelationFilter, Prisma.business_partiesWhereInput> | null
   warehouse?: Prisma.XOR<Prisma.WarehousesNullableScalarRelationFilter, Prisma.warehousesWhereInput> | null
   payment_documents?: Prisma.Payment_documentsListRelationFilter
+  source_payments?: Prisma.PaymentsListRelationFilter
   parent_document?: Prisma.XOR<Prisma.DocumentsNullableScalarRelationFilter, Prisma.documentsWhereInput> | null
   child_documents?: Prisma.DocumentsListRelationFilter
   commercial_operation?: Prisma.XOR<Prisma.Commercial_operationsNullableScalarRelationFilter, Prisma.commercial_operationsWhereInput> | null
@@ -702,6 +703,7 @@ export type documentsOrderByWithRelationInput = {
   business_parties?: Prisma.business_partiesOrderByWithRelationInput
   warehouse?: Prisma.warehousesOrderByWithRelationInput
   payment_documents?: Prisma.payment_documentsOrderByRelationAggregateInput
+  source_payments?: Prisma.paymentsOrderByRelationAggregateInput
   parent_document?: Prisma.documentsOrderByWithRelationInput
   child_documents?: Prisma.documentsOrderByRelationAggregateInput
   commercial_operation?: Prisma.commercial_operationsOrderByWithRelationInput
@@ -785,6 +787,7 @@ export type documentsWhereUniqueInput = Prisma.AtLeast<{
   business_parties?: Prisma.XOR<Prisma.Business_partiesNullableScalarRelationFilter, Prisma.business_partiesWhereInput> | null
   warehouse?: Prisma.XOR<Prisma.WarehousesNullableScalarRelationFilter, Prisma.warehousesWhereInput> | null
   payment_documents?: Prisma.Payment_documentsListRelationFilter
+  source_payments?: Prisma.PaymentsListRelationFilter
   parent_document?: Prisma.XOR<Prisma.DocumentsNullableScalarRelationFilter, Prisma.documentsWhereInput> | null
   child_documents?: Prisma.DocumentsListRelationFilter
   commercial_operation?: Prisma.XOR<Prisma.Commercial_operationsNullableScalarRelationFilter, Prisma.commercial_operationsWhereInput> | null
@@ -966,6 +969,7 @@ export type documentsCreateInput = {
   business_parties?: Prisma.business_partiesCreateNestedOneWithoutDocumentsInput
   warehouse?: Prisma.warehousesCreateNestedOneWithoutDocumentsInput
   payment_documents?: Prisma.payment_documentsCreateNestedManyWithoutDocumentInput
+  source_payments?: Prisma.paymentsCreateNestedManyWithoutSource_documentInput
   parent_document?: Prisma.documentsCreateNestedOneWithoutChild_documentsInput
   child_documents?: Prisma.documentsCreateNestedManyWithoutParent_documentInput
   commercial_operation?: Prisma.commercial_operationsCreateNestedOneWithoutDocumentsInput
@@ -1041,6 +1045,7 @@ export type documentsUncheckedCreateInput = {
   document_items?: Prisma.document_itemsUncheckedCreateNestedManyWithoutDocumentsInput
   document_taxes?: Prisma.document_taxesUncheckedCreateNestedManyWithoutDocumentsInput
   payment_documents?: Prisma.payment_documentsUncheckedCreateNestedManyWithoutDocumentInput
+  source_payments?: Prisma.paymentsUncheckedCreateNestedManyWithoutSource_documentInput
   child_documents?: Prisma.documentsUncheckedCreateNestedManyWithoutParent_documentInput
   rooted_commercial_operation?: Prisma.commercial_operationsUncheckedCreateNestedOneWithoutRoot_documentInput
   source_dispatch_orders?: Prisma.dispatch_ordersUncheckedCreateNestedManyWithoutSource_documentInput
@@ -1108,6 +1113,7 @@ export type documentsUpdateInput = {
   business_parties?: Prisma.business_partiesUpdateOneWithoutDocumentsNestedInput
   warehouse?: Prisma.warehousesUpdateOneWithoutDocumentsNestedInput
   payment_documents?: Prisma.payment_documentsUpdateManyWithoutDocumentNestedInput
+  source_payments?: Prisma.paymentsUpdateManyWithoutSource_documentNestedInput
   parent_document?: Prisma.documentsUpdateOneWithoutChild_documentsNestedInput
   child_documents?: Prisma.documentsUpdateManyWithoutParent_documentNestedInput
   commercial_operation?: Prisma.commercial_operationsUpdateOneWithoutDocumentsNestedInput
@@ -1183,6 +1189,7 @@ export type documentsUncheckedUpdateInput = {
   document_items?: Prisma.document_itemsUncheckedUpdateManyWithoutDocumentsNestedInput
   document_taxes?: Prisma.document_taxesUncheckedUpdateManyWithoutDocumentsNestedInput
   payment_documents?: Prisma.payment_documentsUncheckedUpdateManyWithoutDocumentNestedInput
+  source_payments?: Prisma.paymentsUncheckedUpdateManyWithoutSource_documentNestedInput
   child_documents?: Prisma.documentsUncheckedUpdateManyWithoutParent_documentNestedInput
   rooted_commercial_operation?: Prisma.commercial_operationsUncheckedUpdateOneWithoutRoot_documentNestedInput
   source_dispatch_orders?: Prisma.dispatch_ordersUncheckedUpdateManyWithoutSource_documentNestedInput
@@ -2132,6 +2139,22 @@ export type documentsUncheckedUpdateManyWithoutCommercial_operationNestedInput =
   deleteMany?: Prisma.documentsScalarWhereInput | Prisma.documentsScalarWhereInput[]
 }
 
+export type documentsCreateNestedOneWithoutSource_paymentsInput = {
+  create?: Prisma.XOR<Prisma.documentsCreateWithoutSource_paymentsInput, Prisma.documentsUncheckedCreateWithoutSource_paymentsInput>
+  connectOrCreate?: Prisma.documentsCreateOrConnectWithoutSource_paymentsInput
+  connect?: Prisma.documentsWhereUniqueInput
+}
+
+export type documentsUpdateOneWithoutSource_paymentsNestedInput = {
+  create?: Prisma.XOR<Prisma.documentsCreateWithoutSource_paymentsInput, Prisma.documentsUncheckedCreateWithoutSource_paymentsInput>
+  connectOrCreate?: Prisma.documentsCreateOrConnectWithoutSource_paymentsInput
+  upsert?: Prisma.documentsUpsertWithoutSource_paymentsInput
+  disconnect?: Prisma.documentsWhereInput | boolean
+  delete?: Prisma.documentsWhereInput | boolean
+  connect?: Prisma.documentsWhereUniqueInput
+  update?: Prisma.XOR<Prisma.XOR<Prisma.documentsUpdateToOneWithWhereWithoutSource_paymentsInput, Prisma.documentsUpdateWithoutSource_paymentsInput>, Prisma.documentsUncheckedUpdateWithoutSource_paymentsInput>
+}
+
 export type documentsCreateNestedOneWithoutPayment_documentsInput = {
   create?: Prisma.XOR<Prisma.documentsCreateWithoutPayment_documentsInput, Prisma.documentsUncheckedCreateWithoutPayment_documentsInput>
   connectOrCreate?: Prisma.documentsCreateOrConnectWithoutPayment_documentsInput
@@ -2235,6 +2258,7 @@ export type documentsCreateWithoutDocument_sequencesInput = {
   business_parties?: Prisma.business_partiesCreateNestedOneWithoutDocumentsInput
   warehouse?: Prisma.warehousesCreateNestedOneWithoutDocumentsInput
   payment_documents?: Prisma.payment_documentsCreateNestedManyWithoutDocumentInput
+  source_payments?: Prisma.paymentsCreateNestedManyWithoutSource_documentInput
   parent_document?: Prisma.documentsCreateNestedOneWithoutChild_documentsInput
   child_documents?: Prisma.documentsCreateNestedManyWithoutParent_documentInput
   commercial_operation?: Prisma.commercial_operationsCreateNestedOneWithoutDocumentsInput
@@ -2309,6 +2333,7 @@ export type documentsUncheckedCreateWithoutDocument_sequencesInput = {
   document_items?: Prisma.document_itemsUncheckedCreateNestedManyWithoutDocumentsInput
   document_taxes?: Prisma.document_taxesUncheckedCreateNestedManyWithoutDocumentsInput
   payment_documents?: Prisma.payment_documentsUncheckedCreateNestedManyWithoutDocumentInput
+  source_payments?: Prisma.paymentsUncheckedCreateNestedManyWithoutSource_documentInput
   child_documents?: Prisma.documentsUncheckedCreateNestedManyWithoutParent_documentInput
   rooted_commercial_operation?: Prisma.commercial_operationsUncheckedCreateNestedOneWithoutRoot_documentInput
   source_dispatch_orders?: Prisma.dispatch_ordersUncheckedCreateNestedManyWithoutSource_documentInput
@@ -2455,6 +2480,7 @@ export type documentsCreateWithoutDocument_itemsInput = {
   business_parties?: Prisma.business_partiesCreateNestedOneWithoutDocumentsInput
   warehouse?: Prisma.warehousesCreateNestedOneWithoutDocumentsInput
   payment_documents?: Prisma.payment_documentsCreateNestedManyWithoutDocumentInput
+  source_payments?: Prisma.paymentsCreateNestedManyWithoutSource_documentInput
   parent_document?: Prisma.documentsCreateNestedOneWithoutChild_documentsInput
   child_documents?: Prisma.documentsCreateNestedManyWithoutParent_documentInput
   commercial_operation?: Prisma.commercial_operationsCreateNestedOneWithoutDocumentsInput
@@ -2529,6 +2555,7 @@ export type documentsUncheckedCreateWithoutDocument_itemsInput = {
   fiscal_authorization_range_to?: number | null
   document_taxes?: Prisma.document_taxesUncheckedCreateNestedManyWithoutDocumentsInput
   payment_documents?: Prisma.payment_documentsUncheckedCreateNestedManyWithoutDocumentInput
+  source_payments?: Prisma.paymentsUncheckedCreateNestedManyWithoutSource_documentInput
   child_documents?: Prisma.documentsUncheckedCreateNestedManyWithoutParent_documentInput
   rooted_commercial_operation?: Prisma.commercial_operationsUncheckedCreateNestedOneWithoutRoot_documentInput
   source_dispatch_orders?: Prisma.dispatch_ordersUncheckedCreateNestedManyWithoutSource_documentInput
@@ -2611,6 +2638,7 @@ export type documentsUpdateWithoutDocument_itemsInput = {
   business_parties?: Prisma.business_partiesUpdateOneWithoutDocumentsNestedInput
   warehouse?: Prisma.warehousesUpdateOneWithoutDocumentsNestedInput
   payment_documents?: Prisma.payment_documentsUpdateManyWithoutDocumentNestedInput
+  source_payments?: Prisma.paymentsUpdateManyWithoutSource_documentNestedInput
   parent_document?: Prisma.documentsUpdateOneWithoutChild_documentsNestedInput
   child_documents?: Prisma.documentsUpdateManyWithoutParent_documentNestedInput
   commercial_operation?: Prisma.commercial_operationsUpdateOneWithoutDocumentsNestedInput
@@ -2685,6 +2713,7 @@ export type documentsUncheckedUpdateWithoutDocument_itemsInput = {
   fiscal_authorization_range_to?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   document_taxes?: Prisma.document_taxesUncheckedUpdateManyWithoutDocumentsNestedInput
   payment_documents?: Prisma.payment_documentsUncheckedUpdateManyWithoutDocumentNestedInput
+  source_payments?: Prisma.paymentsUncheckedUpdateManyWithoutSource_documentNestedInput
   child_documents?: Prisma.documentsUncheckedUpdateManyWithoutParent_documentNestedInput
   rooted_commercial_operation?: Prisma.commercial_operationsUncheckedUpdateOneWithoutRoot_documentNestedInput
   source_dispatch_orders?: Prisma.dispatch_ordersUncheckedUpdateManyWithoutSource_documentNestedInput
@@ -2751,6 +2780,7 @@ export type documentsCreateWithoutDocument_taxesInput = {
   business_parties?: Prisma.business_partiesCreateNestedOneWithoutDocumentsInput
   warehouse?: Prisma.warehousesCreateNestedOneWithoutDocumentsInput
   payment_documents?: Prisma.payment_documentsCreateNestedManyWithoutDocumentInput
+  source_payments?: Prisma.paymentsCreateNestedManyWithoutSource_documentInput
   parent_document?: Prisma.documentsCreateNestedOneWithoutChild_documentsInput
   child_documents?: Prisma.documentsCreateNestedManyWithoutParent_documentInput
   commercial_operation?: Prisma.commercial_operationsCreateNestedOneWithoutDocumentsInput
@@ -2825,6 +2855,7 @@ export type documentsUncheckedCreateWithoutDocument_taxesInput = {
   fiscal_authorization_range_to?: number | null
   document_items?: Prisma.document_itemsUncheckedCreateNestedManyWithoutDocumentsInput
   payment_documents?: Prisma.payment_documentsUncheckedCreateNestedManyWithoutDocumentInput
+  source_payments?: Prisma.paymentsUncheckedCreateNestedManyWithoutSource_documentInput
   child_documents?: Prisma.documentsUncheckedCreateNestedManyWithoutParent_documentInput
   rooted_commercial_operation?: Prisma.commercial_operationsUncheckedCreateNestedOneWithoutRoot_documentInput
   source_dispatch_orders?: Prisma.dispatch_ordersUncheckedCreateNestedManyWithoutSource_documentInput
@@ -2907,6 +2938,7 @@ export type documentsUpdateWithoutDocument_taxesInput = {
   business_parties?: Prisma.business_partiesUpdateOneWithoutDocumentsNestedInput
   warehouse?: Prisma.warehousesUpdateOneWithoutDocumentsNestedInput
   payment_documents?: Prisma.payment_documentsUpdateManyWithoutDocumentNestedInput
+  source_payments?: Prisma.paymentsUpdateManyWithoutSource_documentNestedInput
   parent_document?: Prisma.documentsUpdateOneWithoutChild_documentsNestedInput
   child_documents?: Prisma.documentsUpdateManyWithoutParent_documentNestedInput
   commercial_operation?: Prisma.commercial_operationsUpdateOneWithoutDocumentsNestedInput
@@ -2981,6 +3013,7 @@ export type documentsUncheckedUpdateWithoutDocument_taxesInput = {
   fiscal_authorization_range_to?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   document_items?: Prisma.document_itemsUncheckedUpdateManyWithoutDocumentsNestedInput
   payment_documents?: Prisma.payment_documentsUncheckedUpdateManyWithoutDocumentNestedInput
+  source_payments?: Prisma.paymentsUncheckedUpdateManyWithoutSource_documentNestedInput
   child_documents?: Prisma.documentsUncheckedUpdateManyWithoutParent_documentNestedInput
   rooted_commercial_operation?: Prisma.commercial_operationsUncheckedUpdateOneWithoutRoot_documentNestedInput
   source_dispatch_orders?: Prisma.dispatch_ordersUncheckedUpdateManyWithoutSource_documentNestedInput
@@ -3047,6 +3080,7 @@ export type documentsCreateWithoutDocument_typesInput = {
   business_parties?: Prisma.business_partiesCreateNestedOneWithoutDocumentsInput
   warehouse?: Prisma.warehousesCreateNestedOneWithoutDocumentsInput
   payment_documents?: Prisma.payment_documentsCreateNestedManyWithoutDocumentInput
+  source_payments?: Prisma.paymentsCreateNestedManyWithoutSource_documentInput
   parent_document?: Prisma.documentsCreateNestedOneWithoutChild_documentsInput
   child_documents?: Prisma.documentsCreateNestedManyWithoutParent_documentInput
   commercial_operation?: Prisma.commercial_operationsCreateNestedOneWithoutDocumentsInput
@@ -3121,6 +3155,7 @@ export type documentsUncheckedCreateWithoutDocument_typesInput = {
   document_items?: Prisma.document_itemsUncheckedCreateNestedManyWithoutDocumentsInput
   document_taxes?: Prisma.document_taxesUncheckedCreateNestedManyWithoutDocumentsInput
   payment_documents?: Prisma.payment_documentsUncheckedCreateNestedManyWithoutDocumentInput
+  source_payments?: Prisma.paymentsUncheckedCreateNestedManyWithoutSource_documentInput
   child_documents?: Prisma.documentsUncheckedCreateNestedManyWithoutParent_documentInput
   rooted_commercial_operation?: Prisma.commercial_operationsUncheckedCreateNestedOneWithoutRoot_documentInput
   source_dispatch_orders?: Prisma.dispatch_ordersUncheckedCreateNestedManyWithoutSource_documentInput
@@ -3214,6 +3249,7 @@ export type documentsCreateWithoutChild_documentsInput = {
   business_parties?: Prisma.business_partiesCreateNestedOneWithoutDocumentsInput
   warehouse?: Prisma.warehousesCreateNestedOneWithoutDocumentsInput
   payment_documents?: Prisma.payment_documentsCreateNestedManyWithoutDocumentInput
+  source_payments?: Prisma.paymentsCreateNestedManyWithoutSource_documentInput
   parent_document?: Prisma.documentsCreateNestedOneWithoutChild_documentsInput
   commercial_operation?: Prisma.commercial_operationsCreateNestedOneWithoutDocumentsInput
   rooted_commercial_operation?: Prisma.commercial_operationsCreateNestedOneWithoutRoot_documentInput
@@ -3288,6 +3324,7 @@ export type documentsUncheckedCreateWithoutChild_documentsInput = {
   document_items?: Prisma.document_itemsUncheckedCreateNestedManyWithoutDocumentsInput
   document_taxes?: Prisma.document_taxesUncheckedCreateNestedManyWithoutDocumentsInput
   payment_documents?: Prisma.payment_documentsUncheckedCreateNestedManyWithoutDocumentInput
+  source_payments?: Prisma.paymentsUncheckedCreateNestedManyWithoutSource_documentInput
   rooted_commercial_operation?: Prisma.commercial_operationsUncheckedCreateNestedOneWithoutRoot_documentInput
   source_dispatch_orders?: Prisma.dispatch_ordersUncheckedCreateNestedManyWithoutSource_documentInput
   presupuesto_doc?: Prisma.presupuesto_documentsUncheckedCreateNestedOneWithoutDocumentInput
@@ -3359,6 +3396,7 @@ export type documentsCreateWithoutParent_documentInput = {
   business_parties?: Prisma.business_partiesCreateNestedOneWithoutDocumentsInput
   warehouse?: Prisma.warehousesCreateNestedOneWithoutDocumentsInput
   payment_documents?: Prisma.payment_documentsCreateNestedManyWithoutDocumentInput
+  source_payments?: Prisma.paymentsCreateNestedManyWithoutSource_documentInput
   child_documents?: Prisma.documentsCreateNestedManyWithoutParent_documentInput
   commercial_operation?: Prisma.commercial_operationsCreateNestedOneWithoutDocumentsInput
   rooted_commercial_operation?: Prisma.commercial_operationsCreateNestedOneWithoutRoot_documentInput
@@ -3432,6 +3470,7 @@ export type documentsUncheckedCreateWithoutParent_documentInput = {
   document_items?: Prisma.document_itemsUncheckedCreateNestedManyWithoutDocumentsInput
   document_taxes?: Prisma.document_taxesUncheckedCreateNestedManyWithoutDocumentsInput
   payment_documents?: Prisma.payment_documentsUncheckedCreateNestedManyWithoutDocumentInput
+  source_payments?: Prisma.paymentsUncheckedCreateNestedManyWithoutSource_documentInput
   child_documents?: Prisma.documentsUncheckedCreateNestedManyWithoutParent_documentInput
   rooted_commercial_operation?: Prisma.commercial_operationsUncheckedCreateNestedOneWithoutRoot_documentInput
   source_dispatch_orders?: Prisma.dispatch_ordersUncheckedCreateNestedManyWithoutSource_documentInput
@@ -3520,6 +3559,7 @@ export type documentsUpdateWithoutChild_documentsInput = {
   business_parties?: Prisma.business_partiesUpdateOneWithoutDocumentsNestedInput
   warehouse?: Prisma.warehousesUpdateOneWithoutDocumentsNestedInput
   payment_documents?: Prisma.payment_documentsUpdateManyWithoutDocumentNestedInput
+  source_payments?: Prisma.paymentsUpdateManyWithoutSource_documentNestedInput
   parent_document?: Prisma.documentsUpdateOneWithoutChild_documentsNestedInput
   commercial_operation?: Prisma.commercial_operationsUpdateOneWithoutDocumentsNestedInput
   rooted_commercial_operation?: Prisma.commercial_operationsUpdateOneWithoutRoot_documentNestedInput
@@ -3594,6 +3634,7 @@ export type documentsUncheckedUpdateWithoutChild_documentsInput = {
   document_items?: Prisma.document_itemsUncheckedUpdateManyWithoutDocumentsNestedInput
   document_taxes?: Prisma.document_taxesUncheckedUpdateManyWithoutDocumentsNestedInput
   payment_documents?: Prisma.payment_documentsUncheckedUpdateManyWithoutDocumentNestedInput
+  source_payments?: Prisma.paymentsUncheckedUpdateManyWithoutSource_documentNestedInput
   rooted_commercial_operation?: Prisma.commercial_operationsUncheckedUpdateOneWithoutRoot_documentNestedInput
   source_dispatch_orders?: Prisma.dispatch_ordersUncheckedUpdateManyWithoutSource_documentNestedInput
   presupuesto_doc?: Prisma.presupuesto_documentsUncheckedUpdateOneWithoutDocumentNestedInput
@@ -3676,6 +3717,7 @@ export type documentsCreateWithoutActivity_eventsInput = {
   business_parties?: Prisma.business_partiesCreateNestedOneWithoutDocumentsInput
   warehouse?: Prisma.warehousesCreateNestedOneWithoutDocumentsInput
   payment_documents?: Prisma.payment_documentsCreateNestedManyWithoutDocumentInput
+  source_payments?: Prisma.paymentsCreateNestedManyWithoutSource_documentInput
   parent_document?: Prisma.documentsCreateNestedOneWithoutChild_documentsInput
   child_documents?: Prisma.documentsCreateNestedManyWithoutParent_documentInput
   commercial_operation?: Prisma.commercial_operationsCreateNestedOneWithoutDocumentsInput
@@ -3750,6 +3792,7 @@ export type documentsUncheckedCreateWithoutActivity_eventsInput = {
   document_items?: Prisma.document_itemsUncheckedCreateNestedManyWithoutDocumentsInput
   document_taxes?: Prisma.document_taxesUncheckedCreateNestedManyWithoutDocumentsInput
   payment_documents?: Prisma.payment_documentsUncheckedCreateNestedManyWithoutDocumentInput
+  source_payments?: Prisma.paymentsUncheckedCreateNestedManyWithoutSource_documentInput
   child_documents?: Prisma.documentsUncheckedCreateNestedManyWithoutParent_documentInput
   rooted_commercial_operation?: Prisma.commercial_operationsUncheckedCreateNestedOneWithoutRoot_documentInput
   source_dispatch_orders?: Prisma.dispatch_ordersUncheckedCreateNestedManyWithoutSource_documentInput
@@ -3832,6 +3875,7 @@ export type documentsUpdateWithoutActivity_eventsInput = {
   business_parties?: Prisma.business_partiesUpdateOneWithoutDocumentsNestedInput
   warehouse?: Prisma.warehousesUpdateOneWithoutDocumentsNestedInput
   payment_documents?: Prisma.payment_documentsUpdateManyWithoutDocumentNestedInput
+  source_payments?: Prisma.paymentsUpdateManyWithoutSource_documentNestedInput
   parent_document?: Prisma.documentsUpdateOneWithoutChild_documentsNestedInput
   child_documents?: Prisma.documentsUpdateManyWithoutParent_documentNestedInput
   commercial_operation?: Prisma.commercial_operationsUpdateOneWithoutDocumentsNestedInput
@@ -3906,6 +3950,7 @@ export type documentsUncheckedUpdateWithoutActivity_eventsInput = {
   document_items?: Prisma.document_itemsUncheckedUpdateManyWithoutDocumentsNestedInput
   document_taxes?: Prisma.document_taxesUncheckedUpdateManyWithoutDocumentsNestedInput
   payment_documents?: Prisma.payment_documentsUncheckedUpdateManyWithoutDocumentNestedInput
+  source_payments?: Prisma.paymentsUncheckedUpdateManyWithoutSource_documentNestedInput
   child_documents?: Prisma.documentsUncheckedUpdateManyWithoutParent_documentNestedInput
   rooted_commercial_operation?: Prisma.commercial_operationsUncheckedUpdateOneWithoutRoot_documentNestedInput
   source_dispatch_orders?: Prisma.dispatch_ordersUncheckedUpdateManyWithoutSource_documentNestedInput
@@ -3972,6 +4017,7 @@ export type documentsCreateWithoutFiscal_authorizationInput = {
   business_parties?: Prisma.business_partiesCreateNestedOneWithoutDocumentsInput
   warehouse?: Prisma.warehousesCreateNestedOneWithoutDocumentsInput
   payment_documents?: Prisma.payment_documentsCreateNestedManyWithoutDocumentInput
+  source_payments?: Prisma.paymentsCreateNestedManyWithoutSource_documentInput
   parent_document?: Prisma.documentsCreateNestedOneWithoutChild_documentsInput
   child_documents?: Prisma.documentsCreateNestedManyWithoutParent_documentInput
   commercial_operation?: Prisma.commercial_operationsCreateNestedOneWithoutDocumentsInput
@@ -4045,6 +4091,7 @@ export type documentsUncheckedCreateWithoutFiscal_authorizationInput = {
   document_items?: Prisma.document_itemsUncheckedCreateNestedManyWithoutDocumentsInput
   document_taxes?: Prisma.document_taxesUncheckedCreateNestedManyWithoutDocumentsInput
   payment_documents?: Prisma.payment_documentsUncheckedCreateNestedManyWithoutDocumentInput
+  source_payments?: Prisma.paymentsUncheckedCreateNestedManyWithoutSource_documentInput
   child_documents?: Prisma.documentsUncheckedCreateNestedManyWithoutParent_documentInput
   rooted_commercial_operation?: Prisma.commercial_operationsUncheckedCreateNestedOneWithoutRoot_documentInput
   source_dispatch_orders?: Prisma.dispatch_ordersUncheckedCreateNestedManyWithoutSource_documentInput
@@ -4138,6 +4185,7 @@ export type documentsCreateWithoutPresupuesto_docInput = {
   business_parties?: Prisma.business_partiesCreateNestedOneWithoutDocumentsInput
   warehouse?: Prisma.warehousesCreateNestedOneWithoutDocumentsInput
   payment_documents?: Prisma.payment_documentsCreateNestedManyWithoutDocumentInput
+  source_payments?: Prisma.paymentsCreateNestedManyWithoutSource_documentInput
   parent_document?: Prisma.documentsCreateNestedOneWithoutChild_documentsInput
   child_documents?: Prisma.documentsCreateNestedManyWithoutParent_documentInput
   commercial_operation?: Prisma.commercial_operationsCreateNestedOneWithoutDocumentsInput
@@ -4212,6 +4260,7 @@ export type documentsUncheckedCreateWithoutPresupuesto_docInput = {
   document_items?: Prisma.document_itemsUncheckedCreateNestedManyWithoutDocumentsInput
   document_taxes?: Prisma.document_taxesUncheckedCreateNestedManyWithoutDocumentsInput
   payment_documents?: Prisma.payment_documentsUncheckedCreateNestedManyWithoutDocumentInput
+  source_payments?: Prisma.paymentsUncheckedCreateNestedManyWithoutSource_documentInput
   child_documents?: Prisma.documentsUncheckedCreateNestedManyWithoutParent_documentInput
   rooted_commercial_operation?: Prisma.commercial_operationsUncheckedCreateNestedOneWithoutRoot_documentInput
   source_dispatch_orders?: Prisma.dispatch_ordersUncheckedCreateNestedManyWithoutSource_documentInput
@@ -4294,6 +4343,7 @@ export type documentsUpdateWithoutPresupuesto_docInput = {
   business_parties?: Prisma.business_partiesUpdateOneWithoutDocumentsNestedInput
   warehouse?: Prisma.warehousesUpdateOneWithoutDocumentsNestedInput
   payment_documents?: Prisma.payment_documentsUpdateManyWithoutDocumentNestedInput
+  source_payments?: Prisma.paymentsUpdateManyWithoutSource_documentNestedInput
   parent_document?: Prisma.documentsUpdateOneWithoutChild_documentsNestedInput
   child_documents?: Prisma.documentsUpdateManyWithoutParent_documentNestedInput
   commercial_operation?: Prisma.commercial_operationsUpdateOneWithoutDocumentsNestedInput
@@ -4368,6 +4418,7 @@ export type documentsUncheckedUpdateWithoutPresupuesto_docInput = {
   document_items?: Prisma.document_itemsUncheckedUpdateManyWithoutDocumentsNestedInput
   document_taxes?: Prisma.document_taxesUncheckedUpdateManyWithoutDocumentsNestedInput
   payment_documents?: Prisma.payment_documentsUncheckedUpdateManyWithoutDocumentNestedInput
+  source_payments?: Prisma.paymentsUncheckedUpdateManyWithoutSource_documentNestedInput
   child_documents?: Prisma.documentsUncheckedUpdateManyWithoutParent_documentNestedInput
   rooted_commercial_operation?: Prisma.commercial_operationsUncheckedUpdateOneWithoutRoot_documentNestedInput
   source_dispatch_orders?: Prisma.dispatch_ordersUncheckedUpdateManyWithoutSource_documentNestedInput
@@ -4434,6 +4485,7 @@ export type documentsCreateWithoutOrden_venta_docInput = {
   business_parties?: Prisma.business_partiesCreateNestedOneWithoutDocumentsInput
   warehouse?: Prisma.warehousesCreateNestedOneWithoutDocumentsInput
   payment_documents?: Prisma.payment_documentsCreateNestedManyWithoutDocumentInput
+  source_payments?: Prisma.paymentsCreateNestedManyWithoutSource_documentInput
   parent_document?: Prisma.documentsCreateNestedOneWithoutChild_documentsInput
   child_documents?: Prisma.documentsCreateNestedManyWithoutParent_documentInput
   commercial_operation?: Prisma.commercial_operationsCreateNestedOneWithoutDocumentsInput
@@ -4508,6 +4560,7 @@ export type documentsUncheckedCreateWithoutOrden_venta_docInput = {
   document_items?: Prisma.document_itemsUncheckedCreateNestedManyWithoutDocumentsInput
   document_taxes?: Prisma.document_taxesUncheckedCreateNestedManyWithoutDocumentsInput
   payment_documents?: Prisma.payment_documentsUncheckedCreateNestedManyWithoutDocumentInput
+  source_payments?: Prisma.paymentsUncheckedCreateNestedManyWithoutSource_documentInput
   child_documents?: Prisma.documentsUncheckedCreateNestedManyWithoutParent_documentInput
   rooted_commercial_operation?: Prisma.commercial_operationsUncheckedCreateNestedOneWithoutRoot_documentInput
   source_dispatch_orders?: Prisma.dispatch_ordersUncheckedCreateNestedManyWithoutSource_documentInput
@@ -4590,6 +4643,7 @@ export type documentsUpdateWithoutOrden_venta_docInput = {
   business_parties?: Prisma.business_partiesUpdateOneWithoutDocumentsNestedInput
   warehouse?: Prisma.warehousesUpdateOneWithoutDocumentsNestedInput
   payment_documents?: Prisma.payment_documentsUpdateManyWithoutDocumentNestedInput
+  source_payments?: Prisma.paymentsUpdateManyWithoutSource_documentNestedInput
   parent_document?: Prisma.documentsUpdateOneWithoutChild_documentsNestedInput
   child_documents?: Prisma.documentsUpdateManyWithoutParent_documentNestedInput
   commercial_operation?: Prisma.commercial_operationsUpdateOneWithoutDocumentsNestedInput
@@ -4664,6 +4718,7 @@ export type documentsUncheckedUpdateWithoutOrden_venta_docInput = {
   document_items?: Prisma.document_itemsUncheckedUpdateManyWithoutDocumentsNestedInput
   document_taxes?: Prisma.document_taxesUncheckedUpdateManyWithoutDocumentsNestedInput
   payment_documents?: Prisma.payment_documentsUncheckedUpdateManyWithoutDocumentNestedInput
+  source_payments?: Prisma.paymentsUncheckedUpdateManyWithoutSource_documentNestedInput
   child_documents?: Prisma.documentsUncheckedUpdateManyWithoutParent_documentNestedInput
   rooted_commercial_operation?: Prisma.commercial_operationsUncheckedUpdateOneWithoutRoot_documentNestedInput
   source_dispatch_orders?: Prisma.dispatch_ordersUncheckedUpdateManyWithoutSource_documentNestedInput
@@ -4730,6 +4785,7 @@ export type documentsCreateWithoutSales_commission_assignmentsInput = {
   business_parties?: Prisma.business_partiesCreateNestedOneWithoutDocumentsInput
   warehouse?: Prisma.warehousesCreateNestedOneWithoutDocumentsInput
   payment_documents?: Prisma.payment_documentsCreateNestedManyWithoutDocumentInput
+  source_payments?: Prisma.paymentsCreateNestedManyWithoutSource_documentInput
   parent_document?: Prisma.documentsCreateNestedOneWithoutChild_documentsInput
   child_documents?: Prisma.documentsCreateNestedManyWithoutParent_documentInput
   commercial_operation?: Prisma.commercial_operationsCreateNestedOneWithoutDocumentsInput
@@ -4804,6 +4860,7 @@ export type documentsUncheckedCreateWithoutSales_commission_assignmentsInput = {
   document_items?: Prisma.document_itemsUncheckedCreateNestedManyWithoutDocumentsInput
   document_taxes?: Prisma.document_taxesUncheckedCreateNestedManyWithoutDocumentsInput
   payment_documents?: Prisma.payment_documentsUncheckedCreateNestedManyWithoutDocumentInput
+  source_payments?: Prisma.paymentsUncheckedCreateNestedManyWithoutSource_documentInput
   child_documents?: Prisma.documentsUncheckedCreateNestedManyWithoutParent_documentInput
   rooted_commercial_operation?: Prisma.commercial_operationsUncheckedCreateNestedOneWithoutRoot_documentInput
   source_dispatch_orders?: Prisma.dispatch_ordersUncheckedCreateNestedManyWithoutSource_documentInput
@@ -4886,6 +4943,7 @@ export type documentsUpdateWithoutSales_commission_assignmentsInput = {
   business_parties?: Prisma.business_partiesUpdateOneWithoutDocumentsNestedInput
   warehouse?: Prisma.warehousesUpdateOneWithoutDocumentsNestedInput
   payment_documents?: Prisma.payment_documentsUpdateManyWithoutDocumentNestedInput
+  source_payments?: Prisma.paymentsUpdateManyWithoutSource_documentNestedInput
   parent_document?: Prisma.documentsUpdateOneWithoutChild_documentsNestedInput
   child_documents?: Prisma.documentsUpdateManyWithoutParent_documentNestedInput
   commercial_operation?: Prisma.commercial_operationsUpdateOneWithoutDocumentsNestedInput
@@ -4960,6 +5018,7 @@ export type documentsUncheckedUpdateWithoutSales_commission_assignmentsInput = {
   document_items?: Prisma.document_itemsUncheckedUpdateManyWithoutDocumentsNestedInput
   document_taxes?: Prisma.document_taxesUncheckedUpdateManyWithoutDocumentsNestedInput
   payment_documents?: Prisma.payment_documentsUncheckedUpdateManyWithoutDocumentNestedInput
+  source_payments?: Prisma.paymentsUncheckedUpdateManyWithoutSource_documentNestedInput
   child_documents?: Prisma.documentsUncheckedUpdateManyWithoutParent_documentNestedInput
   rooted_commercial_operation?: Prisma.commercial_operationsUncheckedUpdateOneWithoutRoot_documentNestedInput
   source_dispatch_orders?: Prisma.dispatch_ordersUncheckedUpdateManyWithoutSource_documentNestedInput
@@ -5026,6 +5085,7 @@ export type documentsCreateWithoutOrden_compra_docInput = {
   business_parties?: Prisma.business_partiesCreateNestedOneWithoutDocumentsInput
   warehouse?: Prisma.warehousesCreateNestedOneWithoutDocumentsInput
   payment_documents?: Prisma.payment_documentsCreateNestedManyWithoutDocumentInput
+  source_payments?: Prisma.paymentsCreateNestedManyWithoutSource_documentInput
   parent_document?: Prisma.documentsCreateNestedOneWithoutChild_documentsInput
   child_documents?: Prisma.documentsCreateNestedManyWithoutParent_documentInput
   commercial_operation?: Prisma.commercial_operationsCreateNestedOneWithoutDocumentsInput
@@ -5100,6 +5160,7 @@ export type documentsUncheckedCreateWithoutOrden_compra_docInput = {
   document_items?: Prisma.document_itemsUncheckedCreateNestedManyWithoutDocumentsInput
   document_taxes?: Prisma.document_taxesUncheckedCreateNestedManyWithoutDocumentsInput
   payment_documents?: Prisma.payment_documentsUncheckedCreateNestedManyWithoutDocumentInput
+  source_payments?: Prisma.paymentsUncheckedCreateNestedManyWithoutSource_documentInput
   child_documents?: Prisma.documentsUncheckedCreateNestedManyWithoutParent_documentInput
   rooted_commercial_operation?: Prisma.commercial_operationsUncheckedCreateNestedOneWithoutRoot_documentInput
   source_dispatch_orders?: Prisma.dispatch_ordersUncheckedCreateNestedManyWithoutSource_documentInput
@@ -5182,6 +5243,7 @@ export type documentsUpdateWithoutOrden_compra_docInput = {
   business_parties?: Prisma.business_partiesUpdateOneWithoutDocumentsNestedInput
   warehouse?: Prisma.warehousesUpdateOneWithoutDocumentsNestedInput
   payment_documents?: Prisma.payment_documentsUpdateManyWithoutDocumentNestedInput
+  source_payments?: Prisma.paymentsUpdateManyWithoutSource_documentNestedInput
   parent_document?: Prisma.documentsUpdateOneWithoutChild_documentsNestedInput
   child_documents?: Prisma.documentsUpdateManyWithoutParent_documentNestedInput
   commercial_operation?: Prisma.commercial_operationsUpdateOneWithoutDocumentsNestedInput
@@ -5256,6 +5318,7 @@ export type documentsUncheckedUpdateWithoutOrden_compra_docInput = {
   document_items?: Prisma.document_itemsUncheckedUpdateManyWithoutDocumentsNestedInput
   document_taxes?: Prisma.document_taxesUncheckedUpdateManyWithoutDocumentsNestedInput
   payment_documents?: Prisma.payment_documentsUncheckedUpdateManyWithoutDocumentNestedInput
+  source_payments?: Prisma.paymentsUncheckedUpdateManyWithoutSource_documentNestedInput
   child_documents?: Prisma.documentsUncheckedUpdateManyWithoutParent_documentNestedInput
   rooted_commercial_operation?: Prisma.commercial_operationsUncheckedUpdateOneWithoutRoot_documentNestedInput
   source_dispatch_orders?: Prisma.dispatch_ordersUncheckedUpdateManyWithoutSource_documentNestedInput
@@ -5322,6 +5385,7 @@ export type documentsCreateWithoutWithholding_allocationsInput = {
   business_parties?: Prisma.business_partiesCreateNestedOneWithoutDocumentsInput
   warehouse?: Prisma.warehousesCreateNestedOneWithoutDocumentsInput
   payment_documents?: Prisma.payment_documentsCreateNestedManyWithoutDocumentInput
+  source_payments?: Prisma.paymentsCreateNestedManyWithoutSource_documentInput
   parent_document?: Prisma.documentsCreateNestedOneWithoutChild_documentsInput
   child_documents?: Prisma.documentsCreateNestedManyWithoutParent_documentInput
   commercial_operation?: Prisma.commercial_operationsCreateNestedOneWithoutDocumentsInput
@@ -5396,6 +5460,7 @@ export type documentsUncheckedCreateWithoutWithholding_allocationsInput = {
   document_items?: Prisma.document_itemsUncheckedCreateNestedManyWithoutDocumentsInput
   document_taxes?: Prisma.document_taxesUncheckedCreateNestedManyWithoutDocumentsInput
   payment_documents?: Prisma.payment_documentsUncheckedCreateNestedManyWithoutDocumentInput
+  source_payments?: Prisma.paymentsUncheckedCreateNestedManyWithoutSource_documentInput
   child_documents?: Prisma.documentsUncheckedCreateNestedManyWithoutParent_documentInput
   rooted_commercial_operation?: Prisma.commercial_operationsUncheckedCreateNestedOneWithoutRoot_documentInput
   source_dispatch_orders?: Prisma.dispatch_ordersUncheckedCreateNestedManyWithoutSource_documentInput
@@ -5478,6 +5543,7 @@ export type documentsUpdateWithoutWithholding_allocationsInput = {
   business_parties?: Prisma.business_partiesUpdateOneWithoutDocumentsNestedInput
   warehouse?: Prisma.warehousesUpdateOneWithoutDocumentsNestedInput
   payment_documents?: Prisma.payment_documentsUpdateManyWithoutDocumentNestedInput
+  source_payments?: Prisma.paymentsUpdateManyWithoutSource_documentNestedInput
   parent_document?: Prisma.documentsUpdateOneWithoutChild_documentsNestedInput
   child_documents?: Prisma.documentsUpdateManyWithoutParent_documentNestedInput
   commercial_operation?: Prisma.commercial_operationsUpdateOneWithoutDocumentsNestedInput
@@ -5552,6 +5618,7 @@ export type documentsUncheckedUpdateWithoutWithholding_allocationsInput = {
   document_items?: Prisma.document_itemsUncheckedUpdateManyWithoutDocumentsNestedInput
   document_taxes?: Prisma.document_taxesUncheckedUpdateManyWithoutDocumentsNestedInput
   payment_documents?: Prisma.payment_documentsUncheckedUpdateManyWithoutDocumentNestedInput
+  source_payments?: Prisma.paymentsUncheckedUpdateManyWithoutSource_documentNestedInput
   child_documents?: Prisma.documentsUncheckedUpdateManyWithoutParent_documentNestedInput
   rooted_commercial_operation?: Prisma.commercial_operationsUncheckedUpdateOneWithoutRoot_documentNestedInput
   source_dispatch_orders?: Prisma.dispatch_ordersUncheckedUpdateManyWithoutSource_documentNestedInput
@@ -5618,6 +5685,7 @@ export type documentsCreateWithoutHr_vale_partner_share_detailsInput = {
   business_parties?: Prisma.business_partiesCreateNestedOneWithoutDocumentsInput
   warehouse?: Prisma.warehousesCreateNestedOneWithoutDocumentsInput
   payment_documents?: Prisma.payment_documentsCreateNestedManyWithoutDocumentInput
+  source_payments?: Prisma.paymentsCreateNestedManyWithoutSource_documentInput
   parent_document?: Prisma.documentsCreateNestedOneWithoutChild_documentsInput
   child_documents?: Prisma.documentsCreateNestedManyWithoutParent_documentInput
   commercial_operation?: Prisma.commercial_operationsCreateNestedOneWithoutDocumentsInput
@@ -5692,6 +5760,7 @@ export type documentsUncheckedCreateWithoutHr_vale_partner_share_detailsInput = 
   document_items?: Prisma.document_itemsUncheckedCreateNestedManyWithoutDocumentsInput
   document_taxes?: Prisma.document_taxesUncheckedCreateNestedManyWithoutDocumentsInput
   payment_documents?: Prisma.payment_documentsUncheckedCreateNestedManyWithoutDocumentInput
+  source_payments?: Prisma.paymentsUncheckedCreateNestedManyWithoutSource_documentInput
   child_documents?: Prisma.documentsUncheckedCreateNestedManyWithoutParent_documentInput
   rooted_commercial_operation?: Prisma.commercial_operationsUncheckedCreateNestedOneWithoutRoot_documentInput
   source_dispatch_orders?: Prisma.dispatch_ordersUncheckedCreateNestedManyWithoutSource_documentInput
@@ -5774,6 +5843,7 @@ export type documentsUpdateWithoutHr_vale_partner_share_detailsInput = {
   business_parties?: Prisma.business_partiesUpdateOneWithoutDocumentsNestedInput
   warehouse?: Prisma.warehousesUpdateOneWithoutDocumentsNestedInput
   payment_documents?: Prisma.payment_documentsUpdateManyWithoutDocumentNestedInput
+  source_payments?: Prisma.paymentsUpdateManyWithoutSource_documentNestedInput
   parent_document?: Prisma.documentsUpdateOneWithoutChild_documentsNestedInput
   child_documents?: Prisma.documentsUpdateManyWithoutParent_documentNestedInput
   commercial_operation?: Prisma.commercial_operationsUpdateOneWithoutDocumentsNestedInput
@@ -5848,6 +5918,7 @@ export type documentsUncheckedUpdateWithoutHr_vale_partner_share_detailsInput = 
   document_items?: Prisma.document_itemsUncheckedUpdateManyWithoutDocumentsNestedInput
   document_taxes?: Prisma.document_taxesUncheckedUpdateManyWithoutDocumentsNestedInput
   payment_documents?: Prisma.payment_documentsUncheckedUpdateManyWithoutDocumentNestedInput
+  source_payments?: Prisma.paymentsUncheckedUpdateManyWithoutSource_documentNestedInput
   child_documents?: Prisma.documentsUncheckedUpdateManyWithoutParent_documentNestedInput
   rooted_commercial_operation?: Prisma.commercial_operationsUncheckedUpdateOneWithoutRoot_documentNestedInput
   source_dispatch_orders?: Prisma.dispatch_ordersUncheckedUpdateManyWithoutSource_documentNestedInput
@@ -5914,6 +5985,7 @@ export type documentsCreateWithoutHr_vale_commission_detailsInput = {
   business_parties?: Prisma.business_partiesCreateNestedOneWithoutDocumentsInput
   warehouse?: Prisma.warehousesCreateNestedOneWithoutDocumentsInput
   payment_documents?: Prisma.payment_documentsCreateNestedManyWithoutDocumentInput
+  source_payments?: Prisma.paymentsCreateNestedManyWithoutSource_documentInput
   parent_document?: Prisma.documentsCreateNestedOneWithoutChild_documentsInput
   child_documents?: Prisma.documentsCreateNestedManyWithoutParent_documentInput
   commercial_operation?: Prisma.commercial_operationsCreateNestedOneWithoutDocumentsInput
@@ -5988,6 +6060,7 @@ export type documentsUncheckedCreateWithoutHr_vale_commission_detailsInput = {
   document_items?: Prisma.document_itemsUncheckedCreateNestedManyWithoutDocumentsInput
   document_taxes?: Prisma.document_taxesUncheckedCreateNestedManyWithoutDocumentsInput
   payment_documents?: Prisma.payment_documentsUncheckedCreateNestedManyWithoutDocumentInput
+  source_payments?: Prisma.paymentsUncheckedCreateNestedManyWithoutSource_documentInput
   child_documents?: Prisma.documentsUncheckedCreateNestedManyWithoutParent_documentInput
   rooted_commercial_operation?: Prisma.commercial_operationsUncheckedCreateNestedOneWithoutRoot_documentInput
   source_dispatch_orders?: Prisma.dispatch_ordersUncheckedCreateNestedManyWithoutSource_documentInput
@@ -6070,6 +6143,7 @@ export type documentsUpdateWithoutHr_vale_commission_detailsInput = {
   business_parties?: Prisma.business_partiesUpdateOneWithoutDocumentsNestedInput
   warehouse?: Prisma.warehousesUpdateOneWithoutDocumentsNestedInput
   payment_documents?: Prisma.payment_documentsUpdateManyWithoutDocumentNestedInput
+  source_payments?: Prisma.paymentsUpdateManyWithoutSource_documentNestedInput
   parent_document?: Prisma.documentsUpdateOneWithoutChild_documentsNestedInput
   child_documents?: Prisma.documentsUpdateManyWithoutParent_documentNestedInput
   commercial_operation?: Prisma.commercial_operationsUpdateOneWithoutDocumentsNestedInput
@@ -6144,6 +6218,7 @@ export type documentsUncheckedUpdateWithoutHr_vale_commission_detailsInput = {
   document_items?: Prisma.document_itemsUncheckedUpdateManyWithoutDocumentsNestedInput
   document_taxes?: Prisma.document_taxesUncheckedUpdateManyWithoutDocumentsNestedInput
   payment_documents?: Prisma.payment_documentsUncheckedUpdateManyWithoutDocumentNestedInput
+  source_payments?: Prisma.paymentsUncheckedUpdateManyWithoutSource_documentNestedInput
   child_documents?: Prisma.documentsUncheckedUpdateManyWithoutParent_documentNestedInput
   rooted_commercial_operation?: Prisma.commercial_operationsUncheckedUpdateOneWithoutRoot_documentNestedInput
   source_dispatch_orders?: Prisma.dispatch_ordersUncheckedUpdateManyWithoutSource_documentNestedInput
@@ -6210,6 +6285,7 @@ export type documentsCreateWithoutInternational_operation_quotesInput = {
   business_parties?: Prisma.business_partiesCreateNestedOneWithoutDocumentsInput
   warehouse?: Prisma.warehousesCreateNestedOneWithoutDocumentsInput
   payment_documents?: Prisma.payment_documentsCreateNestedManyWithoutDocumentInput
+  source_payments?: Prisma.paymentsCreateNestedManyWithoutSource_documentInput
   parent_document?: Prisma.documentsCreateNestedOneWithoutChild_documentsInput
   child_documents?: Prisma.documentsCreateNestedManyWithoutParent_documentInput
   commercial_operation?: Prisma.commercial_operationsCreateNestedOneWithoutDocumentsInput
@@ -6284,6 +6360,7 @@ export type documentsUncheckedCreateWithoutInternational_operation_quotesInput =
   document_items?: Prisma.document_itemsUncheckedCreateNestedManyWithoutDocumentsInput
   document_taxes?: Prisma.document_taxesUncheckedCreateNestedManyWithoutDocumentsInput
   payment_documents?: Prisma.payment_documentsUncheckedCreateNestedManyWithoutDocumentInput
+  source_payments?: Prisma.paymentsUncheckedCreateNestedManyWithoutSource_documentInput
   child_documents?: Prisma.documentsUncheckedCreateNestedManyWithoutParent_documentInput
   rooted_commercial_operation?: Prisma.commercial_operationsUncheckedCreateNestedOneWithoutRoot_documentInput
   source_dispatch_orders?: Prisma.dispatch_ordersUncheckedCreateNestedManyWithoutSource_documentInput
@@ -6355,6 +6432,7 @@ export type documentsCreateWithoutConverted_international_quoteInput = {
   business_parties?: Prisma.business_partiesCreateNestedOneWithoutDocumentsInput
   warehouse?: Prisma.warehousesCreateNestedOneWithoutDocumentsInput
   payment_documents?: Prisma.payment_documentsCreateNestedManyWithoutDocumentInput
+  source_payments?: Prisma.paymentsCreateNestedManyWithoutSource_documentInput
   parent_document?: Prisma.documentsCreateNestedOneWithoutChild_documentsInput
   child_documents?: Prisma.documentsCreateNestedManyWithoutParent_documentInput
   commercial_operation?: Prisma.commercial_operationsCreateNestedOneWithoutDocumentsInput
@@ -6429,6 +6507,7 @@ export type documentsUncheckedCreateWithoutConverted_international_quoteInput = 
   document_items?: Prisma.document_itemsUncheckedCreateNestedManyWithoutDocumentsInput
   document_taxes?: Prisma.document_taxesUncheckedCreateNestedManyWithoutDocumentsInput
   payment_documents?: Prisma.payment_documentsUncheckedCreateNestedManyWithoutDocumentInput
+  source_payments?: Prisma.paymentsUncheckedCreateNestedManyWithoutSource_documentInput
   child_documents?: Prisma.documentsUncheckedCreateNestedManyWithoutParent_documentInput
   rooted_commercial_operation?: Prisma.commercial_operationsUncheckedCreateNestedOneWithoutRoot_documentInput
   source_dispatch_orders?: Prisma.dispatch_ordersUncheckedCreateNestedManyWithoutSource_documentInput
@@ -6511,6 +6590,7 @@ export type documentsUpdateWithoutInternational_operation_quotesInput = {
   business_parties?: Prisma.business_partiesUpdateOneWithoutDocumentsNestedInput
   warehouse?: Prisma.warehousesUpdateOneWithoutDocumentsNestedInput
   payment_documents?: Prisma.payment_documentsUpdateManyWithoutDocumentNestedInput
+  source_payments?: Prisma.paymentsUpdateManyWithoutSource_documentNestedInput
   parent_document?: Prisma.documentsUpdateOneWithoutChild_documentsNestedInput
   child_documents?: Prisma.documentsUpdateManyWithoutParent_documentNestedInput
   commercial_operation?: Prisma.commercial_operationsUpdateOneWithoutDocumentsNestedInput
@@ -6585,6 +6665,7 @@ export type documentsUncheckedUpdateWithoutInternational_operation_quotesInput =
   document_items?: Prisma.document_itemsUncheckedUpdateManyWithoutDocumentsNestedInput
   document_taxes?: Prisma.document_taxesUncheckedUpdateManyWithoutDocumentsNestedInput
   payment_documents?: Prisma.payment_documentsUncheckedUpdateManyWithoutDocumentNestedInput
+  source_payments?: Prisma.paymentsUncheckedUpdateManyWithoutSource_documentNestedInput
   child_documents?: Prisma.documentsUncheckedUpdateManyWithoutParent_documentNestedInput
   rooted_commercial_operation?: Prisma.commercial_operationsUncheckedUpdateOneWithoutRoot_documentNestedInput
   source_dispatch_orders?: Prisma.dispatch_ordersUncheckedUpdateManyWithoutSource_documentNestedInput
@@ -6662,6 +6743,7 @@ export type documentsUpdateWithoutConverted_international_quoteInput = {
   business_parties?: Prisma.business_partiesUpdateOneWithoutDocumentsNestedInput
   warehouse?: Prisma.warehousesUpdateOneWithoutDocumentsNestedInput
   payment_documents?: Prisma.payment_documentsUpdateManyWithoutDocumentNestedInput
+  source_payments?: Prisma.paymentsUpdateManyWithoutSource_documentNestedInput
   parent_document?: Prisma.documentsUpdateOneWithoutChild_documentsNestedInput
   child_documents?: Prisma.documentsUpdateManyWithoutParent_documentNestedInput
   commercial_operation?: Prisma.commercial_operationsUpdateOneWithoutDocumentsNestedInput
@@ -6736,6 +6818,7 @@ export type documentsUncheckedUpdateWithoutConverted_international_quoteInput = 
   document_items?: Prisma.document_itemsUncheckedUpdateManyWithoutDocumentsNestedInput
   document_taxes?: Prisma.document_taxesUncheckedUpdateManyWithoutDocumentsNestedInput
   payment_documents?: Prisma.payment_documentsUncheckedUpdateManyWithoutDocumentNestedInput
+  source_payments?: Prisma.paymentsUncheckedUpdateManyWithoutSource_documentNestedInput
   child_documents?: Prisma.documentsUncheckedUpdateManyWithoutParent_documentNestedInput
   rooted_commercial_operation?: Prisma.commercial_operationsUncheckedUpdateOneWithoutRoot_documentNestedInput
   source_dispatch_orders?: Prisma.dispatch_ordersUncheckedUpdateManyWithoutSource_documentNestedInput
@@ -6802,6 +6885,7 @@ export type documentsCreateWithoutInternational_operation_docsInput = {
   business_parties?: Prisma.business_partiesCreateNestedOneWithoutDocumentsInput
   warehouse?: Prisma.warehousesCreateNestedOneWithoutDocumentsInput
   payment_documents?: Prisma.payment_documentsCreateNestedManyWithoutDocumentInput
+  source_payments?: Prisma.paymentsCreateNestedManyWithoutSource_documentInput
   parent_document?: Prisma.documentsCreateNestedOneWithoutChild_documentsInput
   child_documents?: Prisma.documentsCreateNestedManyWithoutParent_documentInput
   commercial_operation?: Prisma.commercial_operationsCreateNestedOneWithoutDocumentsInput
@@ -6876,6 +6960,7 @@ export type documentsUncheckedCreateWithoutInternational_operation_docsInput = {
   document_items?: Prisma.document_itemsUncheckedCreateNestedManyWithoutDocumentsInput
   document_taxes?: Prisma.document_taxesUncheckedCreateNestedManyWithoutDocumentsInput
   payment_documents?: Prisma.payment_documentsUncheckedCreateNestedManyWithoutDocumentInput
+  source_payments?: Prisma.paymentsUncheckedCreateNestedManyWithoutSource_documentInput
   child_documents?: Prisma.documentsUncheckedCreateNestedManyWithoutParent_documentInput
   rooted_commercial_operation?: Prisma.commercial_operationsUncheckedCreateNestedOneWithoutRoot_documentInput
   source_dispatch_orders?: Prisma.dispatch_ordersUncheckedCreateNestedManyWithoutSource_documentInput
@@ -6958,6 +7043,7 @@ export type documentsUpdateWithoutInternational_operation_docsInput = {
   business_parties?: Prisma.business_partiesUpdateOneWithoutDocumentsNestedInput
   warehouse?: Prisma.warehousesUpdateOneWithoutDocumentsNestedInput
   payment_documents?: Prisma.payment_documentsUpdateManyWithoutDocumentNestedInput
+  source_payments?: Prisma.paymentsUpdateManyWithoutSource_documentNestedInput
   parent_document?: Prisma.documentsUpdateOneWithoutChild_documentsNestedInput
   child_documents?: Prisma.documentsUpdateManyWithoutParent_documentNestedInput
   commercial_operation?: Prisma.commercial_operationsUpdateOneWithoutDocumentsNestedInput
@@ -7032,6 +7118,7 @@ export type documentsUncheckedUpdateWithoutInternational_operation_docsInput = {
   document_items?: Prisma.document_itemsUncheckedUpdateManyWithoutDocumentsNestedInput
   document_taxes?: Prisma.document_taxesUncheckedUpdateManyWithoutDocumentsNestedInput
   payment_documents?: Prisma.payment_documentsUncheckedUpdateManyWithoutDocumentNestedInput
+  source_payments?: Prisma.paymentsUncheckedUpdateManyWithoutSource_documentNestedInput
   child_documents?: Prisma.documentsUncheckedUpdateManyWithoutParent_documentNestedInput
   rooted_commercial_operation?: Prisma.commercial_operationsUncheckedUpdateOneWithoutRoot_documentNestedInput
   source_dispatch_orders?: Prisma.dispatch_ordersUncheckedUpdateManyWithoutSource_documentNestedInput
@@ -7098,6 +7185,7 @@ export type documentsCreateWithoutSource_dispatch_ordersInput = {
   business_parties?: Prisma.business_partiesCreateNestedOneWithoutDocumentsInput
   warehouse?: Prisma.warehousesCreateNestedOneWithoutDocumentsInput
   payment_documents?: Prisma.payment_documentsCreateNestedManyWithoutDocumentInput
+  source_payments?: Prisma.paymentsCreateNestedManyWithoutSource_documentInput
   parent_document?: Prisma.documentsCreateNestedOneWithoutChild_documentsInput
   child_documents?: Prisma.documentsCreateNestedManyWithoutParent_documentInput
   commercial_operation?: Prisma.commercial_operationsCreateNestedOneWithoutDocumentsInput
@@ -7172,6 +7260,7 @@ export type documentsUncheckedCreateWithoutSource_dispatch_ordersInput = {
   document_items?: Prisma.document_itemsUncheckedCreateNestedManyWithoutDocumentsInput
   document_taxes?: Prisma.document_taxesUncheckedCreateNestedManyWithoutDocumentsInput
   payment_documents?: Prisma.payment_documentsUncheckedCreateNestedManyWithoutDocumentInput
+  source_payments?: Prisma.paymentsUncheckedCreateNestedManyWithoutSource_documentInput
   child_documents?: Prisma.documentsUncheckedCreateNestedManyWithoutParent_documentInput
   rooted_commercial_operation?: Prisma.commercial_operationsUncheckedCreateNestedOneWithoutRoot_documentInput
   presupuesto_doc?: Prisma.presupuesto_documentsUncheckedCreateNestedOneWithoutDocumentInput
@@ -7243,6 +7332,7 @@ export type documentsCreateWithoutDispatch_orderInput = {
   business_parties?: Prisma.business_partiesCreateNestedOneWithoutDocumentsInput
   warehouse?: Prisma.warehousesCreateNestedOneWithoutDocumentsInput
   payment_documents?: Prisma.payment_documentsCreateNestedManyWithoutDocumentInput
+  source_payments?: Prisma.paymentsCreateNestedManyWithoutSource_documentInput
   parent_document?: Prisma.documentsCreateNestedOneWithoutChild_documentsInput
   child_documents?: Prisma.documentsCreateNestedManyWithoutParent_documentInput
   commercial_operation?: Prisma.commercial_operationsCreateNestedOneWithoutDocumentsInput
@@ -7316,6 +7406,7 @@ export type documentsUncheckedCreateWithoutDispatch_orderInput = {
   document_items?: Prisma.document_itemsUncheckedCreateNestedManyWithoutDocumentsInput
   document_taxes?: Prisma.document_taxesUncheckedCreateNestedManyWithoutDocumentsInput
   payment_documents?: Prisma.payment_documentsUncheckedCreateNestedManyWithoutDocumentInput
+  source_payments?: Prisma.paymentsUncheckedCreateNestedManyWithoutSource_documentInput
   child_documents?: Prisma.documentsUncheckedCreateNestedManyWithoutParent_documentInput
   rooted_commercial_operation?: Prisma.commercial_operationsUncheckedCreateNestedOneWithoutRoot_documentInput
   source_dispatch_orders?: Prisma.dispatch_ordersUncheckedCreateNestedManyWithoutSource_documentInput
@@ -7404,6 +7495,7 @@ export type documentsUpdateWithoutSource_dispatch_ordersInput = {
   business_parties?: Prisma.business_partiesUpdateOneWithoutDocumentsNestedInput
   warehouse?: Prisma.warehousesUpdateOneWithoutDocumentsNestedInput
   payment_documents?: Prisma.payment_documentsUpdateManyWithoutDocumentNestedInput
+  source_payments?: Prisma.paymentsUpdateManyWithoutSource_documentNestedInput
   parent_document?: Prisma.documentsUpdateOneWithoutChild_documentsNestedInput
   child_documents?: Prisma.documentsUpdateManyWithoutParent_documentNestedInput
   commercial_operation?: Prisma.commercial_operationsUpdateOneWithoutDocumentsNestedInput
@@ -7478,6 +7570,7 @@ export type documentsUncheckedUpdateWithoutSource_dispatch_ordersInput = {
   document_items?: Prisma.document_itemsUncheckedUpdateManyWithoutDocumentsNestedInput
   document_taxes?: Prisma.document_taxesUncheckedUpdateManyWithoutDocumentsNestedInput
   payment_documents?: Prisma.payment_documentsUncheckedUpdateManyWithoutDocumentNestedInput
+  source_payments?: Prisma.paymentsUncheckedUpdateManyWithoutSource_documentNestedInput
   child_documents?: Prisma.documentsUncheckedUpdateManyWithoutParent_documentNestedInput
   rooted_commercial_operation?: Prisma.commercial_operationsUncheckedUpdateOneWithoutRoot_documentNestedInput
   presupuesto_doc?: Prisma.presupuesto_documentsUncheckedUpdateOneWithoutDocumentNestedInput
@@ -7560,6 +7653,7 @@ export type documentsCreateWithoutMaintenance_servicesInput = {
   business_parties?: Prisma.business_partiesCreateNestedOneWithoutDocumentsInput
   warehouse?: Prisma.warehousesCreateNestedOneWithoutDocumentsInput
   payment_documents?: Prisma.payment_documentsCreateNestedManyWithoutDocumentInput
+  source_payments?: Prisma.paymentsCreateNestedManyWithoutSource_documentInput
   parent_document?: Prisma.documentsCreateNestedOneWithoutChild_documentsInput
   child_documents?: Prisma.documentsCreateNestedManyWithoutParent_documentInput
   commercial_operation?: Prisma.commercial_operationsCreateNestedOneWithoutDocumentsInput
@@ -7634,6 +7728,7 @@ export type documentsUncheckedCreateWithoutMaintenance_servicesInput = {
   document_items?: Prisma.document_itemsUncheckedCreateNestedManyWithoutDocumentsInput
   document_taxes?: Prisma.document_taxesUncheckedCreateNestedManyWithoutDocumentsInput
   payment_documents?: Prisma.payment_documentsUncheckedCreateNestedManyWithoutDocumentInput
+  source_payments?: Prisma.paymentsUncheckedCreateNestedManyWithoutSource_documentInput
   child_documents?: Prisma.documentsUncheckedCreateNestedManyWithoutParent_documentInput
   rooted_commercial_operation?: Prisma.commercial_operationsUncheckedCreateNestedOneWithoutRoot_documentInput
   source_dispatch_orders?: Prisma.dispatch_ordersUncheckedCreateNestedManyWithoutSource_documentInput
@@ -7716,6 +7811,7 @@ export type documentsUpdateWithoutMaintenance_servicesInput = {
   business_parties?: Prisma.business_partiesUpdateOneWithoutDocumentsNestedInput
   warehouse?: Prisma.warehousesUpdateOneWithoutDocumentsNestedInput
   payment_documents?: Prisma.payment_documentsUpdateManyWithoutDocumentNestedInput
+  source_payments?: Prisma.paymentsUpdateManyWithoutSource_documentNestedInput
   parent_document?: Prisma.documentsUpdateOneWithoutChild_documentsNestedInput
   child_documents?: Prisma.documentsUpdateManyWithoutParent_documentNestedInput
   commercial_operation?: Prisma.commercial_operationsUpdateOneWithoutDocumentsNestedInput
@@ -7790,6 +7886,7 @@ export type documentsUncheckedUpdateWithoutMaintenance_servicesInput = {
   document_items?: Prisma.document_itemsUncheckedUpdateManyWithoutDocumentsNestedInput
   document_taxes?: Prisma.document_taxesUncheckedUpdateManyWithoutDocumentsNestedInput
   payment_documents?: Prisma.payment_documentsUncheckedUpdateManyWithoutDocumentNestedInput
+  source_payments?: Prisma.paymentsUncheckedUpdateManyWithoutSource_documentNestedInput
   child_documents?: Prisma.documentsUncheckedUpdateManyWithoutParent_documentNestedInput
   rooted_commercial_operation?: Prisma.commercial_operationsUncheckedUpdateOneWithoutRoot_documentNestedInput
   source_dispatch_orders?: Prisma.dispatch_ordersUncheckedUpdateManyWithoutSource_documentNestedInput
@@ -7856,6 +7953,7 @@ export type documentsCreateWithoutPurchase_tiresInput = {
   business_parties?: Prisma.business_partiesCreateNestedOneWithoutDocumentsInput
   warehouse?: Prisma.warehousesCreateNestedOneWithoutDocumentsInput
   payment_documents?: Prisma.payment_documentsCreateNestedManyWithoutDocumentInput
+  source_payments?: Prisma.paymentsCreateNestedManyWithoutSource_documentInput
   parent_document?: Prisma.documentsCreateNestedOneWithoutChild_documentsInput
   child_documents?: Prisma.documentsCreateNestedManyWithoutParent_documentInput
   commercial_operation?: Prisma.commercial_operationsCreateNestedOneWithoutDocumentsInput
@@ -7930,6 +8028,7 @@ export type documentsUncheckedCreateWithoutPurchase_tiresInput = {
   document_items?: Prisma.document_itemsUncheckedCreateNestedManyWithoutDocumentsInput
   document_taxes?: Prisma.document_taxesUncheckedCreateNestedManyWithoutDocumentsInput
   payment_documents?: Prisma.payment_documentsUncheckedCreateNestedManyWithoutDocumentInput
+  source_payments?: Prisma.paymentsUncheckedCreateNestedManyWithoutSource_documentInput
   child_documents?: Prisma.documentsUncheckedCreateNestedManyWithoutParent_documentInput
   rooted_commercial_operation?: Prisma.commercial_operationsUncheckedCreateNestedOneWithoutRoot_documentInput
   source_dispatch_orders?: Prisma.dispatch_ordersUncheckedCreateNestedManyWithoutSource_documentInput
@@ -8012,6 +8111,7 @@ export type documentsUpdateWithoutPurchase_tiresInput = {
   business_parties?: Prisma.business_partiesUpdateOneWithoutDocumentsNestedInput
   warehouse?: Prisma.warehousesUpdateOneWithoutDocumentsNestedInput
   payment_documents?: Prisma.payment_documentsUpdateManyWithoutDocumentNestedInput
+  source_payments?: Prisma.paymentsUpdateManyWithoutSource_documentNestedInput
   parent_document?: Prisma.documentsUpdateOneWithoutChild_documentsNestedInput
   child_documents?: Prisma.documentsUpdateManyWithoutParent_documentNestedInput
   commercial_operation?: Prisma.commercial_operationsUpdateOneWithoutDocumentsNestedInput
@@ -8086,6 +8186,7 @@ export type documentsUncheckedUpdateWithoutPurchase_tiresInput = {
   document_items?: Prisma.document_itemsUncheckedUpdateManyWithoutDocumentsNestedInput
   document_taxes?: Prisma.document_taxesUncheckedUpdateManyWithoutDocumentsNestedInput
   payment_documents?: Prisma.payment_documentsUncheckedUpdateManyWithoutDocumentNestedInput
+  source_payments?: Prisma.paymentsUncheckedUpdateManyWithoutSource_documentNestedInput
   child_documents?: Prisma.documentsUncheckedUpdateManyWithoutParent_documentNestedInput
   rooted_commercial_operation?: Prisma.commercial_operationsUncheckedUpdateOneWithoutRoot_documentNestedInput
   source_dispatch_orders?: Prisma.dispatch_ordersUncheckedUpdateManyWithoutSource_documentNestedInput
@@ -8151,6 +8252,7 @@ export type documentsCreateWithoutBusiness_partiesInput = {
   document_sequences?: Prisma.document_sequencesCreateNestedOneWithoutDocumentsInput
   warehouse?: Prisma.warehousesCreateNestedOneWithoutDocumentsInput
   payment_documents?: Prisma.payment_documentsCreateNestedManyWithoutDocumentInput
+  source_payments?: Prisma.paymentsCreateNestedManyWithoutSource_documentInput
   parent_document?: Prisma.documentsCreateNestedOneWithoutChild_documentsInput
   child_documents?: Prisma.documentsCreateNestedManyWithoutParent_documentInput
   commercial_operation?: Prisma.commercial_operationsCreateNestedOneWithoutDocumentsInput
@@ -8225,6 +8327,7 @@ export type documentsUncheckedCreateWithoutBusiness_partiesInput = {
   document_items?: Prisma.document_itemsUncheckedCreateNestedManyWithoutDocumentsInput
   document_taxes?: Prisma.document_taxesUncheckedCreateNestedManyWithoutDocumentsInput
   payment_documents?: Prisma.payment_documentsUncheckedCreateNestedManyWithoutDocumentInput
+  source_payments?: Prisma.paymentsUncheckedCreateNestedManyWithoutSource_documentInput
   child_documents?: Prisma.documentsUncheckedCreateNestedManyWithoutParent_documentInput
   rooted_commercial_operation?: Prisma.commercial_operationsUncheckedCreateNestedOneWithoutRoot_documentInput
   source_dispatch_orders?: Prisma.dispatch_ordersUncheckedCreateNestedManyWithoutSource_documentInput
@@ -8318,6 +8421,7 @@ export type documentsCreateWithoutSales_partner_share_assignmentsInput = {
   business_parties?: Prisma.business_partiesCreateNestedOneWithoutDocumentsInput
   warehouse?: Prisma.warehousesCreateNestedOneWithoutDocumentsInput
   payment_documents?: Prisma.payment_documentsCreateNestedManyWithoutDocumentInput
+  source_payments?: Prisma.paymentsCreateNestedManyWithoutSource_documentInput
   parent_document?: Prisma.documentsCreateNestedOneWithoutChild_documentsInput
   child_documents?: Prisma.documentsCreateNestedManyWithoutParent_documentInput
   commercial_operation?: Prisma.commercial_operationsCreateNestedOneWithoutDocumentsInput
@@ -8392,6 +8496,7 @@ export type documentsUncheckedCreateWithoutSales_partner_share_assignmentsInput 
   document_items?: Prisma.document_itemsUncheckedCreateNestedManyWithoutDocumentsInput
   document_taxes?: Prisma.document_taxesUncheckedCreateNestedManyWithoutDocumentsInput
   payment_documents?: Prisma.payment_documentsUncheckedCreateNestedManyWithoutDocumentInput
+  source_payments?: Prisma.paymentsUncheckedCreateNestedManyWithoutSource_documentInput
   child_documents?: Prisma.documentsUncheckedCreateNestedManyWithoutParent_documentInput
   rooted_commercial_operation?: Prisma.commercial_operationsUncheckedCreateNestedOneWithoutRoot_documentInput
   source_dispatch_orders?: Prisma.dispatch_ordersUncheckedCreateNestedManyWithoutSource_documentInput
@@ -8474,6 +8579,7 @@ export type documentsUpdateWithoutSales_partner_share_assignmentsInput = {
   business_parties?: Prisma.business_partiesUpdateOneWithoutDocumentsNestedInput
   warehouse?: Prisma.warehousesUpdateOneWithoutDocumentsNestedInput
   payment_documents?: Prisma.payment_documentsUpdateManyWithoutDocumentNestedInput
+  source_payments?: Prisma.paymentsUpdateManyWithoutSource_documentNestedInput
   parent_document?: Prisma.documentsUpdateOneWithoutChild_documentsNestedInput
   child_documents?: Prisma.documentsUpdateManyWithoutParent_documentNestedInput
   commercial_operation?: Prisma.commercial_operationsUpdateOneWithoutDocumentsNestedInput
@@ -8548,6 +8654,7 @@ export type documentsUncheckedUpdateWithoutSales_partner_share_assignmentsInput 
   document_items?: Prisma.document_itemsUncheckedUpdateManyWithoutDocumentsNestedInput
   document_taxes?: Prisma.document_taxesUncheckedUpdateManyWithoutDocumentsNestedInput
   payment_documents?: Prisma.payment_documentsUncheckedUpdateManyWithoutDocumentNestedInput
+  source_payments?: Prisma.paymentsUncheckedUpdateManyWithoutSource_documentNestedInput
   child_documents?: Prisma.documentsUncheckedUpdateManyWithoutParent_documentNestedInput
   rooted_commercial_operation?: Prisma.commercial_operationsUncheckedUpdateOneWithoutRoot_documentNestedInput
   source_dispatch_orders?: Prisma.dispatch_ordersUncheckedUpdateManyWithoutSource_documentNestedInput
@@ -8614,6 +8721,7 @@ export type documentsCreateWithoutRooted_commercial_operationInput = {
   business_parties?: Prisma.business_partiesCreateNestedOneWithoutDocumentsInput
   warehouse?: Prisma.warehousesCreateNestedOneWithoutDocumentsInput
   payment_documents?: Prisma.payment_documentsCreateNestedManyWithoutDocumentInput
+  source_payments?: Prisma.paymentsCreateNestedManyWithoutSource_documentInput
   parent_document?: Prisma.documentsCreateNestedOneWithoutChild_documentsInput
   child_documents?: Prisma.documentsCreateNestedManyWithoutParent_documentInput
   commercial_operation?: Prisma.commercial_operationsCreateNestedOneWithoutDocumentsInput
@@ -8688,6 +8796,7 @@ export type documentsUncheckedCreateWithoutRooted_commercial_operationInput = {
   document_items?: Prisma.document_itemsUncheckedCreateNestedManyWithoutDocumentsInput
   document_taxes?: Prisma.document_taxesUncheckedCreateNestedManyWithoutDocumentsInput
   payment_documents?: Prisma.payment_documentsUncheckedCreateNestedManyWithoutDocumentInput
+  source_payments?: Prisma.paymentsUncheckedCreateNestedManyWithoutSource_documentInput
   child_documents?: Prisma.documentsUncheckedCreateNestedManyWithoutParent_documentInput
   source_dispatch_orders?: Prisma.dispatch_ordersUncheckedCreateNestedManyWithoutSource_documentInput
   presupuesto_doc?: Prisma.presupuesto_documentsUncheckedCreateNestedOneWithoutDocumentInput
@@ -8759,6 +8868,7 @@ export type documentsCreateWithoutCommercial_operationInput = {
   business_parties?: Prisma.business_partiesCreateNestedOneWithoutDocumentsInput
   warehouse?: Prisma.warehousesCreateNestedOneWithoutDocumentsInput
   payment_documents?: Prisma.payment_documentsCreateNestedManyWithoutDocumentInput
+  source_payments?: Prisma.paymentsCreateNestedManyWithoutSource_documentInput
   parent_document?: Prisma.documentsCreateNestedOneWithoutChild_documentsInput
   child_documents?: Prisma.documentsCreateNestedManyWithoutParent_documentInput
   rooted_commercial_operation?: Prisma.commercial_operationsCreateNestedOneWithoutRoot_documentInput
@@ -8832,6 +8942,7 @@ export type documentsUncheckedCreateWithoutCommercial_operationInput = {
   document_items?: Prisma.document_itemsUncheckedCreateNestedManyWithoutDocumentsInput
   document_taxes?: Prisma.document_taxesUncheckedCreateNestedManyWithoutDocumentsInput
   payment_documents?: Prisma.payment_documentsUncheckedCreateNestedManyWithoutDocumentInput
+  source_payments?: Prisma.paymentsUncheckedCreateNestedManyWithoutSource_documentInput
   child_documents?: Prisma.documentsUncheckedCreateNestedManyWithoutParent_documentInput
   rooted_commercial_operation?: Prisma.commercial_operationsUncheckedCreateNestedOneWithoutRoot_documentInput
   source_dispatch_orders?: Prisma.dispatch_ordersUncheckedCreateNestedManyWithoutSource_documentInput
@@ -8920,6 +9031,7 @@ export type documentsUpdateWithoutRooted_commercial_operationInput = {
   business_parties?: Prisma.business_partiesUpdateOneWithoutDocumentsNestedInput
   warehouse?: Prisma.warehousesUpdateOneWithoutDocumentsNestedInput
   payment_documents?: Prisma.payment_documentsUpdateManyWithoutDocumentNestedInput
+  source_payments?: Prisma.paymentsUpdateManyWithoutSource_documentNestedInput
   parent_document?: Prisma.documentsUpdateOneWithoutChild_documentsNestedInput
   child_documents?: Prisma.documentsUpdateManyWithoutParent_documentNestedInput
   commercial_operation?: Prisma.commercial_operationsUpdateOneWithoutDocumentsNestedInput
@@ -8994,6 +9106,7 @@ export type documentsUncheckedUpdateWithoutRooted_commercial_operationInput = {
   document_items?: Prisma.document_itemsUncheckedUpdateManyWithoutDocumentsNestedInput
   document_taxes?: Prisma.document_taxesUncheckedUpdateManyWithoutDocumentsNestedInput
   payment_documents?: Prisma.payment_documentsUncheckedUpdateManyWithoutDocumentNestedInput
+  source_payments?: Prisma.paymentsUncheckedUpdateManyWithoutSource_documentNestedInput
   child_documents?: Prisma.documentsUncheckedUpdateManyWithoutParent_documentNestedInput
   source_dispatch_orders?: Prisma.dispatch_ordersUncheckedUpdateManyWithoutSource_documentNestedInput
   presupuesto_doc?: Prisma.presupuesto_documentsUncheckedUpdateOneWithoutDocumentNestedInput
@@ -9026,6 +9139,306 @@ export type documentsUpdateWithWhereUniqueWithoutCommercial_operationInput = {
 export type documentsUpdateManyWithWhereWithoutCommercial_operationInput = {
   where: Prisma.documentsScalarWhereInput
   data: Prisma.XOR<Prisma.documentsUpdateManyMutationInput, Prisma.documentsUncheckedUpdateManyWithoutCommercial_operationInput>
+}
+
+export type documentsCreateWithoutSource_paymentsInput = {
+  id?: string
+  fiscal_jurisdiction_id?: string | null
+  number: number
+  date: Date | string
+  status?: number
+  subtotal?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  exempt_amount?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  total_taxes?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  total?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  paid_amount?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  descrip?: string | null
+  ref?: string | null
+  currency_code?: string | null
+  exchange_rate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  rate_type?: $Enums.CurrencyRateType | null
+  taxable_base?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  converted_subtotal?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  converted_exempt_amount?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  converted_total_taxes?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  converted_total?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  converted_taxable_base?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  converted_paid_amount?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  custom_fields?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  commercial_adjustments?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  assigned_to?: string | null
+  auditor_user_id?: string | null
+  validity_date?: Date | string | null
+  delivery_date?: Date | string | null
+  created_at?: Date | string | null
+  updated_at?: Date | string | null
+  deleted_at?: Date | string | null
+  created_by?: string | null
+  updated_by?: string | null
+  deleted_by?: string | null
+  source?: string
+  fiscal_authorization_type?: string | null
+  fiscal_authorization_code?: string | null
+  fiscal_authorization_expires_at?: Date | string | null
+  fiscal_authorization_range_from?: number | null
+  fiscal_authorization_range_to?: number | null
+  document_items?: Prisma.document_itemsCreateNestedManyWithoutDocumentsInput
+  document_taxes?: Prisma.document_taxesCreateNestedManyWithoutDocumentsInput
+  document_types: Prisma.document_typesCreateNestedOneWithoutDocumentsInput
+  document_sequences?: Prisma.document_sequencesCreateNestedOneWithoutDocumentsInput
+  business_parties?: Prisma.business_partiesCreateNestedOneWithoutDocumentsInput
+  warehouse?: Prisma.warehousesCreateNestedOneWithoutDocumentsInput
+  payment_documents?: Prisma.payment_documentsCreateNestedManyWithoutDocumentInput
+  parent_document?: Prisma.documentsCreateNestedOneWithoutChild_documentsInput
+  child_documents?: Prisma.documentsCreateNestedManyWithoutParent_documentInput
+  commercial_operation?: Prisma.commercial_operationsCreateNestedOneWithoutDocumentsInput
+  rooted_commercial_operation?: Prisma.commercial_operationsCreateNestedOneWithoutRoot_documentInput
+  dispatch_order?: Prisma.dispatch_ordersCreateNestedOneWithoutDocumentsInput
+  source_dispatch_orders?: Prisma.dispatch_ordersCreateNestedManyWithoutSource_documentInput
+  presupuesto_doc?: Prisma.presupuesto_documentsCreateNestedOneWithoutDocumentInput
+  orden_venta_doc?: Prisma.orden_venta_documentsCreateNestedOneWithoutDocumentInput
+  orden_compra_doc?: Prisma.orden_compra_documentsCreateNestedOneWithoutDocumentInput
+  hr_vale_commission_details?: Prisma.hr_vale_commission_detailsCreateNestedManyWithoutDocumentInput
+  sales_commission_assignments?: Prisma.sales_commission_assignmentsCreateNestedManyWithoutDocumentInput
+  sales_partner_share_assignments?: Prisma.sales_partner_share_assignmentsCreateNestedManyWithoutDocumentInput
+  hr_vale_partner_share_details?: Prisma.hr_vale_partner_share_detailsCreateNestedManyWithoutDocumentInput
+  international_operation_docs?: Prisma.international_operation_documentsCreateNestedManyWithoutDocumentInput
+  international_operation_quotes?: Prisma.international_operation_quotesCreateNestedManyWithoutDocumentInput
+  converted_international_quote?: Prisma.international_operation_quotesCreateNestedOneWithoutConverted_documentInput
+  withholding_allocations?: Prisma.withholding_allocationsCreateNestedManyWithoutDocumentInput
+  maintenance_services?: Prisma.maintenance_servicesCreateNestedManyWithoutDocumentInput
+  purchase_tires?: Prisma.tiresCreateNestedManyWithoutPurchase_documentInput
+  fiscal_authorization?: Prisma.fiscal_authorizationsCreateNestedOneWithoutDocumentsInput
+  activity_events?: Prisma.document_activity_eventsCreateNestedManyWithoutDocumentInput
+}
+
+export type documentsUncheckedCreateWithoutSource_paymentsInput = {
+  id?: string
+  document_type_id: string
+  document_sequence_id?: string | null
+  party_id?: string | null
+  parent_document_id?: string | null
+  commercial_operation_id?: string | null
+  warehouse_id?: string | null
+  fiscal_jurisdiction_id?: string | null
+  number: number
+  date: Date | string
+  status?: number
+  subtotal?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  exempt_amount?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  total_taxes?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  total?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  paid_amount?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  descrip?: string | null
+  ref?: string | null
+  currency_code?: string | null
+  exchange_rate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  rate_type?: $Enums.CurrencyRateType | null
+  taxable_base?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  converted_subtotal?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  converted_exempt_amount?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  converted_total_taxes?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  converted_total?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  converted_taxable_base?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  converted_paid_amount?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  custom_fields?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  commercial_adjustments?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  assigned_to?: string | null
+  auditor_user_id?: string | null
+  validity_date?: Date | string | null
+  delivery_date?: Date | string | null
+  created_at?: Date | string | null
+  updated_at?: Date | string | null
+  deleted_at?: Date | string | null
+  created_by?: string | null
+  updated_by?: string | null
+  deleted_by?: string | null
+  source?: string
+  dispatch_order_id?: string | null
+  fiscal_authorization_id?: string | null
+  fiscal_authorization_type?: string | null
+  fiscal_authorization_code?: string | null
+  fiscal_authorization_expires_at?: Date | string | null
+  fiscal_authorization_range_from?: number | null
+  fiscal_authorization_range_to?: number | null
+  document_items?: Prisma.document_itemsUncheckedCreateNestedManyWithoutDocumentsInput
+  document_taxes?: Prisma.document_taxesUncheckedCreateNestedManyWithoutDocumentsInput
+  payment_documents?: Prisma.payment_documentsUncheckedCreateNestedManyWithoutDocumentInput
+  child_documents?: Prisma.documentsUncheckedCreateNestedManyWithoutParent_documentInput
+  rooted_commercial_operation?: Prisma.commercial_operationsUncheckedCreateNestedOneWithoutRoot_documentInput
+  source_dispatch_orders?: Prisma.dispatch_ordersUncheckedCreateNestedManyWithoutSource_documentInput
+  presupuesto_doc?: Prisma.presupuesto_documentsUncheckedCreateNestedOneWithoutDocumentInput
+  orden_venta_doc?: Prisma.orden_venta_documentsUncheckedCreateNestedOneWithoutDocumentInput
+  orden_compra_doc?: Prisma.orden_compra_documentsUncheckedCreateNestedOneWithoutDocumentInput
+  hr_vale_commission_details?: Prisma.hr_vale_commission_detailsUncheckedCreateNestedManyWithoutDocumentInput
+  sales_commission_assignments?: Prisma.sales_commission_assignmentsUncheckedCreateNestedManyWithoutDocumentInput
+  sales_partner_share_assignments?: Prisma.sales_partner_share_assignmentsUncheckedCreateNestedManyWithoutDocumentInput
+  hr_vale_partner_share_details?: Prisma.hr_vale_partner_share_detailsUncheckedCreateNestedManyWithoutDocumentInput
+  international_operation_docs?: Prisma.international_operation_documentsUncheckedCreateNestedManyWithoutDocumentInput
+  international_operation_quotes?: Prisma.international_operation_quotesUncheckedCreateNestedManyWithoutDocumentInput
+  converted_international_quote?: Prisma.international_operation_quotesUncheckedCreateNestedOneWithoutConverted_documentInput
+  withholding_allocations?: Prisma.withholding_allocationsUncheckedCreateNestedManyWithoutDocumentInput
+  maintenance_services?: Prisma.maintenance_servicesUncheckedCreateNestedManyWithoutDocumentInput
+  purchase_tires?: Prisma.tiresUncheckedCreateNestedManyWithoutPurchase_documentInput
+  activity_events?: Prisma.document_activity_eventsUncheckedCreateNestedManyWithoutDocumentInput
+}
+
+export type documentsCreateOrConnectWithoutSource_paymentsInput = {
+  where: Prisma.documentsWhereUniqueInput
+  create: Prisma.XOR<Prisma.documentsCreateWithoutSource_paymentsInput, Prisma.documentsUncheckedCreateWithoutSource_paymentsInput>
+}
+
+export type documentsUpsertWithoutSource_paymentsInput = {
+  update: Prisma.XOR<Prisma.documentsUpdateWithoutSource_paymentsInput, Prisma.documentsUncheckedUpdateWithoutSource_paymentsInput>
+  create: Prisma.XOR<Prisma.documentsCreateWithoutSource_paymentsInput, Prisma.documentsUncheckedCreateWithoutSource_paymentsInput>
+  where?: Prisma.documentsWhereInput
+}
+
+export type documentsUpdateToOneWithWhereWithoutSource_paymentsInput = {
+  where?: Prisma.documentsWhereInput
+  data: Prisma.XOR<Prisma.documentsUpdateWithoutSource_paymentsInput, Prisma.documentsUncheckedUpdateWithoutSource_paymentsInput>
+}
+
+export type documentsUpdateWithoutSource_paymentsInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  fiscal_jurisdiction_id?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  number?: Prisma.IntFieldUpdateOperationsInput | number
+  date?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  status?: Prisma.IntFieldUpdateOperationsInput | number
+  subtotal?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  exempt_amount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  total_taxes?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  total?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  paid_amount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  descrip?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  ref?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  currency_code?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  exchange_rate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  rate_type?: Prisma.NullableEnumCurrencyRateTypeFieldUpdateOperationsInput | $Enums.CurrencyRateType | null
+  taxable_base?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  converted_subtotal?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  converted_exempt_amount?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  converted_total_taxes?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  converted_total?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  converted_taxable_base?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  converted_paid_amount?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  custom_fields?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  commercial_adjustments?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  assigned_to?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  auditor_user_id?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  validity_date?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  delivery_date?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  created_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  updated_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  deleted_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  created_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  updated_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  deleted_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  source?: Prisma.StringFieldUpdateOperationsInput | string
+  fiscal_authorization_type?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  fiscal_authorization_code?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  fiscal_authorization_expires_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  fiscal_authorization_range_from?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  fiscal_authorization_range_to?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  document_items?: Prisma.document_itemsUpdateManyWithoutDocumentsNestedInput
+  document_taxes?: Prisma.document_taxesUpdateManyWithoutDocumentsNestedInput
+  document_types?: Prisma.document_typesUpdateOneRequiredWithoutDocumentsNestedInput
+  document_sequences?: Prisma.document_sequencesUpdateOneWithoutDocumentsNestedInput
+  business_parties?: Prisma.business_partiesUpdateOneWithoutDocumentsNestedInput
+  warehouse?: Prisma.warehousesUpdateOneWithoutDocumentsNestedInput
+  payment_documents?: Prisma.payment_documentsUpdateManyWithoutDocumentNestedInput
+  parent_document?: Prisma.documentsUpdateOneWithoutChild_documentsNestedInput
+  child_documents?: Prisma.documentsUpdateManyWithoutParent_documentNestedInput
+  commercial_operation?: Prisma.commercial_operationsUpdateOneWithoutDocumentsNestedInput
+  rooted_commercial_operation?: Prisma.commercial_operationsUpdateOneWithoutRoot_documentNestedInput
+  dispatch_order?: Prisma.dispatch_ordersUpdateOneWithoutDocumentsNestedInput
+  source_dispatch_orders?: Prisma.dispatch_ordersUpdateManyWithoutSource_documentNestedInput
+  presupuesto_doc?: Prisma.presupuesto_documentsUpdateOneWithoutDocumentNestedInput
+  orden_venta_doc?: Prisma.orden_venta_documentsUpdateOneWithoutDocumentNestedInput
+  orden_compra_doc?: Prisma.orden_compra_documentsUpdateOneWithoutDocumentNestedInput
+  hr_vale_commission_details?: Prisma.hr_vale_commission_detailsUpdateManyWithoutDocumentNestedInput
+  sales_commission_assignments?: Prisma.sales_commission_assignmentsUpdateManyWithoutDocumentNestedInput
+  sales_partner_share_assignments?: Prisma.sales_partner_share_assignmentsUpdateManyWithoutDocumentNestedInput
+  hr_vale_partner_share_details?: Prisma.hr_vale_partner_share_detailsUpdateManyWithoutDocumentNestedInput
+  international_operation_docs?: Prisma.international_operation_documentsUpdateManyWithoutDocumentNestedInput
+  international_operation_quotes?: Prisma.international_operation_quotesUpdateManyWithoutDocumentNestedInput
+  converted_international_quote?: Prisma.international_operation_quotesUpdateOneWithoutConverted_documentNestedInput
+  withholding_allocations?: Prisma.withholding_allocationsUpdateManyWithoutDocumentNestedInput
+  maintenance_services?: Prisma.maintenance_servicesUpdateManyWithoutDocumentNestedInput
+  purchase_tires?: Prisma.tiresUpdateManyWithoutPurchase_documentNestedInput
+  fiscal_authorization?: Prisma.fiscal_authorizationsUpdateOneWithoutDocumentsNestedInput
+  activity_events?: Prisma.document_activity_eventsUpdateManyWithoutDocumentNestedInput
+}
+
+export type documentsUncheckedUpdateWithoutSource_paymentsInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  document_type_id?: Prisma.StringFieldUpdateOperationsInput | string
+  document_sequence_id?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  party_id?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  parent_document_id?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  commercial_operation_id?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  warehouse_id?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  fiscal_jurisdiction_id?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  number?: Prisma.IntFieldUpdateOperationsInput | number
+  date?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  status?: Prisma.IntFieldUpdateOperationsInput | number
+  subtotal?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  exempt_amount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  total_taxes?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  total?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  paid_amount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  descrip?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  ref?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  currency_code?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  exchange_rate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  rate_type?: Prisma.NullableEnumCurrencyRateTypeFieldUpdateOperationsInput | $Enums.CurrencyRateType | null
+  taxable_base?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  converted_subtotal?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  converted_exempt_amount?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  converted_total_taxes?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  converted_total?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  converted_taxable_base?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  converted_paid_amount?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  custom_fields?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  commercial_adjustments?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  assigned_to?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  auditor_user_id?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  validity_date?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  delivery_date?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  created_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  updated_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  deleted_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  created_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  updated_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  deleted_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  source?: Prisma.StringFieldUpdateOperationsInput | string
+  dispatch_order_id?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  fiscal_authorization_id?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  fiscal_authorization_type?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  fiscal_authorization_code?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  fiscal_authorization_expires_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  fiscal_authorization_range_from?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  fiscal_authorization_range_to?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  document_items?: Prisma.document_itemsUncheckedUpdateManyWithoutDocumentsNestedInput
+  document_taxes?: Prisma.document_taxesUncheckedUpdateManyWithoutDocumentsNestedInput
+  payment_documents?: Prisma.payment_documentsUncheckedUpdateManyWithoutDocumentNestedInput
+  child_documents?: Prisma.documentsUncheckedUpdateManyWithoutParent_documentNestedInput
+  rooted_commercial_operation?: Prisma.commercial_operationsUncheckedUpdateOneWithoutRoot_documentNestedInput
+  source_dispatch_orders?: Prisma.dispatch_ordersUncheckedUpdateManyWithoutSource_documentNestedInput
+  presupuesto_doc?: Prisma.presupuesto_documentsUncheckedUpdateOneWithoutDocumentNestedInput
+  orden_venta_doc?: Prisma.orden_venta_documentsUncheckedUpdateOneWithoutDocumentNestedInput
+  orden_compra_doc?: Prisma.orden_compra_documentsUncheckedUpdateOneWithoutDocumentNestedInput
+  hr_vale_commission_details?: Prisma.hr_vale_commission_detailsUncheckedUpdateManyWithoutDocumentNestedInput
+  sales_commission_assignments?: Prisma.sales_commission_assignmentsUncheckedUpdateManyWithoutDocumentNestedInput
+  sales_partner_share_assignments?: Prisma.sales_partner_share_assignmentsUncheckedUpdateManyWithoutDocumentNestedInput
+  hr_vale_partner_share_details?: Prisma.hr_vale_partner_share_detailsUncheckedUpdateManyWithoutDocumentNestedInput
+  international_operation_docs?: Prisma.international_operation_documentsUncheckedUpdateManyWithoutDocumentNestedInput
+  international_operation_quotes?: Prisma.international_operation_quotesUncheckedUpdateManyWithoutDocumentNestedInput
+  converted_international_quote?: Prisma.international_operation_quotesUncheckedUpdateOneWithoutConverted_documentNestedInput
+  withholding_allocations?: Prisma.withholding_allocationsUncheckedUpdateManyWithoutDocumentNestedInput
+  maintenance_services?: Prisma.maintenance_servicesUncheckedUpdateManyWithoutDocumentNestedInput
+  purchase_tires?: Prisma.tiresUncheckedUpdateManyWithoutPurchase_documentNestedInput
+  activity_events?: Prisma.document_activity_eventsUncheckedUpdateManyWithoutDocumentNestedInput
 }
 
 export type documentsCreateWithoutPayment_documentsInput = {
@@ -9075,6 +9488,7 @@ export type documentsCreateWithoutPayment_documentsInput = {
   document_sequences?: Prisma.document_sequencesCreateNestedOneWithoutDocumentsInput
   business_parties?: Prisma.business_partiesCreateNestedOneWithoutDocumentsInput
   warehouse?: Prisma.warehousesCreateNestedOneWithoutDocumentsInput
+  source_payments?: Prisma.paymentsCreateNestedManyWithoutSource_documentInput
   parent_document?: Prisma.documentsCreateNestedOneWithoutChild_documentsInput
   child_documents?: Prisma.documentsCreateNestedManyWithoutParent_documentInput
   commercial_operation?: Prisma.commercial_operationsCreateNestedOneWithoutDocumentsInput
@@ -9149,6 +9563,7 @@ export type documentsUncheckedCreateWithoutPayment_documentsInput = {
   fiscal_authorization_range_to?: number | null
   document_items?: Prisma.document_itemsUncheckedCreateNestedManyWithoutDocumentsInput
   document_taxes?: Prisma.document_taxesUncheckedCreateNestedManyWithoutDocumentsInput
+  source_payments?: Prisma.paymentsUncheckedCreateNestedManyWithoutSource_documentInput
   child_documents?: Prisma.documentsUncheckedCreateNestedManyWithoutParent_documentInput
   rooted_commercial_operation?: Prisma.commercial_operationsUncheckedCreateNestedOneWithoutRoot_documentInput
   source_dispatch_orders?: Prisma.dispatch_ordersUncheckedCreateNestedManyWithoutSource_documentInput
@@ -9231,6 +9646,7 @@ export type documentsUpdateWithoutPayment_documentsInput = {
   document_sequences?: Prisma.document_sequencesUpdateOneWithoutDocumentsNestedInput
   business_parties?: Prisma.business_partiesUpdateOneWithoutDocumentsNestedInput
   warehouse?: Prisma.warehousesUpdateOneWithoutDocumentsNestedInput
+  source_payments?: Prisma.paymentsUpdateManyWithoutSource_documentNestedInput
   parent_document?: Prisma.documentsUpdateOneWithoutChild_documentsNestedInput
   child_documents?: Prisma.documentsUpdateManyWithoutParent_documentNestedInput
   commercial_operation?: Prisma.commercial_operationsUpdateOneWithoutDocumentsNestedInput
@@ -9305,6 +9721,7 @@ export type documentsUncheckedUpdateWithoutPayment_documentsInput = {
   fiscal_authorization_range_to?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   document_items?: Prisma.document_itemsUncheckedUpdateManyWithoutDocumentsNestedInput
   document_taxes?: Prisma.document_taxesUncheckedUpdateManyWithoutDocumentsNestedInput
+  source_payments?: Prisma.paymentsUncheckedUpdateManyWithoutSource_documentNestedInput
   child_documents?: Prisma.documentsUncheckedUpdateManyWithoutParent_documentNestedInput
   rooted_commercial_operation?: Prisma.commercial_operationsUncheckedUpdateOneWithoutRoot_documentNestedInput
   source_dispatch_orders?: Prisma.dispatch_ordersUncheckedUpdateManyWithoutSource_documentNestedInput
@@ -9371,6 +9788,7 @@ export type documentsCreateWithoutWarehouseInput = {
   document_sequences?: Prisma.document_sequencesCreateNestedOneWithoutDocumentsInput
   business_parties?: Prisma.business_partiesCreateNestedOneWithoutDocumentsInput
   payment_documents?: Prisma.payment_documentsCreateNestedManyWithoutDocumentInput
+  source_payments?: Prisma.paymentsCreateNestedManyWithoutSource_documentInput
   parent_document?: Prisma.documentsCreateNestedOneWithoutChild_documentsInput
   child_documents?: Prisma.documentsCreateNestedManyWithoutParent_documentInput
   commercial_operation?: Prisma.commercial_operationsCreateNestedOneWithoutDocumentsInput
@@ -9445,6 +9863,7 @@ export type documentsUncheckedCreateWithoutWarehouseInput = {
   document_items?: Prisma.document_itemsUncheckedCreateNestedManyWithoutDocumentsInput
   document_taxes?: Prisma.document_taxesUncheckedCreateNestedManyWithoutDocumentsInput
   payment_documents?: Prisma.payment_documentsUncheckedCreateNestedManyWithoutDocumentInput
+  source_payments?: Prisma.paymentsUncheckedCreateNestedManyWithoutSource_documentInput
   child_documents?: Prisma.documentsUncheckedCreateNestedManyWithoutParent_documentInput
   rooted_commercial_operation?: Prisma.commercial_operationsUncheckedCreateNestedOneWithoutRoot_documentInput
   source_dispatch_orders?: Prisma.dispatch_ordersUncheckedCreateNestedManyWithoutSource_documentInput
@@ -9587,6 +10006,7 @@ export type documentsUpdateWithoutDocument_sequencesInput = {
   business_parties?: Prisma.business_partiesUpdateOneWithoutDocumentsNestedInput
   warehouse?: Prisma.warehousesUpdateOneWithoutDocumentsNestedInput
   payment_documents?: Prisma.payment_documentsUpdateManyWithoutDocumentNestedInput
+  source_payments?: Prisma.paymentsUpdateManyWithoutSource_documentNestedInput
   parent_document?: Prisma.documentsUpdateOneWithoutChild_documentsNestedInput
   child_documents?: Prisma.documentsUpdateManyWithoutParent_documentNestedInput
   commercial_operation?: Prisma.commercial_operationsUpdateOneWithoutDocumentsNestedInput
@@ -9661,6 +10081,7 @@ export type documentsUncheckedUpdateWithoutDocument_sequencesInput = {
   document_items?: Prisma.document_itemsUncheckedUpdateManyWithoutDocumentsNestedInput
   document_taxes?: Prisma.document_taxesUncheckedUpdateManyWithoutDocumentsNestedInput
   payment_documents?: Prisma.payment_documentsUncheckedUpdateManyWithoutDocumentNestedInput
+  source_payments?: Prisma.paymentsUncheckedUpdateManyWithoutSource_documentNestedInput
   child_documents?: Prisma.documentsUncheckedUpdateManyWithoutParent_documentNestedInput
   rooted_commercial_operation?: Prisma.commercial_operationsUncheckedUpdateOneWithoutRoot_documentNestedInput
   source_dispatch_orders?: Prisma.dispatch_ordersUncheckedUpdateManyWithoutSource_documentNestedInput
@@ -9827,6 +10248,7 @@ export type documentsUpdateWithoutDocument_typesInput = {
   business_parties?: Prisma.business_partiesUpdateOneWithoutDocumentsNestedInput
   warehouse?: Prisma.warehousesUpdateOneWithoutDocumentsNestedInput
   payment_documents?: Prisma.payment_documentsUpdateManyWithoutDocumentNestedInput
+  source_payments?: Prisma.paymentsUpdateManyWithoutSource_documentNestedInput
   parent_document?: Prisma.documentsUpdateOneWithoutChild_documentsNestedInput
   child_documents?: Prisma.documentsUpdateManyWithoutParent_documentNestedInput
   commercial_operation?: Prisma.commercial_operationsUpdateOneWithoutDocumentsNestedInput
@@ -9901,6 +10323,7 @@ export type documentsUncheckedUpdateWithoutDocument_typesInput = {
   document_items?: Prisma.document_itemsUncheckedUpdateManyWithoutDocumentsNestedInput
   document_taxes?: Prisma.document_taxesUncheckedUpdateManyWithoutDocumentsNestedInput
   payment_documents?: Prisma.payment_documentsUncheckedUpdateManyWithoutDocumentNestedInput
+  source_payments?: Prisma.paymentsUncheckedUpdateManyWithoutSource_documentNestedInput
   child_documents?: Prisma.documentsUncheckedUpdateManyWithoutParent_documentNestedInput
   rooted_commercial_operation?: Prisma.commercial_operationsUncheckedUpdateOneWithoutRoot_documentNestedInput
   source_dispatch_orders?: Prisma.dispatch_ordersUncheckedUpdateManyWithoutSource_documentNestedInput
@@ -10068,6 +10491,7 @@ export type documentsUpdateWithoutParent_documentInput = {
   business_parties?: Prisma.business_partiesUpdateOneWithoutDocumentsNestedInput
   warehouse?: Prisma.warehousesUpdateOneWithoutDocumentsNestedInput
   payment_documents?: Prisma.payment_documentsUpdateManyWithoutDocumentNestedInput
+  source_payments?: Prisma.paymentsUpdateManyWithoutSource_documentNestedInput
   child_documents?: Prisma.documentsUpdateManyWithoutParent_documentNestedInput
   commercial_operation?: Prisma.commercial_operationsUpdateOneWithoutDocumentsNestedInput
   rooted_commercial_operation?: Prisma.commercial_operationsUpdateOneWithoutRoot_documentNestedInput
@@ -10141,6 +10565,7 @@ export type documentsUncheckedUpdateWithoutParent_documentInput = {
   document_items?: Prisma.document_itemsUncheckedUpdateManyWithoutDocumentsNestedInput
   document_taxes?: Prisma.document_taxesUncheckedUpdateManyWithoutDocumentsNestedInput
   payment_documents?: Prisma.payment_documentsUncheckedUpdateManyWithoutDocumentNestedInput
+  source_payments?: Prisma.paymentsUncheckedUpdateManyWithoutSource_documentNestedInput
   child_documents?: Prisma.documentsUncheckedUpdateManyWithoutParent_documentNestedInput
   rooted_commercial_operation?: Prisma.commercial_operationsUncheckedUpdateOneWithoutRoot_documentNestedInput
   source_dispatch_orders?: Prisma.dispatch_ordersUncheckedUpdateManyWithoutSource_documentNestedInput
@@ -10308,6 +10733,7 @@ export type documentsUpdateWithoutFiscal_authorizationInput = {
   business_parties?: Prisma.business_partiesUpdateOneWithoutDocumentsNestedInput
   warehouse?: Prisma.warehousesUpdateOneWithoutDocumentsNestedInput
   payment_documents?: Prisma.payment_documentsUpdateManyWithoutDocumentNestedInput
+  source_payments?: Prisma.paymentsUpdateManyWithoutSource_documentNestedInput
   parent_document?: Prisma.documentsUpdateOneWithoutChild_documentsNestedInput
   child_documents?: Prisma.documentsUpdateManyWithoutParent_documentNestedInput
   commercial_operation?: Prisma.commercial_operationsUpdateOneWithoutDocumentsNestedInput
@@ -10381,6 +10807,7 @@ export type documentsUncheckedUpdateWithoutFiscal_authorizationInput = {
   document_items?: Prisma.document_itemsUncheckedUpdateManyWithoutDocumentsNestedInput
   document_taxes?: Prisma.document_taxesUncheckedUpdateManyWithoutDocumentsNestedInput
   payment_documents?: Prisma.payment_documentsUncheckedUpdateManyWithoutDocumentNestedInput
+  source_payments?: Prisma.paymentsUncheckedUpdateManyWithoutSource_documentNestedInput
   child_documents?: Prisma.documentsUncheckedUpdateManyWithoutParent_documentNestedInput
   rooted_commercial_operation?: Prisma.commercial_operationsUncheckedUpdateOneWithoutRoot_documentNestedInput
   source_dispatch_orders?: Prisma.dispatch_ordersUncheckedUpdateManyWithoutSource_documentNestedInput
@@ -10548,6 +10975,7 @@ export type documentsUpdateWithoutDispatch_orderInput = {
   business_parties?: Prisma.business_partiesUpdateOneWithoutDocumentsNestedInput
   warehouse?: Prisma.warehousesUpdateOneWithoutDocumentsNestedInput
   payment_documents?: Prisma.payment_documentsUpdateManyWithoutDocumentNestedInput
+  source_payments?: Prisma.paymentsUpdateManyWithoutSource_documentNestedInput
   parent_document?: Prisma.documentsUpdateOneWithoutChild_documentsNestedInput
   child_documents?: Prisma.documentsUpdateManyWithoutParent_documentNestedInput
   commercial_operation?: Prisma.commercial_operationsUpdateOneWithoutDocumentsNestedInput
@@ -10621,6 +11049,7 @@ export type documentsUncheckedUpdateWithoutDispatch_orderInput = {
   document_items?: Prisma.document_itemsUncheckedUpdateManyWithoutDocumentsNestedInput
   document_taxes?: Prisma.document_taxesUncheckedUpdateManyWithoutDocumentsNestedInput
   payment_documents?: Prisma.payment_documentsUncheckedUpdateManyWithoutDocumentNestedInput
+  source_payments?: Prisma.paymentsUncheckedUpdateManyWithoutSource_documentNestedInput
   child_documents?: Prisma.documentsUncheckedUpdateManyWithoutParent_documentNestedInput
   rooted_commercial_operation?: Prisma.commercial_operationsUncheckedUpdateOneWithoutRoot_documentNestedInput
   source_dispatch_orders?: Prisma.dispatch_ordersUncheckedUpdateManyWithoutSource_documentNestedInput
@@ -10787,6 +11216,7 @@ export type documentsUpdateWithoutBusiness_partiesInput = {
   document_sequences?: Prisma.document_sequencesUpdateOneWithoutDocumentsNestedInput
   warehouse?: Prisma.warehousesUpdateOneWithoutDocumentsNestedInput
   payment_documents?: Prisma.payment_documentsUpdateManyWithoutDocumentNestedInput
+  source_payments?: Prisma.paymentsUpdateManyWithoutSource_documentNestedInput
   parent_document?: Prisma.documentsUpdateOneWithoutChild_documentsNestedInput
   child_documents?: Prisma.documentsUpdateManyWithoutParent_documentNestedInput
   commercial_operation?: Prisma.commercial_operationsUpdateOneWithoutDocumentsNestedInput
@@ -10861,6 +11291,7 @@ export type documentsUncheckedUpdateWithoutBusiness_partiesInput = {
   document_items?: Prisma.document_itemsUncheckedUpdateManyWithoutDocumentsNestedInput
   document_taxes?: Prisma.document_taxesUncheckedUpdateManyWithoutDocumentsNestedInput
   payment_documents?: Prisma.payment_documentsUncheckedUpdateManyWithoutDocumentNestedInput
+  source_payments?: Prisma.paymentsUncheckedUpdateManyWithoutSource_documentNestedInput
   child_documents?: Prisma.documentsUncheckedUpdateManyWithoutParent_documentNestedInput
   rooted_commercial_operation?: Prisma.commercial_operationsUncheckedUpdateOneWithoutRoot_documentNestedInput
   source_dispatch_orders?: Prisma.dispatch_ordersUncheckedUpdateManyWithoutSource_documentNestedInput
@@ -11028,6 +11459,7 @@ export type documentsUpdateWithoutCommercial_operationInput = {
   business_parties?: Prisma.business_partiesUpdateOneWithoutDocumentsNestedInput
   warehouse?: Prisma.warehousesUpdateOneWithoutDocumentsNestedInput
   payment_documents?: Prisma.payment_documentsUpdateManyWithoutDocumentNestedInput
+  source_payments?: Prisma.paymentsUpdateManyWithoutSource_documentNestedInput
   parent_document?: Prisma.documentsUpdateOneWithoutChild_documentsNestedInput
   child_documents?: Prisma.documentsUpdateManyWithoutParent_documentNestedInput
   rooted_commercial_operation?: Prisma.commercial_operationsUpdateOneWithoutRoot_documentNestedInput
@@ -11101,6 +11533,7 @@ export type documentsUncheckedUpdateWithoutCommercial_operationInput = {
   document_items?: Prisma.document_itemsUncheckedUpdateManyWithoutDocumentsNestedInput
   document_taxes?: Prisma.document_taxesUncheckedUpdateManyWithoutDocumentsNestedInput
   payment_documents?: Prisma.payment_documentsUncheckedUpdateManyWithoutDocumentNestedInput
+  source_payments?: Prisma.paymentsUncheckedUpdateManyWithoutSource_documentNestedInput
   child_documents?: Prisma.documentsUncheckedUpdateManyWithoutParent_documentNestedInput
   rooted_commercial_operation?: Prisma.commercial_operationsUncheckedUpdateOneWithoutRoot_documentNestedInput
   source_dispatch_orders?: Prisma.dispatch_ordersUncheckedUpdateManyWithoutSource_documentNestedInput
@@ -11267,6 +11700,7 @@ export type documentsUpdateWithoutWarehouseInput = {
   document_sequences?: Prisma.document_sequencesUpdateOneWithoutDocumentsNestedInput
   business_parties?: Prisma.business_partiesUpdateOneWithoutDocumentsNestedInput
   payment_documents?: Prisma.payment_documentsUpdateManyWithoutDocumentNestedInput
+  source_payments?: Prisma.paymentsUpdateManyWithoutSource_documentNestedInput
   parent_document?: Prisma.documentsUpdateOneWithoutChild_documentsNestedInput
   child_documents?: Prisma.documentsUpdateManyWithoutParent_documentNestedInput
   commercial_operation?: Prisma.commercial_operationsUpdateOneWithoutDocumentsNestedInput
@@ -11341,6 +11775,7 @@ export type documentsUncheckedUpdateWithoutWarehouseInput = {
   document_items?: Prisma.document_itemsUncheckedUpdateManyWithoutDocumentsNestedInput
   document_taxes?: Prisma.document_taxesUncheckedUpdateManyWithoutDocumentsNestedInput
   payment_documents?: Prisma.payment_documentsUncheckedUpdateManyWithoutDocumentNestedInput
+  source_payments?: Prisma.paymentsUncheckedUpdateManyWithoutSource_documentNestedInput
   child_documents?: Prisma.documentsUncheckedUpdateManyWithoutParent_documentNestedInput
   rooted_commercial_operation?: Prisma.commercial_operationsUncheckedUpdateOneWithoutRoot_documentNestedInput
   source_dispatch_orders?: Prisma.dispatch_ordersUncheckedUpdateManyWithoutSource_documentNestedInput
@@ -11419,6 +11854,7 @@ export type DocumentsCountOutputType = {
   document_items: number
   document_taxes: number
   payment_documents: number
+  source_payments: number
   child_documents: number
   source_dispatch_orders: number
   hr_vale_commission_details: number
@@ -11437,6 +11873,7 @@ export type DocumentsCountOutputTypeSelect<ExtArgs extends runtime.Types.Extensi
   document_items?: boolean | DocumentsCountOutputTypeCountDocument_itemsArgs
   document_taxes?: boolean | DocumentsCountOutputTypeCountDocument_taxesArgs
   payment_documents?: boolean | DocumentsCountOutputTypeCountPayment_documentsArgs
+  source_payments?: boolean | DocumentsCountOutputTypeCountSource_paymentsArgs
   child_documents?: boolean | DocumentsCountOutputTypeCountChild_documentsArgs
   source_dispatch_orders?: boolean | DocumentsCountOutputTypeCountSource_dispatch_ordersArgs
   hr_vale_commission_details?: boolean | DocumentsCountOutputTypeCountHr_vale_commission_detailsArgs
@@ -11480,6 +11917,13 @@ export type DocumentsCountOutputTypeCountDocument_taxesArgs<ExtArgs extends runt
  */
 export type DocumentsCountOutputTypeCountPayment_documentsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   where?: Prisma.payment_documentsWhereInput
+}
+
+/**
+ * DocumentsCountOutputType without action
+ */
+export type DocumentsCountOutputTypeCountSource_paymentsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  where?: Prisma.paymentsWhereInput
 }
 
 /**
@@ -11623,6 +12067,7 @@ export type documentsSelect<ExtArgs extends runtime.Types.Extensions.InternalArg
   business_parties?: boolean | Prisma.documents$business_partiesArgs<ExtArgs>
   warehouse?: boolean | Prisma.documents$warehouseArgs<ExtArgs>
   payment_documents?: boolean | Prisma.documents$payment_documentsArgs<ExtArgs>
+  source_payments?: boolean | Prisma.documents$source_paymentsArgs<ExtArgs>
   parent_document?: boolean | Prisma.documents$parent_documentArgs<ExtArgs>
   child_documents?: boolean | Prisma.documents$child_documentsArgs<ExtArgs>
   commercial_operation?: boolean | Prisma.documents$commercial_operationArgs<ExtArgs>
@@ -11825,6 +12270,7 @@ export type documentsInclude<ExtArgs extends runtime.Types.Extensions.InternalAr
   business_parties?: boolean | Prisma.documents$business_partiesArgs<ExtArgs>
   warehouse?: boolean | Prisma.documents$warehouseArgs<ExtArgs>
   payment_documents?: boolean | Prisma.documents$payment_documentsArgs<ExtArgs>
+  source_payments?: boolean | Prisma.documents$source_paymentsArgs<ExtArgs>
   parent_document?: boolean | Prisma.documents$parent_documentArgs<ExtArgs>
   child_documents?: boolean | Prisma.documents$child_documentsArgs<ExtArgs>
   commercial_operation?: boolean | Prisma.documents$commercial_operationArgs<ExtArgs>
@@ -11879,6 +12325,7 @@ export type $documentsPayload<ExtArgs extends runtime.Types.Extensions.InternalA
     business_parties: Prisma.$business_partiesPayload<ExtArgs> | null
     warehouse: Prisma.$warehousesPayload<ExtArgs> | null
     payment_documents: Prisma.$payment_documentsPayload<ExtArgs>[]
+    source_payments: Prisma.$paymentsPayload<ExtArgs>[]
     parent_document: Prisma.$documentsPayload<ExtArgs> | null
     child_documents: Prisma.$documentsPayload<ExtArgs>[]
     commercial_operation: Prisma.$commercial_operationsPayload<ExtArgs> | null
@@ -12351,6 +12798,7 @@ export interface Prisma__documentsClient<T, Null = never, ExtArgs extends runtim
   business_parties<T extends Prisma.documents$business_partiesArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.documents$business_partiesArgs<ExtArgs>>): Prisma.Prisma__business_partiesClient<runtime.Types.Result.GetResult<Prisma.$business_partiesPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
   warehouse<T extends Prisma.documents$warehouseArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.documents$warehouseArgs<ExtArgs>>): Prisma.Prisma__warehousesClient<runtime.Types.Result.GetResult<Prisma.$warehousesPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
   payment_documents<T extends Prisma.documents$payment_documentsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.documents$payment_documentsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$payment_documentsPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
+  source_payments<T extends Prisma.documents$source_paymentsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.documents$source_paymentsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$paymentsPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   parent_document<T extends Prisma.documents$parent_documentArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.documents$parent_documentArgs<ExtArgs>>): Prisma.Prisma__documentsClient<runtime.Types.Result.GetResult<Prisma.$documentsPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
   child_documents<T extends Prisma.documents$child_documentsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.documents$child_documentsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$documentsPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   commercial_operation<T extends Prisma.documents$commercial_operationArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.documents$commercial_operationArgs<ExtArgs>>): Prisma.Prisma__commercial_operationsClient<runtime.Types.Result.GetResult<Prisma.$commercial_operationsPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
@@ -12976,6 +13424,30 @@ export type documents$payment_documentsArgs<ExtArgs extends runtime.Types.Extens
   take?: number
   skip?: number
   distinct?: Prisma.Payment_documentsScalarFieldEnum | Prisma.Payment_documentsScalarFieldEnum[]
+}
+
+/**
+ * documents.source_payments
+ */
+export type documents$source_paymentsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the payments
+   */
+  select?: Prisma.paymentsSelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the payments
+   */
+  omit?: Prisma.paymentsOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.paymentsInclude<ExtArgs> | null
+  where?: Prisma.paymentsWhereInput
+  orderBy?: Prisma.paymentsOrderByWithRelationInput | Prisma.paymentsOrderByWithRelationInput[]
+  cursor?: Prisma.paymentsWhereUniqueInput
+  take?: number
+  skip?: number
+  distinct?: Prisma.PaymentsScalarFieldEnum | Prisma.PaymentsScalarFieldEnum[]
 }
 
 /**

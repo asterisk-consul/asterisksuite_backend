@@ -6,7 +6,7 @@ import { RequirePermissions } from '@/access-control/decorators/require-permissi
 import { PermissionsGuard } from '@/access-control/guards/permissions.guard';
 import { AllowCompanyAdmins } from '@/access-control/decorators/allow-company-admins.decorator';
 import { TasksService } from './tasks.service';
-import { CreateTaskBoardDto, CreateTaskCategoryDto, CreateTaskChecklistDto, CreateTaskChecklistItemDto, CreateTaskColumnDto, CreateTaskCommentDto, CreateTaskDto, CreateTaskLabelDto, CreateTaskManualWorkLogDto, FinishTaskTimerDto, MoveAllTasksDto, MoveTaskColumnDto, SetTaskCompletionDto, TaskBoardQueryDto, TaskColumnPreferencesDto, TaskNotificationSettingsDto, TaskPartyQueryDto, UpdateTaskBoardSettingsDto, UpdateTaskCategoryDto, UpdateTaskChecklistItemDto, UpdateTaskLabelDto, UpdateTaskDto } from './dto/task.dto';
+import { CreateTaskBoardDto, CreateTaskCategoryDto, CreateTaskChecklistDto, CreateTaskChecklistItemDto, CreateTaskColumnDto, CreateTaskCommentDto, CreateTaskDto, CreateTaskLabelDto, CreateTaskManualWorkLogDto, CreateTaskRelationDto, CreateTaskSubtaskDto, FinishTaskTimerDto, MoveAllTasksDto, MoveTaskColumnDto, SetTaskCompletionDto, TaskBoardQueryDto, TaskColumnPreferencesDto, TaskNotificationSettingsDto, TaskPartyQueryDto, TaskRelationCandidatesQueryDto, UpdateTaskBoardSettingsDto, UpdateTaskCategoryDto, UpdateTaskChecklistItemDto, UpdateTaskLabelDto, UpdateTaskDto } from './dto/task.dto';
 
 @UseGuards(JwtAuthGuard)
 @Controller('erp/tasks')
@@ -235,6 +235,30 @@ export class TasksController {
   @RequirePermissions('tasks.read')
   getTask(@Param('taskId', ParseUUIDPipe) taskId: string) {
     return this.service.getTask(taskId);
+  }
+
+  @Get(':taskId/relations/candidates')
+  @RequirePermissions('tasks.read')
+  getTaskRelationCandidates(@Param('taskId', ParseUUIDPipe) taskId: string, @Query() query: TaskRelationCandidatesQueryDto) {
+    return this.service.getTaskRelationCandidates(taskId, query);
+  }
+
+  @Post(':taskId/subtasks')
+  @RequirePermissions('tasks.create')
+  createSubtask(@Param('taskId', ParseUUIDPipe) taskId: string, @Body() dto: CreateTaskSubtaskDto, @CurrentUser() user: AuthUser) {
+    return this.service.createSubtask(taskId, dto, user);
+  }
+
+  @Post(':taskId/relations')
+  @RequirePermissions('tasks.update')
+  createTaskRelation(@Param('taskId', ParseUUIDPipe) taskId: string, @Body() dto: CreateTaskRelationDto, @CurrentUser() user: AuthUser) {
+    return this.service.createTaskRelation(taskId, dto, user);
+  }
+
+  @Delete(':taskId/relations/:relatedTaskId')
+  @RequirePermissions('tasks.update')
+  deleteTaskRelation(@Param('taskId', ParseUUIDPipe) taskId: string, @Param('relatedTaskId', ParseUUIDPipe) relatedTaskId: string) {
+    return this.service.deleteTaskRelation(taskId, relatedTaskId);
   }
 
   @Post('boards/:boardId/tasks')

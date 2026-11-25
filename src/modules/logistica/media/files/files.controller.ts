@@ -12,6 +12,7 @@ import {
   Res,
   Req,
   ForbiddenException,
+  ParseUUIDPipe,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { memoryStorage } from 'multer';
@@ -196,6 +197,12 @@ export class FilesController {
   @Get('storage/usage')
   @RequirePermissions('media.upload')
   getStorageUsage() { return this.filesService.getStorageUsage(); }
+
+  @Get('task-boards/:boardId/attachments')
+  @RequirePermissions('tasks.read')
+  findTaskBoardAttachments(@Param('boardId', ParseUUIDPipe) boardId: string) {
+    return this.filesService.findTaskBoardAttachments(boardId);
+  }
 
   @Get('library')
   @RequirePermissions('media.read')

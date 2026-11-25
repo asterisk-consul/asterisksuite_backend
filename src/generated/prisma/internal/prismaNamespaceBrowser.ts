@@ -215,6 +215,7 @@ export const ModelName = {
   task_boards: 'task_boards',
   task_board_columns: 'task_board_columns',
   tasks: 'tasks',
+  task_relations: 'task_relations',
   task_members: 'task_members',
   task_labels: 'task_labels',
   task_categories: 'task_categories',
@@ -3372,6 +3373,8 @@ export type Commercial_operationsScalarFieldEnum = (typeof Commercial_operations
 export const Task_boardsScalarFieldEnum = {
   id: 'id',
   name: 'name',
+  task_key_prefix: 'task_key_prefix',
+  task_number_counter: 'task_number_counter',
   description: 'description',
   party_id: 'party_id',
   is_default: 'is_default',
@@ -3412,6 +3415,8 @@ export const TasksScalarFieldEnum = {
   column_id: 'column_id',
   party_id: 'party_id',
   category_id: 'category_id',
+  parent_task_id: 'parent_task_id',
+  task_number: 'task_number',
   title: 'title',
   description: 'description',
   priority: 'priority',
@@ -3428,6 +3433,17 @@ export const TasksScalarFieldEnum = {
 } as const
 
 export type TasksScalarFieldEnum = (typeof TasksScalarFieldEnum)[keyof typeof TasksScalarFieldEnum]
+
+
+export const Task_relationsScalarFieldEnum = {
+  source_task_id: 'source_task_id',
+  target_task_id: 'target_task_id',
+  relation_type: 'relation_type',
+  created_at: 'created_at',
+  created_by: 'created_by'
+} as const
+
+export type Task_relationsScalarFieldEnum = (typeof Task_relationsScalarFieldEnum)[keyof typeof Task_relationsScalarFieldEnum]
 
 
 export const Task_membersScalarFieldEnum = {
@@ -4076,6 +4092,7 @@ export const PaymentsScalarFieldEnum = {
   date: 'date',
   party_id: 'party_id',
   party_type: 'party_type',
+  source_document_id: 'source_document_id',
   payment_method: 'payment_method',
   amount: 'amount',
   currency_code: 'currency_code',

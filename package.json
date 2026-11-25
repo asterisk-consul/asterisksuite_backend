@@ -31,6 +31,8 @@
     "migrate:task-timer": "tsx src/scripts/apply-task-timer-migration.ts",
     "migrate:task-timer-limits": "tsx src/scripts/apply-task-timer-limits-migration.ts",
     "migrate:task-labels-optional-name": "tsx src/scripts/apply-task-labels-optional-name-migration.ts",
+    "migrate:task-subtasks": "tsx src/scripts/apply-task-subtasks-migration.ts",
+    "migrate:task-board-numbering": "tsx src/scripts/apply-task-board-numbering-migration.ts",
     "migrate:task-change-notifications": "tsx src/scripts/apply-task-change-notifications-migration.ts",
     "migrate:price-update-settings": "node dist/src/scripts/apply-price-update-settings-migration.js",
     "migrate:price-update-settings:dev": "tsx src/scripts/apply-price-update-settings-migration.ts",

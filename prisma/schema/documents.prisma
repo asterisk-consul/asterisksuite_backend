@@ -275,6 +275,7 @@ model documents {
   business_parties                business_parties?                   @relation(fields: [party_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
   warehouse                       warehouses?                         @relation("DocumentWarehouse", fields: [warehouse_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
   payment_documents               payment_documents[]
+  source_payments                 payments[]                           @relation("PaymentSourceDocument")
   parent_document                 documents?                          @relation("DocumentChain", fields: [parent_document_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
   child_documents                 documents[]                         @relation("DocumentChain")
   commercial_operation            commercial_operations?              @relation("CommercialOperationDocuments", fields: [commercial_operation_id], references: [id], onDelete: SetNull)

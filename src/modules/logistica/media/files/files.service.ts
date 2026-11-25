@@ -1,4 +1,4 @@
-import { Injectable, BadRequestException, ForbiddenException, Logger } from '@nestjs/common';
+import { Injectable, BadRequestException, ForbiddenException, Logger, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '@/prisma/prisma.service';
 import { getCurrentCompanyId } from '@/common/context/request-context.helpers';
 import { CreateFileDto } from './dto/create-file.dto';
@@ -778,6 +778,64 @@ export class FilesService {
         mime_type: storedFile?.mime_type || physical?.mimeType || 'application/octet-stream',
       };
     });
+  }
+
+  async findTaskBoardAttachments(boardId: string) {
+    const board = await this.prisma.task_boards.findFirst({
+      where: { id: boardId, active: true, deleted_at: null },
+      select: { id: true, task_key_prefix: true },
+    });
+    if (!board) throw new NotFoundException('Tablero no encontrado');
+
+    const tasks = await this.prisma.tasks.findMany({
+      where: { board_id: board.id, deleted_at: null },
+      orderBy: [{ created_at: 'desc' }, { id: 'desc' }],
+      take: 5001,
+      select: { id: true, title: true, task_number: true },
+    });
+    const hasMoreTasks = tasks.length > 5000;
+    const taskRows = tasks.slice(0, 5000);
+    if (!taskRows.length) return { items: [], has_more: false, has_more_tasks: false };
+
+    const taskById = new Map<string, (typeof taskRows)[number]>();
+    for (const task of taskRows) taskById.set(task.id, task);
+    const photos = await this.prisma.entity_photos.findMany({
+      where: {
+        entity_type: 'task',
+        entity_id: { in: taskRows.map(task => task.id) },
+        deleted_at: null,
+        files: { deleted_at: null },
+      },
+      orderBy: { created_at: 'desc' },
+      take: 501,
+      select: {
+        id: true,
+        entity_id: true,
+        file_id: true,
+        created_at: true,
+        files: { select: { file_name: true, mime_type: true, file_size: true } },
+      },
+    });
+
+    const items = photos.slice(0, 500).flatMap(photo => {
+      const task = taskById.get(photo.entity_id);
+      if (!task) return [];
+      const mimeType = photo.files.mime_type || 'application/octet-stream';
+      const isImage = mimeType.startsWith('image/');
+      return [{
+        id: photo.id,
+        file_id: photo.file_id,
+        file_name: photo.files.file_name || 'Adjunto de tarea',
+        mime_type: mimeType,
+        file_size: photo.files.file_size || 0,
+        created_at: photo.created_at,
+        url: `/api/media/files/${photo.file_id}/${isImage ? 'medium' : 'view'}`,
+        download_url: `/api/media/files/${photo.file_id}/download`,
+        thumb_url: isImage ? `/api/media/files/${photo.file_id}/thumb` : null,
+        task: { id: task.id, title: task.title, key: `${board.task_key_prefix}${task.task_number}` },
+      }];
+    });
+    return { items, has_more: photos.length > 500, has_more_tasks: hasMoreTasks };
   }
 
   async assertTaskAttachmentTarget(taskId: string) {

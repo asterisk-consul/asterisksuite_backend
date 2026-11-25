@@ -1317,6 +1317,7 @@ export class FinancialResultsReportService {
   private paymentWhere(types: Array<'PAYMENT' | 'EXPENSE' | 'COLLECTION'>, range: DateRange) {
     return {
       deleted_at: null,
+      payment_method: { not: 'ACCOUNT_CREDIT' as const },
       status: 'PAID' as const,
       type: { in: [...types] },
       OR: [

@@ -142,11 +142,22 @@ export class PaymentsController {
   // ═══════════════════════════════════════════
 
   @Get('advance-available')
+  @RequirePermissions('payments.read')
   findAdvanceAvailable(@Query('party_id') partyId?: string) {
     return this.paymentsService.findAdvanceAvailable(partyId);
   }
 
+  @Post('from-opening-balance/:documentId')
+  @RequirePermissions('payments.create', 'payments.update')
+  createOpeningBalanceAdvance(
+    @Param('documentId') documentId: string,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.paymentsService.createOpeningBalanceAdvance(documentId, user.id);
+  }
+
   @Post(':id/apply-advance')
+  @RequirePermissions('payments.update')
   applyAdvance(
     @Param('id') id: string,
     @Body() dto: ApplyAdvanceDto,
@@ -156,6 +167,7 @@ export class PaymentsController {
   }
 
   @Delete(':id/apply-advance/:documentId')
+  @RequirePermissions('payments.update')
   removeAdvanceApplication(
     @Param('id') id: string,
     @Param('documentId') documentId: string,
@@ -190,7 +202,7 @@ export class PaymentsController {
       CASH: 'Efectivo', CHECK: 'Cheque', BANK_TRANSFER: 'Transferencia',
       MIXED: 'Mixto',
       CREDIT_CARD: 'Tarjeta crédito', DEBIT_CARD: 'Tarjeta débito', VIRTUAL_WALLET: 'Billetera virtual',
-      PAYROLL_DEDUCTION: 'Descuento de haberes'
+      PAYROLL_DEDUCTION: 'Descuento de haberes', ACCOUNT_CREDIT: 'Saldo inicial a favor'
     };
 
     const rows = payments.map((p: any) => ({

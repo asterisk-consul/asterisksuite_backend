@@ -198,7 +198,7 @@ model international_containers {
   id                       String          @id @default(uuid()) @db.Uuid
   operation_id             String          @db.Uuid
   container_number         String          @db.VarChar(50)
-    description              String?         @db.VarChar(255)
+  description              String?         @db.VarChar(255)
   container_type           ContainerType   @default(TWENTY_DV)
   seal_number              String?         @db.VarChar(50)
   booking_number           String?         @db.VarChar(50)

@@ -175,7 +175,8 @@ export const PaymentMethod = {
   CREDIT_CARD: 'CREDIT_CARD',
   DEBIT_CARD: 'DEBIT_CARD',
   VIRTUAL_WALLET: 'VIRTUAL_WALLET',
-  PAYROLL_DEDUCTION: 'PAYROLL_DEDUCTION'
+  PAYROLL_DEDUCTION: 'PAYROLL_DEDUCTION',
+  ACCOUNT_CREDIT: 'ACCOUNT_CREDIT'
 } as const
 
 export type PaymentMethod = (typeof PaymentMethod)[keyof typeof PaymentMethod]

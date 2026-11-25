@@ -400,7 +400,7 @@ export class ManagementReportsService {
         },
       }),
       client.payments.findMany({
-        where: { deleted_at: null, date: { gte: from, lte: to } },
+        where: { deleted_at: null, payment_method: { not: 'ACCOUNT_CREDIT' }, date: { gte: from, lte: to } },
         select: { type: true, status: true, amount: true, converted_amount: true, currency_code: true, party: { select: { name: true } } },
       }),
       client.current_accounts.findMany({

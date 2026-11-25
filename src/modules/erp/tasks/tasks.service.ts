@@ -6,7 +6,7 @@ import { NotificationsService } from '@/modules/notifications/notifications.serv
 import { WhatsAppNotificationsService } from '@/modules/notifications/whatsapp-notifications.service';
 import type { AuthUser } from '@/auth/types/auth-user.interface';
 import { finalizeActiveTaskTimer } from './task-timer.utils';
-import { CreateTaskBoardDto, CreateTaskCategoryDto, CreateTaskChecklistDto, CreateTaskChecklistItemDto, CreateTaskColumnDto, CreateTaskCommentDto, CreateTaskDto, CreateTaskLabelDto, CreateTaskManualWorkLogDto, FinishTaskTimerDto, MoveAllTasksDto, MoveTaskColumnDto, SetTaskCompletionDto, TaskBoardQueryDto, TaskColumnPreferencesDto, TaskMemberInputDto, TaskPriorityDto, TaskWorkLogInputDto, UpdateTaskBoardSettingsDto, UpdateTaskCategoryDto, UpdateTaskChecklistItemDto, UpdateTaskLabelDto, UpdateTaskDto } from './dto/task.dto';
+import { CreateTaskBoardDto, CreateTaskCategoryDto, CreateTaskChecklistDto, CreateTaskChecklistItemDto, CreateTaskColumnDto, CreateTaskCommentDto, CreateTaskDto, CreateTaskLabelDto, CreateTaskManualWorkLogDto, CreateTaskRelationDto, CreateTaskSubtaskDto, FinishTaskTimerDto, MoveAllTasksDto, MoveTaskColumnDto, SetTaskCompletionDto, TaskBoardQueryDto, TaskColumnPreferencesDto, TaskMemberInputDto, TaskPriorityDto, TaskRelationCandidatesQueryDto, TaskWorkLogInputDto, UpdateTaskBoardSettingsDto, UpdateTaskCategoryDto, UpdateTaskChecklistItemDto, UpdateTaskLabelDto, UpdateTaskDto } from './dto/task.dto';
 
 const DEFAULT_COLUMNS = [
   { name: 'Pendiente', color: 'neutral', is_closed: false },
@@ -23,6 +23,13 @@ const DEFAULT_TASK_CATEGORIES = [
   { name: 'Oportunidad de mejora', color: 'error' },
   { name: 'I+D', color: 'neutral' },
 ];
+
+function suggestTaskKeyPrefix(name: string) {
+  const stopWords = new Set(['Y', 'DE', 'DEL', 'LA', 'EL', 'EN', 'PARA', 'POR']);
+  const words = (name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().match(/[A-Z0-9]+/g) ?? []).filter(word => !stopWords.has(word));
+  if (words.length > 1) return words.map(word => word[0]).join('').slice(0, 4) || 'TK';
+  return (words[0] ?? 'TK').slice(0, 3);
+}
 
 @Injectable()
 export class TasksService {
@@ -45,6 +52,15 @@ export class TasksService {
   private get tenant() {
     this.context();
     return this.db.getClientForCurrentContext();
+  }
+
+  private async allocateTaskNumber(tx: any, boardId: string) {
+    const board = await tx.task_boards.update({
+      where: { id: boardId },
+      data: { task_number_counter: { increment: 1 } },
+      select: { task_number_counter: true },
+    });
+    return board.task_number_counter as number;
   }
 
   async getNotificationSettings() {
@@ -79,6 +95,7 @@ export class TasksService {
       select: {
         id: true,
         name: true,
+        task_key_prefix: true,
         description: true,
         party_id: true,
         party: { select: { id: true, name: true } },
@@ -104,6 +121,7 @@ export class TasksService {
       const board = await tx.task_boards.create({
         data: {
           name: dto.name.trim(),
+          task_key_prefix: (dto.task_key_prefix?.trim() || suggestTaskKeyPrefix(dto.name)).toUpperCase(),
           description: dto.description?.trim() || null,
           party_id: dto.party_id ?? null,
           is_default: (await tx.task_boards.count({ where: { deleted_at: null } })) === 0,
@@ -120,7 +138,7 @@ export class TasksService {
             })),
           },
         },
-        select: { id: true, name: true, description: true, is_default: true, require_work_log_on_transition: true, allow_task_timer: true, task_timer_max_hours: true },
+        select: { id: true, name: true, task_key_prefix: true, description: true, is_default: true, require_work_log_on_transition: true, allow_task_timer: true, task_timer_max_hours: true },
       });
       return board;
     });
@@ -201,10 +219,12 @@ export class TasksService {
         select: { id: true, name: true, position: true, color: true, is_closed: true },
       });
       for (const [index, task] of sourceTasks.entries()) {
+        const taskNumber = await this.allocateTaskNumber(tx, source.board_id);
         await tx.tasks.create({
           data: {
             board_id: source.board_id,
             column_id: copy.id,
+            task_number: taskNumber,
             title: task.title,
             description: task.description,
             priority: task.priority,
@@ -298,6 +318,7 @@ export class TasksService {
     }
     const search = query.search?.trim();
     if (search) {
+      const keyMatch = search.match(/\b([a-z0-9]{1,8})-?(\d{1,9})\b/i);
       const companyId = this.context().companyId!;
       const matchingUsers = await this.db.getDefaultClient().company_users.findMany({
         where: { company_id: companyId, user: { active: true, deleted_at: null, name: { contains: search, mode: 'insensitive' } } },
@@ -306,6 +327,7 @@ export class TasksService {
       const matchingUserIds = matchingUsers.map(row => row.user_id);
       taskWhere.AND = [...(taskWhere.AND ?? []), { OR: [
         { title: { contains: search, mode: 'insensitive' } },
+        ...(keyMatch ? [{ task_number: Number(keyMatch[2]), board: { task_key_prefix: { equals: keyMatch[1], mode: 'insensitive' } } }] : []),
         { description: { contains: search, mode: 'insensitive' } },
         { party: { name: { contains: search, mode: 'insensitive' } } },
         { labels: { some: { label: { name: { contains: search, mode: 'insensitive' } } } } },
@@ -318,6 +340,7 @@ export class TasksService {
       select: {
         id: true,
         name: true,
+        task_key_prefix: true,
         description: true,
         party_id: true,
         party: { select: { id: true, name: true } },
@@ -346,6 +369,7 @@ export class TasksService {
               take: 100,
               select: {
                 id: true,
+                task_number: true,
                 title: true,
                 description: true,
                 priority: true,
@@ -360,7 +384,7 @@ export class TasksService {
                 category: { select: { id: true, name: true, color: true, active: true } },
                 members: { select: { user_id: true, role: true } },
                 labels: { select: { label: { select: { id: true, name: true, color: true } } } },
-                _count: { select: { comments: true, checklists: true } },
+                _count: { select: { comments: true, checklists: true, subtasks: true } },
               },
             },
           },
@@ -385,6 +409,7 @@ export class TasksService {
           category: task.category,
           comments_count: task._count.comments,
           checklist_count: task._count.checklists,
+          subtasks_count: task._count.subtasks,
         })),
         limited: column._count.tasks > column.tasks.length,
       })),
@@ -413,6 +438,7 @@ export class TasksService {
       select: {
         id: true,
         board_id: true,
+        task_number: true,
         title: true,
         description: true,
         priority: true,
@@ -421,7 +447,7 @@ export class TasksService {
         position: true,
         updated_at: true,
         completed_at: true,
-        board: { select: { name: true } },
+        board: { select: { name: true, task_key_prefix: true } },
         column: { select: { name: true, is_closed: true } },
         members: { select: { user_id: true, role: true } },
       },
@@ -808,6 +834,104 @@ export class TasksService {
     return { success: true };
   }
 
+  async createSubtask(parentTaskId: string, dto: CreateTaskSubtaskDto, user: AuthUser) {
+    const tenant = this.tenant;
+    await this.validateCategory(dto.category_id);
+    const parent = await tenant.tasks.findFirst({
+      where: { id: parentTaskId, deleted_at: null },
+      select: { id: true, board_id: true, column_id: true, party_id: true, column: { select: { is_closed: true } }, board: { select: { active: true, deleted_at: true } } },
+    });
+    if (!parent || !parent.board.active || parent.board.deleted_at) throw new NotFoundException('Tarea no encontrada');
+    return tenant.$transaction(async tx => {
+      const [maxPosition, taskNumber] = await Promise.all([
+        tx.tasks.aggregate({ where: { column_id: parent.column_id, deleted_at: null }, _max: { position: true } }),
+        this.allocateTaskNumber(tx, parent.board_id),
+      ]);
+      return tx.tasks.create({
+        data: {
+          board_id: parent.board_id,
+          column_id: parent.column_id,
+          task_number: taskNumber,
+          parent_task_id: parent.id,
+          party_id: parent.party_id,
+          category_id: dto.category_id ?? null,
+          title: dto.title.trim(),
+          priority: TaskPriority.NORMAL,
+          position: (maxPosition._max.position ?? -1) + 1,
+          completed_at: parent.column.is_closed ? new Date() : null,
+          created_by: user.id,
+        },
+        select: { id: true, title: true, board_id: true, column_id: true, parent_task_id: true, task_number: true, completed_at: true },
+      });
+    });
+  }
+
+  async getTaskRelationCandidates(taskId: string, query: TaskRelationCandidatesQueryDto) {
+    const tenant = this.tenant;
+    const task = await tenant.tasks.findFirst({ where: { id: taskId, deleted_at: null }, select: { id: true } });
+    if (!task) throw new NotFoundException('Tarea no encontrada');
+    const search = query.search?.trim();
+    const linkedId = search?.match(/[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}/i)?.[0];
+    const keyMatch = search?.match(/\b([a-z0-9]{1,8})-?(\d{1,9})\b/i);
+    const searchConditions: any[] = [];
+    if (search) searchConditions.push({ title: { contains: search, mode: 'insensitive' } });
+    if (linkedId) searchConditions.push({ id: linkedId });
+    if (keyMatch) searchConditions.push({ task_number: Number(keyMatch[2]), board: { task_key_prefix: { equals: keyMatch[1], mode: 'insensitive' } } });
+    return tenant.tasks.findMany({
+      where: {
+        id: { not: taskId },
+        deleted_at: null,
+        AND: [
+          { relations_from: { none: { target_task_id: taskId } } },
+          { relations_to: { none: { source_task_id: taskId } } },
+          ...(search ? [{ OR: searchConditions }] : []),
+        ],
+      },
+      orderBy: { updated_at: 'desc' },
+      take: 50,
+      select: {
+        id: true, task_number: true, title: true, board: { select: { name: true, task_key_prefix: true } }, column: { select: { name: true } },
+      },
+    });
+  }
+
+  async createTaskRelation(taskId: string, dto: CreateTaskRelationDto, user: AuthUser) {
+    if (taskId === dto.related_task_id) throw new BadRequestException('Una tarea no puede relacionarse consigo misma');
+    const tenant = this.tenant;
+    const [current, related] = await Promise.all([
+      tenant.tasks.findFirst({ where: { id: taskId, deleted_at: null }, select: { id: true } }),
+      tenant.tasks.findFirst({ where: { id: dto.related_task_id, deleted_at: null }, select: { id: true } }),
+    ]);
+    if (!current || !related) throw new NotFoundException('No se encontró una de las tareas relacionadas');
+
+    let sourceTaskId = taskId;
+    let targetTaskId = dto.related_task_id;
+    let relationType: 'BLOCKS' | 'RELATES_TO' | 'COMPLEMENTS' = 'RELATES_TO';
+    if (dto.relation_type === 'BLOCKS' || dto.relation_type === 'BLOCKED_BY') {
+      relationType = 'BLOCKS';
+      if (dto.relation_type === 'BLOCKED_BY') [sourceTaskId, targetTaskId] = [targetTaskId, sourceTaskId];
+    } else {
+      relationType = dto.relation_type;
+      if (sourceTaskId.localeCompare(targetTaskId) > 0) [sourceTaskId, targetTaskId] = [targetTaskId, sourceTaskId];
+    }
+
+    const existing = await tenant.task_relations.findFirst({ where: { OR: [
+      { source_task_id: taskId, target_task_id: dto.related_task_id },
+      { source_task_id: dto.related_task_id, target_task_id: taskId },
+    ] }, select: { source_task_id: true } });
+    if (existing) throw new BadRequestException('Estas tareas ya tienen una relación');
+    return tenant.task_relations.create({ data: { source_task_id: sourceTaskId, target_task_id: targetTaskId, relation_type: relationType, created_by: user.id } });
+  }
+
+  async deleteTaskRelation(taskId: string, relatedTaskId: string) {
+    const result = await this.tenant.task_relations.deleteMany({ where: { OR: [
+      { source_task_id: taskId, target_task_id: relatedTaskId },
+      { source_task_id: relatedTaskId, target_task_id: taskId },
+    ] } });
+    if (!result.count) throw new NotFoundException('Relación entre tareas no encontrada');
+    return { success: true };
+  }
+
   async convertChecklistItemToTask(itemId: string, user: AuthUser) {
     const tenant = this.tenant;
     const context = this.context();
@@ -843,7 +967,7 @@ export class TasksService {
             select: {
               task: {
                 select: {
-                  board_id: true, column_id: true, party_id: true, deleted_at: true,
+                  id: true, board_id: true, column_id: true, party_id: true, deleted_at: true,
                   board: { select: { active: true, deleted_at: true } },
                   column: { select: { is_closed: true, deleted_at: true } },
                 },
@@ -861,10 +985,13 @@ export class TasksService {
         where: { column_id: parent.column_id, deleted_at: null },
         _max: { position: true },
       });
+      const taskNumber = await this.allocateTaskNumber(tx, parent.board_id);
       const task = await tx.tasks.create({
         data: {
           board_id: parent.board_id,
           column_id: parent.column_id,
+          task_number: taskNumber,
+          parent_task_id: parent.id,
           party_id: parent.party_id,
           title: item.content,
           assigned_to: item.assigned_to,
@@ -918,10 +1045,12 @@ export class TasksService {
     const description = dto.description?.trim() || null;
     const inAppEnabled = await this.getInAppTasksNotificationsEnabled(context.companyId!);
     const task = await tenant.$transaction(async tx => {
+      const taskNumber = await this.allocateTaskNumber(tx, boardId);
       const created = await tx.tasks.create({
         data: {
           board_id: boardId,
           column_id: column.id,
+          task_number: taskNumber,
           title,
           description,
           priority: (dto.priority ?? TaskPriorityDto.NORMAL) as TaskPriority,
@@ -935,7 +1064,7 @@ export class TasksService {
           created_by: user.id,
           labels: dto.label_ids?.length ? { create: dto.label_ids.map(label_id => ({ label: { connect: { id: label_id } } })) } : undefined,
         },
-        select: { id: true, board_id: true, title: true, assigned_to: true, description: true },
+        select: { id: true, board_id: true, task_number: true, title: true, assigned_to: true, description: true },
       });
       if (taskMembers.length) {
         await tx.task_members.createMany({
@@ -1224,21 +1353,51 @@ export class TasksService {
     const task = await this.tenant.tasks.findFirst({
       where: { id: taskId, deleted_at: null },
       select: {
-        id: true, board_id: true, column_id: true, title: true, description: true, priority: true,
+        id: true, board_id: true, column_id: true, task_number: true, title: true, description: true, priority: true,
         assigned_to: true, start_at: true, due_at: true, position: true, created_at: true,
         updated_at: true, completed_at: true, party: { select: { id: true, name: true } },
+        board: { select: { name: true, task_key_prefix: true } },
         category: { select: { id: true, name: true, color: true, active: true } },
         members: { select: { user_id: true, role: true } },
         labels: { select: { label: { select: { id: true, name: true, color: true } } } },
+        parent_task: { select: { id: true, task_number: true, title: true, board_id: true, column_id: true, priority: true, assigned_to: true, completed_at: true, board: { select: { name: true, task_key_prefix: true } }, column: { select: { name: true } } } },
+        subtasks: {
+          where: { deleted_at: null },
+          orderBy: [{ created_at: 'asc' }],
+          take: 100,
+          select: { id: true, task_number: true, title: true, board_id: true, column_id: true, priority: true, assigned_to: true, due_at: true, completed_at: true, board: { select: { name: true, task_key_prefix: true } }, column: { select: { name: true } } },
+        },
         _count: { select: { comments: true, checklists: true } },
       },
     });
     if (!task) throw new NotFoundException('Tarea no encontrada');
+    const relations = await this.tenant.task_relations.findMany({
+      where: {
+        OR: [
+          { source_task_id: taskId, target_task: { deleted_at: null } },
+          { target_task_id: taskId, source_task: { deleted_at: null } },
+        ],
+      },
+      take: 100,
+      orderBy: { created_at: 'desc' },
+      select: {
+        source_task_id: true,
+        target_task_id: true,
+        relation_type: true,
+        source_task: { select: { id: true, task_number: true, title: true, board_id: true, column_id: true, priority: true, assigned_to: true, completed_at: true, board: { select: { name: true, task_key_prefix: true } }, column: { select: { name: true } } } },
+        target_task: { select: { id: true, task_number: true, title: true, board_id: true, column_id: true, priority: true, assigned_to: true, completed_at: true, board: { select: { name: true, task_key_prefix: true } }, column: { select: { name: true } } } },
+      },
+    });
     const [decorated] = await this.attachAssignees([task]);
     return {
       ...decorated,
       labels: task.labels.map(({ label }) => label),
       category: task.category,
+      relations: relations.map(relation => ({
+        relation_type: relation.relation_type,
+        direction: relation.source_task_id === taskId ? 'OUTGOING' : 'INCOMING',
+        task: relation.source_task_id === taskId ? relation.target_task : relation.source_task,
+      })),
       comments_count: task._count.comments,
       checklist_count: task._count.checklists,
     };

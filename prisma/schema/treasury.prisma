@@ -81,18 +81,18 @@ model treasury_obligations {
 // ─── CUENTAS BANCARIAS ──────────────────────────────────
 
 model bank_accounts {
-  automatic_concepts bank_concepts[] @relation("AutomaticConceptAccounts")
-  id                    String  @id @default(uuid()) @db.Uuid
-  name                  String  @db.VarChar(100)
-  bank_name             String  @db.VarChar(100)
-  account_type          String  @db.VarChar(50)
-  cbu                   String? @db.VarChar(30)
-  alias                 String? @db.VarChar(50)
-  account_number        String? @db.VarChar(50)
-  currency_code         String  @db.VarChar(10)
-  accounting_account_id String? @db.Uuid
-  balance               Decimal @default(0) @db.Decimal(15, 2)
-  active                Boolean @default(true)
+  automatic_concepts    bank_concepts[] @relation("AutomaticConceptAccounts")
+  id                    String          @id @default(uuid()) @db.Uuid
+  name                  String          @db.VarChar(100)
+  bank_name             String          @db.VarChar(100)
+  account_type          String          @db.VarChar(50)
+  cbu                   String?         @db.VarChar(30)
+  alias                 String?         @db.VarChar(50)
+  account_number        String?         @db.VarChar(50)
+  currency_code         String          @db.VarChar(10)
+  accounting_account_id String?         @db.Uuid
+  balance               Decimal         @default(0) @db.Decimal(15, 2)
+  active                Boolean         @default(true)
 
   created_at DateTime  @default(now()) @db.Timestamp(6)
   updated_at DateTime? @updatedAt @db.Timestamp(6)
@@ -584,6 +584,7 @@ model payments {
   date                      DateTime          @db.Date
   party_id                  String?           @db.Uuid
   party_type                String?           @db.VarChar(20)
+  source_document_id        String?           @unique @db.Uuid
   payment_method            PaymentMethod
   amount                    Decimal           @db.Decimal(15, 2)
   currency_code             String            @db.VarChar(10)
@@ -615,6 +616,7 @@ model payments {
   deleted_by String?   @db.Uuid
 
   party                            business_parties?                  @relation(fields: [party_id], references: [id])
+  source_document                  documents?                          @relation("PaymentSourceDocument", fields: [source_document_id], references: [id], onDelete: SetNull, onUpdate: Cascade)
   bank_account                     bank_accounts?                     @relation(fields: [bank_account_id], references: [id])
   cash_box                         cash_boxes?                        @relation(fields: [cash_box_id], references: [id])
   account                          accounts?                          @relation(fields: [account_id], references: [id])

@@ -1,5 +1,5 @@
 import { Type } from 'class-transformer';
-import { IsArray, ArrayMaxSize, ArrayMinSize, ArrayUnique, IsBoolean, IsDateString, IsEnum, IsIn, IsInt, IsOptional, IsString, IsUUID, Max, MaxLength, Min, MinLength, ValidateNested } from 'class-validator';
+import { IsArray, ArrayMaxSize, ArrayMinSize, ArrayUnique, IsBoolean, IsDateString, IsEnum, IsIn, IsInt, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min, MinLength, ValidateNested } from 'class-validator';
 
 export enum TaskPriorityDto {
   LOW = 'LOW',
@@ -39,6 +39,11 @@ export class CreateTaskBoardDto {
   @MinLength(2)
   @MaxLength(120)
   name!: string;
+
+  @IsOptional()
+  @IsString()
+  @Matches(/^[A-Za-z0-9]{1,8}$/)
+  task_key_prefix?: string;
 
   @IsOptional()
   @IsString()
@@ -290,6 +295,32 @@ export class CreateTaskChecklistDto {
   @MinLength(1)
   @MaxLength(120)
   title!: string;
+}
+
+export class CreateTaskSubtaskDto {
+  @IsString()
+  @MinLength(2)
+  @MaxLength(200)
+  title!: string;
+
+  @IsOptional()
+  @IsUUID()
+  category_id?: string | null;
+}
+
+export class CreateTaskRelationDto {
+  @IsUUID()
+  related_task_id!: string;
+
+  @IsIn(['BLOCKS', 'BLOCKED_BY', 'RELATES_TO', 'COMPLEMENTS'])
+  relation_type!: 'BLOCKS' | 'BLOCKED_BY' | 'RELATES_TO' | 'COMPLEMENTS';
+}
+
+export class TaskRelationCandidatesQueryDto {
+  @IsOptional()
+  @IsString()
+  @MaxLength(120)
+  search?: string;
 }
 
 export class CreateTaskChecklistItemDto {
