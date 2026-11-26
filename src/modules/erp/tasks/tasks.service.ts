@@ -486,8 +486,35 @@ export class TasksService {
     const userIds = [...new Set(logs.map(log => log.user_id))];
     const users = userIds.length ? await this.db.getDefaultClient().users.findMany({ where: { id: { in: userIds } }, select: { id: true, name: true }, take: userIds.length }) : [];
     const byId = new Map(users.map(item => [item.id, item.name]));
-    const aggregate = await tenant.task_work_logs.aggregate({ where: { task_id: taskId }, _sum: { minutes: true } });
-    return { items: logs.map(log => ({ ...log, user_name: byId.get(log.user_id) ?? 'Usuario' })), total_minutes: aggregate._sum.minutes ?? 0, limited: logs.length === 200 };
+    const [timeTotals] = await tenant.$queryRaw<Array<{ direct_minutes: number; subtasks_minutes: number }>>`
+      WITH RECURSIVE task_tree AS (
+        SELECT t.id, ARRAY[t.id]::uuid[] AS path
+        FROM tenant.tasks t
+        WHERE t.id = ${taskId}::uuid AND t.deleted_at IS NULL
+
+        UNION ALL
+
+        SELECT child.id, parent.path || child.id
+        FROM tenant.tasks child
+        JOIN task_tree parent ON child.parent_task_id = parent.id
+        WHERE child.deleted_at IS NULL
+          AND NOT (child.id = ANY(parent.path))
+      )
+      SELECT
+        COALESCE(SUM(CASE WHEN tree.id = ${taskId}::uuid THEN work_log.minutes ELSE 0 END), 0)::int AS direct_minutes,
+        COALESCE(SUM(CASE WHEN tree.id <> ${taskId}::uuid THEN work_log.minutes ELSE 0 END), 0)::int AS subtasks_minutes
+      FROM task_tree tree
+      LEFT JOIN tenant.task_work_logs work_log ON work_log.task_id = tree.id
+    `;
+    const directMinutes = timeTotals?.direct_minutes ?? 0;
+    const subtasksMinutes = timeTotals?.subtasks_minutes ?? 0;
+    return {
+      items: logs.map(log => ({ ...log, user_name: byId.get(log.user_id) ?? 'Usuario' })),
+      direct_minutes: directMinutes,
+      subtasks_minutes: subtasksMinutes,
+      total_minutes: directMinutes + subtasksMinutes,
+      limited: logs.length === 200,
+    };
   }
 
   async addManualWorkLog(taskId: string, dto: CreateTaskManualWorkLogDto, user: AuthUser) {
