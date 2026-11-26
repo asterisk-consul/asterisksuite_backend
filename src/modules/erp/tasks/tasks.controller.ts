@@ -71,8 +71,8 @@ export class TasksController {
 
   @Get('boards')
   @RequirePermissions('tasks.read')
-  getBoards() {
-    return this.service.getBoards();
+  getBoards(@Query('skip') skip?: string, @Query('take') take?: string) {
+    return this.service.getBoards(Number(skip), Number(take));
   }
 
   @Post('boards')

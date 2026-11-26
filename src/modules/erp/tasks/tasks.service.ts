@@ -87,11 +87,14 @@ export class TasksService {
     return { in_app_enabled: row.in_app_tasks_enabled, task_changes_enabled: row.task_changes_enabled };
   }
 
-  async getBoards() {
+  async getBoards(skip = 0, take = 50) {
+    const pageSkip = Number.isFinite(skip) ? Math.max(0, Math.floor(skip)) : 0;
+    const pageSize = Number.isFinite(take) ? Math.min(100, Math.max(1, Math.floor(take))) : 50;
     const boards = await this.tenant.task_boards.findMany({
       where: { active: true, deleted_at: null },
-      orderBy: [{ is_default: 'desc' }, { name: 'asc' }],
-      take: 50,
+      orderBy: [{ is_default: 'desc' }, { name: 'asc' }, { id: 'asc' }],
+      skip: pageSkip,
+      take: pageSize,
       select: {
         id: true,
         name: true,
@@ -104,7 +107,12 @@ export class TasksService {
         allow_task_timer: true,
         task_timer_max_hours: true,
         created_at: true,
-        _count: { select: { columns: true, tasks: true } },
+        _count: {
+          select: {
+            columns: { where: { deleted_at: null } },
+            tasks: { where: { deleted_at: null } },
+          },
+        },
       },
     });
     return boards;

@@ -722,14 +722,12 @@ export class FilesService {
 
   async findByEntity(entityType: string, entityId: string) {
     await this.purgeExpiredFiles();
-    const config = ENTITY_CONFIG[entityType] || ENTITY_CONFIG.document;
-
-    console.log('[findByEntity] entityType:', entityType, 'entityId:', entityId, 'config:', config);
 
     const photos = await this.prisma.entity_photos.findMany({
       where: {
         entity_type: entityType,
         entity_id: entityId,
+        deleted_at: null,
       },
       include: {
         files: true,
@@ -737,16 +735,15 @@ export class FilesService {
       orderBy: { created_at: 'asc' },
     });
 
-    console.log('[findByEntity] raw count:', photos.length);
-
-    // Filtrar eliminados en JS
-    const active = photos.filter((p) => !p.deleted_at);
-    const fileRecords = active.length
-      ? await this.prisma.files.findMany({ where: { id: { in: active.map((p) => p.file_id) } } })
+    // Una asociación puede seguir activa aunque el archivo ya se haya eliminado.
+    // En ese caso no debe aparecer como adjunto disponible para la entidad.
+    const fileRecords = photos.length
+      ? await this.prisma.files.findMany({
+          where: { id: { in: photos.map((p) => p.file_id) }, deleted_at: null },
+        })
       : [];
     const fileMap = new Map(fileRecords.map((file) => [file.id, file]));
-
-    console.log('[findByEntity] active count:', active.length);
+    const active = photos.filter((photo) => fileMap.has(photo.file_id));
 
     return active.map((p) => {
       const storedFile = fileMap.get(p.file_id) || p.files;
