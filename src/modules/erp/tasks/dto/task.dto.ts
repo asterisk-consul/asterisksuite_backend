@@ -25,8 +25,14 @@ export class TaskMemberInputDto {
 export class TaskWorkLogInputDto {
   @IsInt()
   @Min(1)
-  @Max(1440)
+  @Max(525600)
   minutes!: number;
+
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(525600)
+  remaining_minutes?: number | null;
 
   @IsOptional()
   @IsString()
@@ -281,6 +287,22 @@ export class UpdateTaskCategoryDto {
   @IsOptional()
   @IsBoolean()
   active?: boolean;
+}
+
+export class CreateTaskExternalShareDto {
+  @IsUUID()
+  recipient_company_id!: string;
+
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(200)
+  @ArrayUnique()
+  @IsUUID(undefined, { each: true })
+  user_ids!: string[];
+
+  @IsOptional()
+  @IsBoolean()
+  include_subtasks?: boolean;
 }
 
 export class CreateTaskCommentDto {

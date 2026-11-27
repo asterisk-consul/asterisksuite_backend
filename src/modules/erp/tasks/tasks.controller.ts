@@ -6,12 +6,59 @@ import { RequirePermissions } from '@/access-control/decorators/require-permissi
 import { PermissionsGuard } from '@/access-control/guards/permissions.guard';
 import { AllowCompanyAdmins } from '@/access-control/decorators/allow-company-admins.decorator';
 import { TasksService } from './tasks.service';
-import { CreateTaskBoardDto, CreateTaskCategoryDto, CreateTaskChecklistDto, CreateTaskChecklistItemDto, CreateTaskColumnDto, CreateTaskCommentDto, CreateTaskDto, CreateTaskLabelDto, CreateTaskManualWorkLogDto, CreateTaskRelationDto, CreateTaskSubtaskDto, FinishTaskTimerDto, MoveAllTasksDto, MoveTaskColumnDto, SetTaskCompletionDto, TaskBoardQueryDto, TaskColumnPreferencesDto, TaskNotificationSettingsDto, TaskPartyQueryDto, TaskRelationCandidatesQueryDto, UpdateTaskBoardSettingsDto, UpdateTaskCategoryDto, UpdateTaskChecklistItemDto, UpdateTaskLabelDto, UpdateTaskDto } from './dto/task.dto';
+import { CreateTaskBoardDto, CreateTaskCategoryDto, CreateTaskChecklistDto, CreateTaskChecklistItemDto, CreateTaskColumnDto, CreateTaskCommentDto, CreateTaskDto, CreateTaskExternalShareDto, CreateTaskLabelDto, CreateTaskManualWorkLogDto, CreateTaskRelationDto, CreateTaskSubtaskDto, FinishTaskTimerDto, MoveAllTasksDto, MoveTaskColumnDto, SetTaskCompletionDto, TaskBoardQueryDto, TaskColumnPreferencesDto, TaskNotificationSettingsDto, TaskPartyQueryDto, TaskRelationCandidatesQueryDto, UpdateTaskBoardSettingsDto, UpdateTaskCategoryDto, UpdateTaskChecklistItemDto, UpdateTaskLabelDto, UpdateTaskDto } from './dto/task.dto';
 
 @UseGuards(JwtAuthGuard)
 @Controller('erp/tasks')
 export class TasksController {
   constructor(private readonly service: TasksService) {}
+
+  @Get('shared/available')
+  hasSharedTasks() {
+    return this.service.hasSharedTasks();
+  }
+
+  @Get('shared')
+  getSharedTasks() {
+    return this.service.getSharedTasks();
+  }
+
+  @Get(':taskId/share-candidates')
+  @RequirePermissions('tasks.update')
+  getTaskShareCandidates(@Param('taskId', ParseUUIDPipe) taskId: string) {
+    return this.service.getTaskShareCandidates(taskId);
+  }
+
+  @Get(':taskId/share-candidates/:recipientCompanyId/users')
+  @RequirePermissions('tasks.update')
+  getTaskShareUsers(
+    @Param('taskId', ParseUUIDPipe) taskId: string,
+    @Param('recipientCompanyId', ParseUUIDPipe) recipientCompanyId: string,
+  ) {
+    return this.service.getTaskShareUsers(taskId, recipientCompanyId);
+  }
+
+  @Get(':taskId/shares')
+  @RequirePermissions('tasks.read')
+  getTaskExternalShares(@Param('taskId', ParseUUIDPipe) taskId: string) {
+    return this.service.getTaskExternalShares(taskId);
+  }
+
+  @Post(':taskId/shares')
+  @RequirePermissions('tasks.update')
+  createTaskExternalShare(
+    @Param('taskId', ParseUUIDPipe) taskId: string,
+    @Body() dto: CreateTaskExternalShareDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.service.createTaskExternalShare(taskId, dto, user);
+  }
+
+  @Delete('shares/:shareId')
+  @RequirePermissions('tasks.update')
+  deleteTaskExternalShare(@Param('shareId', ParseUUIDPipe) shareId: string) {
+    return this.service.deleteTaskExternalShare(shareId);
+  }
 
   @Get('notification-settings')
   @RequirePermissions('tasks.read')

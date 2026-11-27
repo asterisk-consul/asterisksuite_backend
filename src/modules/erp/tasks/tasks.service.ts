@@ -6,7 +6,7 @@ import { NotificationsService } from '@/modules/notifications/notifications.serv
 import { WhatsAppNotificationsService } from '@/modules/notifications/whatsapp-notifications.service';
 import type { AuthUser } from '@/auth/types/auth-user.interface';
 import { finalizeActiveTaskTimer } from './task-timer.utils';
-import { CreateTaskBoardDto, CreateTaskCategoryDto, CreateTaskChecklistDto, CreateTaskChecklistItemDto, CreateTaskColumnDto, CreateTaskCommentDto, CreateTaskDto, CreateTaskLabelDto, CreateTaskManualWorkLogDto, CreateTaskRelationDto, CreateTaskSubtaskDto, FinishTaskTimerDto, MoveAllTasksDto, MoveTaskColumnDto, SetTaskCompletionDto, TaskBoardQueryDto, TaskColumnPreferencesDto, TaskMemberInputDto, TaskPriorityDto, TaskRelationCandidatesQueryDto, TaskWorkLogInputDto, UpdateTaskBoardSettingsDto, UpdateTaskCategoryDto, UpdateTaskChecklistItemDto, UpdateTaskLabelDto, UpdateTaskDto } from './dto/task.dto';
+import { CreateTaskBoardDto, CreateTaskCategoryDto, CreateTaskChecklistDto, CreateTaskChecklistItemDto, CreateTaskColumnDto, CreateTaskCommentDto, CreateTaskDto, CreateTaskExternalShareDto, CreateTaskLabelDto, CreateTaskManualWorkLogDto, CreateTaskRelationDto, CreateTaskSubtaskDto, FinishTaskTimerDto, MoveAllTasksDto, MoveTaskColumnDto, SetTaskCompletionDto, TaskBoardQueryDto, TaskColumnPreferencesDto, TaskMemberInputDto, TaskPriorityDto, TaskRelationCandidatesQueryDto, TaskWorkLogInputDto, UpdateTaskBoardSettingsDto, UpdateTaskCategoryDto, UpdateTaskChecklistItemDto, UpdateTaskLabelDto, UpdateTaskDto } from './dto/task.dto';
 
 const DEFAULT_COLUMNS = [
   { name: 'Pendiente', color: 'neutral', is_closed: false },
@@ -54,6 +54,325 @@ export class TasksService {
     return this.db.getClientForCurrentContext();
   }
 
+  private normalizeCompanyTaxId(value?: string | null) {
+    return (value ?? '').replace(/\D/g, '');
+  }
+
+  private async getShareableTask(taskId: string) {
+    const task = await this.tenant.tasks.findFirst({
+      where: { id: taskId, deleted_at: null },
+      select: { id: true, party_id: true, party: { select: { id: true, name: true, tax_id: true, deleted_at: true, type: true, roles: { where: { role: 'CUSTOMER', active: true }, select: { role: true }, take: 1 } } } },
+    });
+    if (!task) throw new NotFoundException('Tarea no encontrada');
+    const taxId = this.normalizeCompanyTaxId(task.party?.tax_id);
+    if (!task.party_id || !task.party || task.party.deleted_at || (task.party.type !== 'CUSTOMER' && !task.party.roles.length) || taxId.length !== 11) {
+      throw new BadRequestException('La tarea debe estar asociada a un cliente con CUIT para compartirla');
+    }
+    return { ...task, normalizedTaxId: taxId };
+  }
+
+  private async findMatchingRecipientCompany(taskId: string, recipientCompanyId: string) {
+    const task = await this.getShareableTask(taskId);
+    const companyId = this.context().companyId!;
+    const companies = await this.db.getDefaultClient().$queryRaw<Array<{ id: string; name: string }>>`
+      SELECT id, name
+      FROM public.companies
+      WHERE id = ${recipientCompanyId}::uuid
+        AND id <> ${companyId}::uuid
+        AND deleted_at IS NULL
+        AND regexp_replace(COALESCE(tax_id, ''), '[^0-9]', '', 'g') = ${task.normalizedTaxId}
+      LIMIT 1
+    `;
+    const company = companies[0];
+    if (!company) throw new BadRequestException('La empresa receptora no coincide con el CUIT del cliente asociado a la tarea');
+    return { task, company };
+  }
+
+  async getTaskShareCandidates(taskId: string) {
+    const task = await this.getShareableTask(taskId);
+    const companyId = this.context().companyId!;
+    return this.db.getDefaultClient().$queryRaw<Array<{ id: string; name: string }>>`
+      SELECT id, name
+      FROM public.companies
+      WHERE id <> ${companyId}::uuid
+        AND deleted_at IS NULL
+        AND regexp_replace(COALESCE(tax_id, ''), '[^0-9]', '', 'g') = ${task.normalizedTaxId}
+      ORDER BY name ASC
+      LIMIT 25
+    `;
+  }
+
+  async getTaskShareUsers(taskId: string, recipientCompanyId: string) {
+    const { company } = await this.findMatchingRecipientCompany(taskId, recipientCompanyId);
+    const users = await this.db.getDefaultClient().company_users.findMany({
+      where: { company_id: company.id, user: { active: true, deleted_at: null } },
+      select: { user: { select: { id: true, name: true } } },
+      orderBy: { user: { name: 'asc' } },
+      take: 200,
+    });
+    return users.map(({ user }) => user);
+  }
+
+  async getTaskExternalShares(taskId: string) {
+    const companyId = this.context().companyId!;
+    const task = await this.tenant.tasks.findFirst({ where: { id: taskId, deleted_at: null }, select: { id: true } });
+    if (!task) throw new NotFoundException('Tarea no encontrada');
+    const shares = await this.db.getDefaultClient().task_external_shares.findMany({
+      where: { owner_company_id: companyId, source_task_id: taskId, active: true },
+      orderBy: [{ created_at: 'asc' }],
+      select: {
+        id: true,
+        include_subtasks: true,
+        created_at: true,
+        recipient_company: { select: { id: true, name: true } },
+        users: { select: { user: { select: { id: true, name: true } } }, orderBy: { user: { name: 'asc' } } },
+      },
+    });
+    return shares.map(share => ({
+      id: share.id,
+      include_subtasks: share.include_subtasks,
+      created_at: share.created_at,
+      company: share.recipient_company,
+      users: share.users.map(({ user }) => user),
+    }));
+  }
+
+  async createTaskExternalShare(taskId: string, dto: CreateTaskExternalShareDto, user: AuthUser) {
+    const { task, company } = await this.findMatchingRecipientCompany(taskId, dto.recipient_company_id);
+    const ownerCompanyId = this.context().companyId!;
+    const publicDb = this.db.getDefaultClient();
+    const recipientUsers = await publicDb.company_users.findMany({
+      where: { company_id: company.id, user_id: { in: [...new Set(dto.user_ids)] }, user: { active: true, deleted_at: null } },
+      select: { user_id: true },
+      take: dto.user_ids.length,
+    });
+    if (recipientUsers.length !== new Set(dto.user_ids).size) {
+      throw new BadRequestException('Elegí usuarios activos que pertenezcan a la empresa receptora');
+    }
+
+    const share = await publicDb.$transaction(async tx => {
+      const current = await tx.task_external_shares.findFirst({
+        where: { owner_company_id: ownerCompanyId, recipient_company_id: company.id, source_task_id: task.id },
+        select: { id: true },
+      });
+      const saved = current
+        ? await tx.task_external_shares.update({
+          where: { id: current.id },
+          data: { source_party_id: task.party_id!, include_subtasks: dto.include_subtasks ?? true, active: true, created_by: user.id },
+          select: { id: true },
+        })
+        : await tx.task_external_shares.create({
+          data: {
+            owner_company_id: ownerCompanyId,
+            recipient_company_id: company.id,
+            source_task_id: task.id,
+            source_party_id: task.party_id!,
+            include_subtasks: dto.include_subtasks ?? true,
+            active: true,
+            created_by: user.id,
+          },
+          select: { id: true },
+        });
+      await tx.task_external_share_users.deleteMany({ where: { share_id: saved.id } });
+      await tx.task_external_share_users.createMany({ data: [...new Set(dto.user_ids)].map(userId => ({ share_id: saved.id, user_id: userId })) });
+      return tx.task_external_shares.findUniqueOrThrow({
+        where: { id: saved.id },
+        select: {
+          id: true,
+          include_subtasks: true,
+          created_at: true,
+          recipient_company: { select: { id: true, name: true } },
+          users: { select: { user: { select: { id: true, name: true } } }, orderBy: { user: { name: 'asc' } } },
+        },
+      });
+    });
+    return { id: share.id, include_subtasks: share.include_subtasks, created_at: share.created_at, company: share.recipient_company, users: share.users.map(({ user: recipient }) => recipient) };
+  }
+
+  async deleteTaskExternalShare(shareId: string) {
+    const ownerCompanyId = this.context().companyId!;
+    const share = await this.db.getDefaultClient().task_external_shares.findFirst({ where: { id: shareId, owner_company_id: ownerCompanyId }, select: { id: true } });
+    if (!share) throw new NotFoundException('Compartición no encontrada');
+    await this.db.getDefaultClient().task_external_shares.delete({ where: { id: share.id } });
+    return { success: true };
+  }
+
+  async hasSharedTasks() {
+    const companyId = this.context().companyId!;
+    const userId = requestContext.getStore()?.userId;
+    if (!userId) return false;
+    const share = await this.db.getDefaultClient().task_external_shares.findFirst({
+      where: { recipient_company_id: companyId, active: true, users: { some: { user_id: userId } }, owner_company: { deleted_at: null } },
+      select: { id: true },
+    });
+    return !!share;
+  }
+
+  async getSharedTasks() {
+    const context = this.context();
+    const userId = requestContext.getStore()?.userId;
+    if (!userId) throw new ForbiddenException('No se pudo validar el usuario de la empresa');
+    const shares = await this.db.getDefaultClient().task_external_shares.findMany({
+      where: { recipient_company_id: context.companyId, active: true, users: { some: { user_id: userId } }, owner_company: { deleted_at: null } },
+      orderBy: [{ updated_at: 'desc' }],
+      take: 200,
+      select: {
+        id: true,
+        source_task_id: true,
+        source_party_id: true,
+        include_subtasks: true,
+        owner_company: { select: { id: true, name: true, schema_name: true, subdomain: true } },
+      },
+    });
+    const sharesByOwner = new Map<string, typeof shares>();
+    for (const share of shares) {
+      const ownerShares = sharesByOwner.get(share.owner_company.id) ?? [];
+      ownerShares.push(share);
+      sharesByOwner.set(share.owner_company.id, ownerShares);
+    }
+
+    const result: Array<Record<string, any>> = [];
+    for (const ownerShares of sharesByOwner.values()) {
+      const owner = ownerShares[0]!.owner_company;
+      const tenantDb = owner.schema_name || (owner.subdomain ? `${owner.subdomain}_db` : '');
+      if (!/^[a-zA-Z0-9_]+$/.test(tenantDb)) continue;
+      const source = this.db.getTenantClient(tenantDb);
+      const shareByTaskId = new Map<string, (typeof ownerShares)[number]>(ownerShares.map(share => [share.source_task_id, share]));
+      const roots = await source.tasks.findMany({
+        where: {
+          deleted_at: null,
+          OR: ownerShares.map(share => ({ id: share.source_task_id, party_id: share.source_party_id })),
+        },
+        orderBy: [{ due_at: 'asc' }, { created_at: 'asc' }],
+        take: ownerShares.length,
+        select: {
+          id: true,
+          task_number: true,
+          title: true,
+          description: true,
+          priority: true,
+          party_id: true,
+          parent_task_id: true,
+          start_at: true,
+          due_at: true,
+          remaining_minutes: true,
+          completed_at: true,
+          board: { select: { name: true, task_key_prefix: true } },
+          column: { select: { name: true, is_closed: true } },
+        },
+      });
+      if (!roots.length) continue;
+
+      const rootIds = roots.map(task => task.id);
+      const rootsWithSubtasks = roots.filter(root => shareByTaskId.get(root.id)?.include_subtasks).map(root => root.id);
+      const visibleChildren = rootsWithSubtasks.length ? await source.$queryRaw<Array<{
+        root_task_id: string; id: string; task_number: number; title: string; description: string | null; priority: string; parent_task_id: string | null;
+        start_at: Date | null; due_at: Date | null; remaining_minutes: number | null; completed_at: Date | null; depth: number;
+        task_key_prefix: string; status: string; status_closed: boolean;
+      }>>`
+        WITH RECURSIVE task_tree AS (
+          SELECT t.id AS root_task_id, t.id, t.party_id AS root_party_id, ARRAY[t.id]::uuid[] AS path, 0 AS depth
+          FROM tenant.tasks t
+          WHERE t.id = ANY(${rootsWithSubtasks}::uuid[]) AND t.deleted_at IS NULL
+
+          UNION ALL
+
+          SELECT parent.root_task_id, child.id, parent.root_party_id, parent.path || child.id, parent.depth + 1
+          FROM tenant.tasks child
+          JOIN task_tree parent ON child.parent_task_id = parent.id
+          WHERE child.deleted_at IS NULL
+            AND child.party_id = parent.root_party_id
+            AND parent.depth < 12
+            AND NOT (child.id = ANY(parent.path))
+        )
+        SELECT tree.root_task_id, task.id, task.task_number, task.title, task.description, task.priority::text AS priority,
+               task.parent_task_id, task.start_at, task.due_at, task.remaining_minutes, task.completed_at, tree.depth,
+               task_board.task_key_prefix, task_column.name AS status, task_column.is_closed AS status_closed
+        FROM task_tree tree
+        JOIN tenant.tasks task ON task.id = tree.id
+        JOIN tenant.task_boards task_board ON task_board.id = task.board_id
+        JOIN tenant.task_board_columns task_column ON task_column.id = task.column_id
+        WHERE tree.depth > 0
+        ORDER BY tree.root_task_id, tree.depth, task.position, task.created_at
+        LIMIT 5000
+      ` : [];
+      const visibleTaskIds = [...rootIds, ...visibleChildren.map(task => task.id)];
+      const workLogs = visibleTaskIds.length ? await source.$queryRaw<Array<{ task_id: string; minutes: number }>>`
+        SELECT tracked.task_id, COALESCE(SUM(tracked.minutes), 0)::int AS minutes
+        FROM (
+          SELECT task_id, minutes FROM tenant.task_work_logs WHERE task_id = ANY(${visibleTaskIds}::uuid[])
+          UNION ALL
+          SELECT task_id, FLOOR((elapsed_seconds + CASE WHEN started_at IS NULL THEN 0 ELSE EXTRACT(EPOCH FROM (now() - started_at)) END) / 60)::int AS minutes
+          FROM tenant.task_active_timers WHERE task_id = ANY(${visibleTaskIds}::uuid[])
+        ) tracked
+        GROUP BY tracked.task_id
+      ` : [];
+      const directMinutes = new Map(workLogs.map(row => [row.task_id, row.minutes]));
+      const childrenByParent = new Map<string, typeof visibleChildren>();
+      const progressByTaskId = new Map<string, { total: number; completed: number }>();
+      for (const child of visibleChildren) {
+        const items = childrenByParent.get(child.root_task_id) ?? [];
+        items.push(child);
+        childrenByParent.set(child.root_task_id, items);
+        if (child.parent_task_id) {
+          const progress = progressByTaskId.get(child.parent_task_id) ?? { total: 0, completed: 0 };
+          progress.total++;
+          if (child.completed_at) progress.completed++;
+          progressByTaskId.set(child.parent_task_id, progress);
+        }
+      }
+
+      for (const root of roots) {
+        const share = shareByTaskId.get(root.id);
+        if (!share) continue;
+        const subtasks = childrenByParent.get(root.id) ?? [];
+        const completedSubtasks = subtasks.filter(task => !!task.completed_at).length;
+        const rootMinutes = directMinutes.get(root.id) ?? 0;
+        const subtaskMinutes = subtasks.reduce((sum, task) => sum + (directMinutes.get(task.id) ?? 0), 0);
+        result.push({
+          share_id: share.id,
+          source_company: { id: owner.id, name: owner.name },
+          task: {
+            id: root.id,
+            key: `${root.board.task_key_prefix}${root.task_number}`,
+            title: root.title,
+            description: root.description,
+            priority: root.priority,
+            start_at: root.start_at,
+            due_at: root.due_at,
+            remaining_minutes: root.remaining_minutes,
+            completed_at: root.completed_at,
+            status: root.column.name,
+            status_closed: root.column.is_closed,
+            work_minutes: rootMinutes,
+            total_work_minutes: rootMinutes + subtaskMinutes,
+            total_remaining_minutes: (root.remaining_minutes ?? 0) + subtasks.reduce((sum, task) => sum + (task.remaining_minutes ?? 0), 0),
+            subtasks_count: subtasks.length,
+            completed_subtasks_count: completedSubtasks,
+            subtasks: subtasks.map(task => ({
+              id: task.id,
+              key: `${task.task_key_prefix}${task.task_number}`,
+              title: task.title,
+              description: task.description,
+              priority: task.priority,
+              start_at: task.start_at,
+              due_at: task.due_at,
+              remaining_minutes: task.remaining_minutes,
+              completed_at: task.completed_at,
+              status: task.status,
+              status_closed: task.status_closed,
+              work_minutes: directMinutes.get(task.id) ?? 0,
+              depth: task.depth,
+              subtasks_count: progressByTaskId.get(task.id)?.total ?? 0,
+              completed_subtasks_count: progressByTaskId.get(task.id)?.completed ?? 0,
+            })),
+          },
+        });
+      }
+    }
+    return result.sort((a, b) => String(a.task.due_at ?? '9999').localeCompare(String(b.task.due_at ?? '9999')));
+  }
+
   private async allocateTaskNumber(tx: any, boardId: string) {
     const board = await tx.task_boards.update({
       where: { id: boardId },
@@ -61,6 +380,43 @@ export class TasksService {
       select: { task_number_counter: true },
     });
     return board.task_number_counter as number;
+  }
+
+  private async getTaskWorkMinuteTotals(taskIds: string[], excludeUserId: string): Promise<Map<string, { total_minutes: number; total_remaining_minutes: number }>> {
+    if (!taskIds.length) return new Map<string, { total_minutes: number; total_remaining_minutes: number }>();
+    const totals = await this.tenant.$queryRaw<Array<{ root_task_id: string; total_minutes: number; total_remaining_minutes: number }>>`
+      WITH RECURSIVE task_tree AS (
+        SELECT t.id AS root_task_id, t.id AS task_id, ARRAY[t.id]::uuid[] AS path, 0 AS depth
+        FROM tenant.tasks t
+        WHERE t.id = ANY(${taskIds}::uuid[]) AND t.deleted_at IS NULL
+
+        UNION ALL
+
+        SELECT tree.root_task_id, child.id, tree.path || child.id, tree.depth + 1
+        FROM tenant.tasks child
+        JOIN task_tree tree ON child.parent_task_id = tree.task_id
+        WHERE child.deleted_at IS NULL
+          AND tree.depth < 12
+          AND NOT (child.id = ANY(tree.path))
+      )
+      , tracked AS (
+        SELECT task_id, minutes FROM tenant.task_work_logs WHERE task_id IN (SELECT task_id FROM task_tree)
+        UNION ALL
+        SELECT task_id, FLOOR((elapsed_seconds + CASE WHEN started_at IS NULL THEN 0 ELSE EXTRACT(EPOCH FROM (now() - started_at)) END) / 60)::int AS minutes
+        FROM tenant.task_active_timers WHERE task_id IN (SELECT task_id FROM task_tree) AND user_id <> ${excludeUserId}::uuid
+      )
+      , tracked_totals AS (
+        SELECT task_id, SUM(minutes)::int AS minutes FROM tracked GROUP BY task_id
+      )
+      SELECT tree.root_task_id,
+             COALESCE(SUM(tracked_totals.minutes), 0)::int AS total_minutes,
+             COALESCE(SUM(task.remaining_minutes), 0)::int AS total_remaining_minutes
+      FROM task_tree tree
+      JOIN tenant.tasks task ON task.id = tree.task_id
+      LEFT JOIN tracked_totals ON tracked_totals.task_id = tree.task_id
+      GROUP BY tree.root_task_id
+    `;
+    return new Map<string, { total_minutes: number; total_remaining_minutes: number }>(totals.map(row => [row.root_task_id, { total_minutes: row.total_minutes, total_remaining_minutes: row.total_remaining_minutes }]));
   }
 
   async getNotificationSettings() {
@@ -384,6 +740,7 @@ export class TasksService {
                 assigned_to: true,
                 start_at: true,
                 due_at: true,
+                remaining_minutes: true,
                 position: true,
                 created_at: true,
                 updated_at: true,
@@ -401,7 +758,12 @@ export class TasksService {
     });
     if (!board) throw new NotFoundException('Tablero no encontrado');
     const decorated = await this.attachAssignees(board.columns.flatMap(column => column.tasks));
-    const taskMap = new Map(decorated.map(task => [task.id, task]));
+    const workMinutesByTask = await this.getTaskWorkMinuteTotals(decorated.map(task => task.id), userId);
+    const taskMap = new Map(decorated.map(task => [task.id, {
+      ...task,
+      work_minutes_total: workMinutesByTask.get(task.id)?.total_minutes ?? 0,
+      remaining_minutes_total: workMinutesByTask.get(task.id)?.total_remaining_minutes ?? 0,
+    }]));
     return {
       ...board,
       columns: [...board.columns]
@@ -486,7 +848,9 @@ export class TasksService {
     const userIds = [...new Set(logs.map(log => log.user_id))];
     const users = userIds.length ? await this.db.getDefaultClient().users.findMany({ where: { id: { in: userIds } }, select: { id: true, name: true }, take: userIds.length }) : [];
     const byId = new Map(users.map(item => [item.id, item.name]));
-    const [timeTotals] = await tenant.$queryRaw<Array<{ direct_minutes: number; subtasks_minutes: number }>>`
+    const [timeTotals] = await tenant.$queryRaw<Array<{
+      direct_minutes: number; subtasks_minutes: number; direct_remaining_minutes: number; subtasks_remaining_minutes: number;
+    }>>`
       WITH RECURSIVE task_tree AS (
         SELECT t.id, ARRAY[t.id]::uuid[] AS path
         FROM tenant.tasks t
@@ -500,11 +864,23 @@ export class TasksService {
         WHERE child.deleted_at IS NULL
           AND NOT (child.id = ANY(parent.path))
       )
+      , tracked AS (
+        SELECT task_id, minutes FROM tenant.task_work_logs WHERE task_id IN (SELECT id FROM task_tree)
+        UNION ALL
+        SELECT task_id, FLOOR((elapsed_seconds + CASE WHEN started_at IS NULL THEN 0 ELSE EXTRACT(EPOCH FROM (now() - started_at)) END) / 60)::int AS minutes
+        FROM tenant.task_active_timers WHERE task_id IN (SELECT id FROM task_tree)
+      )
+      , tracked_totals AS (
+        SELECT task_id, SUM(minutes)::int AS minutes FROM tracked GROUP BY task_id
+      )
       SELECT
-        COALESCE(SUM(CASE WHEN tree.id = ${taskId}::uuid THEN work_log.minutes ELSE 0 END), 0)::int AS direct_minutes,
-        COALESCE(SUM(CASE WHEN tree.id <> ${taskId}::uuid THEN work_log.minutes ELSE 0 END), 0)::int AS subtasks_minutes
+        COALESCE(SUM(CASE WHEN tree.id = ${taskId}::uuid THEN tracked_totals.minutes ELSE 0 END), 0)::int AS direct_minutes,
+        COALESCE(SUM(CASE WHEN tree.id <> ${taskId}::uuid THEN tracked_totals.minutes ELSE 0 END), 0)::int AS subtasks_minutes,
+        COALESCE(MAX(CASE WHEN tree.id = ${taskId}::uuid THEN task.remaining_minutes ELSE NULL END), 0)::int AS direct_remaining_minutes,
+        COALESCE(SUM(CASE WHEN tree.id <> ${taskId}::uuid THEN task.remaining_minutes ELSE 0 END), 0)::int AS subtasks_remaining_minutes
       FROM task_tree tree
-      LEFT JOIN tenant.task_work_logs work_log ON work_log.task_id = tree.id
+      JOIN tenant.tasks task ON task.id = tree.id
+      LEFT JOIN tracked_totals ON tracked_totals.task_id = tree.id
     `;
     const directMinutes = timeTotals?.direct_minutes ?? 0;
     const subtasksMinutes = timeTotals?.subtasks_minutes ?? 0;
@@ -513,6 +889,9 @@ export class TasksService {
       direct_minutes: directMinutes,
       subtasks_minutes: subtasksMinutes,
       total_minutes: directMinutes + subtasksMinutes,
+      direct_remaining_minutes: timeTotals?.direct_remaining_minutes ?? 0,
+      subtasks_remaining_minutes: timeTotals?.subtasks_remaining_minutes ?? 0,
+      total_remaining_minutes: (timeTotals?.direct_remaining_minutes ?? 0) + (timeTotals?.subtasks_remaining_minutes ?? 0),
       limited: logs.length === 200,
     };
   }
@@ -521,9 +900,15 @@ export class TasksService {
     const tenant = this.tenant;
     const task = await tenant.tasks.findFirst({ where: { id: taskId, deleted_at: null }, select: { id: true } });
     if (!task) throw new NotFoundException('Tarea no encontrada');
-    return tenant.task_work_logs.create({
-      data: { task_id: taskId, user_id: user.id, minutes: dto.minutes, description: dto.description?.trim() || null },
-      select: { id: true, user_id: true, minutes: true, description: true, created_at: true },
+    return tenant.$transaction(async tx => {
+      const log = await tx.task_work_logs.create({
+        data: { task_id: taskId, user_id: user.id, minutes: dto.minutes, description: dto.description?.trim() || null },
+        select: { id: true, user_id: true, minutes: true, description: true, created_at: true },
+      });
+      if (dto.remaining_minutes !== undefined) {
+        await tx.tasks.update({ where: { id: taskId }, data: { remaining_minutes: dto.remaining_minutes } });
+      }
+      return log;
     });
   }
 
@@ -1389,7 +1774,7 @@ export class TasksService {
       where: { id: taskId, deleted_at: null },
       select: {
         id: true, board_id: true, column_id: true, task_number: true, title: true, description: true, priority: true,
-        assigned_to: true, start_at: true, due_at: true, position: true, created_at: true,
+        assigned_to: true, start_at: true, due_at: true, remaining_minutes: true, position: true, created_at: true,
         updated_at: true, completed_at: true, party: { select: { id: true, name: true } },
         board: { select: { name: true, task_key_prefix: true } },
         category: { select: { id: true, name: true, color: true, active: true } },
@@ -1560,6 +1945,9 @@ export class TasksService {
       await tx.task_work_logs.create({
         data: { task_id: taskId, user_id: userId, minutes: input.minutes, description: input.description?.trim() || null },
       });
+      if (input.remaining_minutes !== undefined) {
+        await tx.tasks.update({ where: { id: taskId }, data: { remaining_minutes: input.remaining_minutes } });
+      }
       return;
     }
     if (required) throw new BadRequestException({ code: 'TASK_WORK_LOG_REQUIRED', message: 'Registrá el tiempo trabajado para cambiar la tarea de estado.' });

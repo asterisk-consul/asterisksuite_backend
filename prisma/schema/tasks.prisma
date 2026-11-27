@@ -58,6 +58,7 @@ model tasks {
   assigned_to    String?                  @db.Uuid
   start_at       DateTime?                @db.Timestamp(6)
   due_at         DateTime?                @db.Timestamp(6)
+  remaining_minutes Int?                   @db.Integer
   position       Int                      @default(0)
   completed_at   DateTime?                @db.Timestamp(6)
   created_at     DateTime                 @default(now()) @db.Timestamp(6)

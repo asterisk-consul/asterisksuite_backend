@@ -198,61 +198,7 @@ export class PaymentsService {
       : `No hay cotización de ${currencyCode} para la fecha del pago`);
   }
 
-  private async addExchangeDifferenceForApplication(
-    tx: any,
-    payment: any,
-    document: any,
-    amountInDocumentCurrency: number,
-    amountAppliedInPaymentCurrency: number,
-    userId: string,
-  ) {
-    if (!payment.party_id || payment.source_document_id) return;
-    if (document.currency_code?.toUpperCase() !== 'USD') return;
-    if (!['ARS', 'USD'].includes(payment.currency_code?.toUpperCase())) return;
-
-    const baseCurrency = await this.conversionService.getBaseCurrency();
-    if (baseCurrency.code.toUpperCase() !== 'ARS') return;
-    const documentRate = document.exchange_rate == null ? null : Number(document.exchange_rate);
-    if (!documentRate || !Number.isFinite(documentRate) || documentRate <= 0) return;
-
-    const documentEntry = await tx.current_account_entries.findFirst({
-      where: {
-        reference_id: document.id,
-        reference_type: { in: ['document', 'order_invoice_replacement'] },
-        deleted_at: null,
-      },
-      select: { id: true },
-    });
-    if (!documentEntry) return;
-
-    const paymentCurrency = payment.currency_code.toUpperCase();
-    const paymentRate = payment.exchange_rate == null ? null : Number(payment.exchange_rate);
-    const actualBaseAmount = this.convertCurrencyAmount(
-      amountAppliedInPaymentCurrency,
-      paymentCurrency,
-      baseCurrency.code,
-      paymentRate,
-    );
-    const historicalDocumentAmount = Number((amountInDocumentCurrency * documentRate).toFixed(2));
-    const difference = Number((actualBaseAmount - historicalDocumentAmount).toFixed(2));
-    if (Math.abs(difference) < 0.01) return;
-
-    await this.currentAccountsService.addEntry({
-      party_id: payment.party_id,
-      party_type: payment.party_type ?? (payment.type === 'COLLECTION' ? 'CUSTOMER' : 'SUPPLIER'),
-      currency_code: baseCurrency.code,
-      type: 'ADJUSTMENT',
-      balance_effect: difference > 0 ? 'INCREASE' : 'DECREASE',
-      amount: Math.abs(difference),
-      description: `Diferencia de cambio · Comprobante #${document.number} · Pago #${payment.number}`,
-      reference_type: 'exchange_difference',
-      reference_id: document.id,
-      payment_id: payment.id,
-      date: payment.date instanceof Date ? payment.date.toISOString().split('T')[0] : payment.date,
-    }, userId, tx);
-  }
-
-  private async rebuildExchangeDifferencesForPayment(
+  private async recalculateDocumentApplicationsForPayment(
     tx: any,
     payment: any,
     nextPayment: any,
@@ -284,6 +230,7 @@ export class PaymentsService {
       throw new BadRequestException('Uno de los comprobantes asociados ya no está disponible para recalcular la cotización');
     }
 
+    // Retirar compensaciones automáticas históricas al corregir la cotización.
     const previousEntries = await tx.current_account_entries.findMany({
       where: { payment_id: payment.id, reference_type: 'exchange_difference', deleted_at: null },
       select: { id: true, current_account_id: true, balance_before: true, balance_after: true },
@@ -343,15 +290,6 @@ export class PaymentsService {
           updated_by: userId,
         },
       });
-
-      await this.addExchangeDifferenceForApplication(
-        tx,
-        nextPayment,
-        document,
-        nextApplied,
-        appliedInPaymentCurrency,
-        userId,
-      );
     }
   }
 
@@ -974,10 +912,10 @@ export class PaymentsService {
     const paymentDocs = await this.prisma.payment_documents.findMany({
       where: { payment_id: id, deleted_at: null },
     });
-    const documentCredits = await getSalesCreditNoteTotalsByInvoice(
-      this.prisma,
-      paymentDocs.map((document: any) => document.document_id),
-    );
+    const documentIds = paymentDocs.map((document: any) => document.document_id);
+    const documentCredits = payment.type === 'COLLECTION'
+      ? await getSalesCreditNoteTotalsByInvoice(this.prisma, documentIds)
+      : await getPurchaseCreditNoteTotalsByInvoice(this.prisma, documentIds);
     const confirmationRate = await this.resolvePaymentExchangeRate(
       payment.currency_code,
       paymentDocs.map((document: any) => document.document_id),
@@ -1198,14 +1136,6 @@ export class PaymentsService {
         if (!doc) throw new NotFoundException(`Documento ${pd.document_id} no encontrado`);
         const amountInDocumentCurrency = this.paymentAmountInDocumentCurrency(pd.amount_applied.toNumber(), payment, doc);
         const documentExchangeRate = doc.exchange_rate == null ? null : Number(doc.exchange_rate);
-        await this.addExchangeDifferenceForApplication(
-          tx,
-          payment,
-          doc,
-          amountInDocumentCurrency,
-          pd.amount_applied.toNumber(),
-          userId,
-        );
         const convertedPaidIncrement = doc.currency_code?.toUpperCase() === 'ARS'
           ? amountInDocumentCurrency
           : documentExchangeRate && documentExchangeRate > 0
@@ -2655,7 +2585,7 @@ export class PaymentsService {
           converted_amount: nextConvertedPaymentAmount,
         };
         await this.revaluePaymentCurrentAccountEntries(tx, payment, paymentRate.exchangeRate, paymentRate.rateType, userId, now);
-        await this.rebuildExchangeDifferencesForPayment(tx, payment, financialPayment, documents, userId, now);
+        await this.recalculateDocumentApplicationsForPayment(tx, payment, financialPayment, documents, userId, now);
       }, { timeout: 15_000 });
       await this.refreshPaymentOperations(id);
       return this.findOne(id);
@@ -2895,7 +2825,7 @@ export class PaymentsService {
       } });
       if (paymentRateChanged) {
         await this.revaluePaymentCurrentAccountEntries(tx, payment, paymentRate.exchangeRate, paymentRate.rateType, userId, now);
-        await this.rebuildExchangeDifferencesForPayment(tx, payment, financialPayment, documents, userId, now);
+        await this.recalculateDocumentApplicationsForPayment(tx, payment, financialPayment, documents, userId, now);
       }
       if (effectivePartyId) {
         const currentAccount = await tx.current_accounts.findUnique({ where: { party_id: effectivePartyId }, select: { id: true } });
@@ -4302,15 +4232,6 @@ export class PaymentsService {
             },
           });
         }
-
-        await this.addExchangeDifferenceForApplication(
-          tx,
-          payment,
-          document,
-          amountInDocumentCurrency,
-          requestedAmount,
-          userId,
-        );
 
         await tx.documents.update({
           where: { id: document.id },

@@ -7,7 +7,7 @@ export type PlatformModuleRoute = {
 export const PLATFORM_MODULE_ROUTES: PlatformModuleRoute[] = [
   {
     moduleCode: 'CRM',
-    patterns: [/^\/api\/erp\/tasks(?:\/|$)/],
+    patterns: [/^\/api\/erp\/tasks(?:\/(?!shared(?:\/|$))|$)/],
   },
   {
     moduleCode: 'MAINTENANCE',

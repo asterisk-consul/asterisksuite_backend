@@ -25,6 +25,8 @@ model companies {
   moduleOverrides          company_module_overrides[]
   ownedTreasuryShares      intercompany_treasury_shares[]     @relation("treasury_share_owner")
   receivedTreasuryShares   intercompany_treasury_shares[]     @relation("treasury_share_consumer")
+  ownedTaskExternalShares  task_external_shares[]              @relation("task_share_owner")
+  receivedTaskExternalShares task_external_shares[]            @relation("task_share_recipient")
   sourceTreasuryOperations intercompany_treasury_operations[] @relation("treasury_operation_source")
   fundTreasuryOperations   intercompany_treasury_operations[] @relation("treasury_operation_fund")
 
@@ -53,6 +55,41 @@ model intercompany_treasury_shares {
   @@unique([owner_company_id, consumer_company_id, fund_type, fund_id])
   @@index([consumer_company_id, active, fund_type])
   @@index([owner_company_id, fund_type, fund_id])
+  @@schema("public")
+}
+
+// Acceso de solo lectura a tareas entre tenants, limitado a usuarios elegidos.
+// source_task_id y source_party_id pertenecen a la base tenant de owner_company.
+model task_external_shares {
+  id                    String                       @id @default(uuid()) @db.Uuid
+  owner_company_id      String                       @db.Uuid
+  recipient_company_id String                       @db.Uuid
+  source_task_id        String                       @db.Uuid
+  source_party_id       String                       @db.Uuid
+  include_subtasks      Boolean                      @default(true)
+  active                Boolean                      @default(true)
+  created_by            String?                      @db.Uuid
+  created_at            DateTime                     @default(now()) @db.Timestamp(6)
+  updated_at            DateTime                     @updatedAt @db.Timestamp(6)
+  owner_company         companies                    @relation("task_share_owner", fields: [owner_company_id], references: [id], onDelete: Cascade)
+  recipient_company    companies                    @relation("task_share_recipient", fields: [recipient_company_id], references: [id], onDelete: Cascade)
+  users                 task_external_share_users[]
+
+  @@unique([owner_company_id, recipient_company_id, source_task_id])
+  @@index([owner_company_id, source_task_id, active])
+  @@index([recipient_company_id, active, updated_at])
+  @@schema("public")
+}
+
+model task_external_share_users {
+  share_id  String                @db.Uuid
+  user_id   String                @db.Uuid
+  created_at DateTime             @default(now()) @db.Timestamp(6)
+  share     task_external_shares  @relation(fields: [share_id], references: [id], onDelete: Cascade)
+  user      users                 @relation(fields: [user_id], references: [id], onDelete: Cascade)
+
+  @@id([share_id, user_id])
+  @@index([user_id, share_id])
   @@schema("public")
 }
 
@@ -242,6 +279,7 @@ model users {
   deleted_by              String?                      @db.Uuid
   refreshTokens           refresh_tokens[]
   companyUsers            company_users[]
+  externalTaskShares      task_external_share_users[]
   tablePreferences        user_table_preferences[]
   mcpGrants               mcp_oauth_grants[]
   platformAdminAssignment platform_admin_assignments?  @relation("platform_admin_user")
