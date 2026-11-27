@@ -11,29 +11,42 @@ export interface FiscalContextResult {
 export class FiscalValidationService {
   constructor(private readonly db: PrismaService) {}
 
-  getValidLetterTypes(issuerCondition: string): string[] {
-    const map: Record<string, string[]> = {
-      RESPONSABLE_INSCRIPTO: ['A', 'B'],
-      MONOTRIBUTO: ['C'],
-      EXENTO: ['C'],
+  private normalizeVatCondition(condition: string): string {
+    const normalized = condition.trim().toUpperCase().replace(/\s+/g, '_');
+    const aliases: Record<string, string> = {
+      RI: 'RESPONSABLE_INSCRIPTO',
+      RESPONSABLE_INSCRIPTO: 'RESPONSABLE_INSCRIPTO',
+      MONO: 'MONOTRIBUTO',
+      MONOTRIBUTO: 'MONOTRIBUTO',
+      CF: 'CONSUMIDOR_FINAL',
+      CONSUMIDOR_FINAL: 'CONSUMIDOR_FINAL',
+      EX: 'EXENTO',
+      EXENTO: 'EXENTO',
     };
-    return map[issuerCondition] ?? [];
+    return aliases[normalized] ?? normalized;
+  }
+
+  getValidLetterTypes(issuerCondition: string): string[] {
+    const issuer = this.normalizeVatCondition(issuerCondition);
+    if (issuer === 'RESPONSABLE_INSCRIPTO') return ['A', 'B'];
+    if (issuer === 'MONOTRIBUTO' || issuer === 'EXENTO') return ['C'];
+    return [];
   }
 
   /**
    * Matriz emisor × receptor → letra esperada.
-   * RI + RI → A
-   * RI + Mono/CF/Exento → B
+   * RI + RI/Monotributo → A
+   * RI + Consumidor final/Exento → B
    * Mono/Exento + * → C
    */
   getExpectedLetterType(issuer: string, partner: string): string | null {
-    const issuerNorm = issuer.toUpperCase();
-    if (issuerNorm === 'MONOTRIBUTO' || issuerNorm === 'EXENTO') return 'C';
-
-    const partnerNorm = partner.toUpperCase();
-    if (partnerNorm === 'RI' || partnerNorm === 'RESPONSABLE_INSCRIPTO')
-      return 'A';
-    return 'B';
+    const issuerCondition = this.normalizeVatCondition(issuer);
+    const receiverCondition = this.normalizeVatCondition(partner);
+    if (issuerCondition === 'MONOTRIBUTO' || issuerCondition === 'EXENTO') return 'C';
+    if (issuerCondition !== 'RESPONSABLE_INSCRIPTO') return null;
+    if (receiverCondition === 'RESPONSABLE_INSCRIPTO' || receiverCondition === 'MONOTRIBUTO') return 'A';
+    if (receiverCondition === 'CONSUMIDOR_FINAL' || receiverCondition === 'EXENTO') return 'B';
+    return null;
   }
 
   /**

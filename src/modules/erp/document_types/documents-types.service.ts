@@ -17,6 +17,20 @@ export class DocumentsTypesService {
     return this.db.getClientForCurrentContext();
   }
 
+  private async ensureCodeAvailable(code: string, excludeId?: string) {
+    const existing = await this.prisma.document_types.findFirst({
+      where: {
+        code: { equals: code, mode: 'insensitive' },
+        ...(excludeId ? { id: { not: excludeId } } : {}),
+      },
+      select: { id: true },
+    });
+
+    if (existing) {
+      throw new BadRequestException(`El código “${code}” ya está utilizado. Elegí otro.`);
+    }
+  }
+
   private async ensureSequencesAreAvailable(sequenceIds: string[], documentTypeId?: string) {
     if (!sequenceIds.length) return;
     const occupied = await this.prisma.document_type_sequences.findFirst({
@@ -34,7 +48,20 @@ export class DocumentsTypesService {
   }
 
   async create(dto: CreateDocumentsTypeDto) {
-    const { document_sequence_id, document_sequence_ids, ...rest } = dto;
+    const code = dto.code?.trim() ?? '';
+    const description = dto.description?.trim() ?? '';
+    if (!code) throw new BadRequestException('Ingresá un código para el tipo de documento');
+    if (!description) throw new BadRequestException('Ingresá una descripción para el tipo de documento');
+    if (![1, -1].includes(Number(dto.direction))) {
+      throw new BadRequestException('La dirección debe ser Venta (1) o Compra (-1)');
+    }
+    await this.ensureCodeAvailable(code);
+
+    const { document_sequence_id, document_sequence_ids, ...rest } = {
+      ...dto,
+      code,
+      description,
+    };
     rest.affects_stock = rest.category === 'REMITO';
     if (rest.category !== 'REMITO' || rest.direction !== 1) rest.requires_fiscal_authorization = null;
 
@@ -127,7 +154,23 @@ export class DocumentsTypesService {
       throw new NotFoundException(`DocumentType with id ${id} not found`);
     }
 
-    const { document_sequence_ids, ...rest } = dto as any;
+    const normalizedDto: UpdateDocumentsTypeDto = { ...dto };
+    if (normalizedDto.code !== undefined) {
+      const code = typeof normalizedDto.code === 'string' ? normalizedDto.code.trim() : '';
+      if (!code) throw new BadRequestException('Ingresá un código para el tipo de documento');
+      await this.ensureCodeAvailable(code, id);
+      normalizedDto.code = code;
+    }
+    if (normalizedDto.description !== undefined) {
+      const description = typeof normalizedDto.description === 'string' ? normalizedDto.description.trim() : '';
+      if (!description) throw new BadRequestException('Ingresá una descripción para el tipo de documento');
+      normalizedDto.description = description;
+    }
+    if (normalizedDto.direction !== undefined && ![1, -1].includes(Number(normalizedDto.direction))) {
+      throw new BadRequestException('La dirección debe ser Venta (1) o Compra (-1)');
+    }
+
+    const { document_sequence_ids, ...rest } = normalizedDto as any;
     const effectiveCategory = rest.category ?? exists.category;
     const effectiveDirection = rest.direction ?? exists.direction;
     rest.affects_stock = effectiveCategory === 'REMITO';

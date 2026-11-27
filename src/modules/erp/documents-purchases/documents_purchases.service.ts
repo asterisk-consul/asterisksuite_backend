@@ -250,7 +250,9 @@ export class DocumentsPurchasesService {
     });
 
     if (!docType) {
-      throw new NotFoundException('Tipo de documento no encontrado');
+      throw new NotFoundException(
+        `El tipo de documento seleccionado (${dto.document_type_id || 'sin ID'}) no existe en la empresa activa`,
+      );
     }
 
     const isNcNd = ['CREDIT_NOTE', 'DEBIT_NOTE'].includes(docType.category);

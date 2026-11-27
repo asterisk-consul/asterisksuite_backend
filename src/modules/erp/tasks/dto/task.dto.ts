@@ -238,7 +238,7 @@ export class CreateTaskLabelDto {
 
   @IsOptional()
   @IsString()
-  @IsIn(['primary', 'success', 'info', 'warning', 'error', 'neutral'])
+  @IsIn(['primary', 'success', 'info', 'warning', 'error', 'neutral', 'sky', 'teal', 'pink', 'indigo', 'lime', 'brown'])
   color?: string;
 }
 
@@ -250,7 +250,7 @@ export class UpdateTaskLabelDto {
 
   @IsOptional()
   @IsString()
-  @IsIn(['primary', 'success', 'info', 'warning', 'error', 'neutral'])
+  @IsIn(['primary', 'success', 'info', 'warning', 'error', 'neutral', 'sky', 'teal', 'pink', 'indigo', 'lime', 'brown'])
   color?: string;
 }
 
@@ -262,7 +262,7 @@ export class CreateTaskCategoryDto {
 
   @IsOptional()
   @IsString()
-  @IsIn(['primary', 'success', 'info', 'warning', 'error', 'neutral'])
+  @IsIn(['primary', 'success', 'info', 'warning', 'error', 'neutral', 'sky', 'teal', 'pink', 'indigo', 'lime', 'brown'])
   color?: string;
 }
 
@@ -275,7 +275,7 @@ export class UpdateTaskCategoryDto {
 
   @IsOptional()
   @IsString()
-  @IsIn(['primary', 'success', 'info', 'warning', 'error', 'neutral'])
+  @IsIn(['primary', 'success', 'info', 'warning', 'error', 'neutral', 'sky', 'teal', 'pink', 'indigo', 'lime', 'brown'])
   color?: string;
 
   @IsOptional()

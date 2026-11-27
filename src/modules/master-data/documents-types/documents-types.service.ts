@@ -45,12 +45,16 @@ export class DocumentsTypesService {
   }
 
   private getValidLetterTypes(issuerCondition: string): string[] {
+    const normalized = issuerCondition.trim().toUpperCase().replace(/\s+/g, '_')
     const map: Record<string, string[]> = {
       'RESPONSABLE_INSCRIPTO': ['A', 'B'],
+      'RI': ['A', 'B'],
       'MONOTRIBUTO': ['C'],
+      'MONO': ['C'],
       'EXENTO': ['C'],
+      'EX': ['C'],
     }
-    return map[issuerCondition] ?? []
+    return map[normalized] ?? []
   }
 
   async update(id: string, dto: UpdateDocumentsTypeDto) {

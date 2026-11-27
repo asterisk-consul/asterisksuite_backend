@@ -70,6 +70,23 @@ export class DocumentSequencesService {
   }
 
   async create(dto: CreateDocumentSequenceDto) {
+    const name = dto.name?.trim() ?? '';
+    const pointOfSale = dto.point_of_sale?.trim() ?? '';
+    if (!name) throw new BadRequestException('Ingresá un nombre para la secuencia');
+    if (!pointOfSale) throw new BadRequestException('Ingresá el punto de venta');
+    if (name.length > 50) {
+      throw new BadRequestException('El nombre no puede superar los 50 caracteres');
+    }
+    if (pointOfSale.length > 10) {
+      throw new BadRequestException('El punto de venta no puede superar los 10 caracteres');
+    }
+    if ((dto.prefix?.trim().length ?? 0) > 20) {
+      throw new BadRequestException('El prefijo no puede superar los 20 caracteres');
+    }
+    if (dto.range_start != null && dto.range_end != null && dto.range_end < dto.range_start) {
+      throw new BadRequestException('El fin del rango no puede ser menor que el inicio');
+    }
+
     const documentTypeIds = [...new Set(dto.document_type_ids ?? [])];
     if (documentTypeIds.length !== 1) {
       throw new BadRequestException('Seleccioná un único tipo de documento para la serie');
@@ -77,7 +94,7 @@ export class DocumentSequencesService {
     const salesOrderTaxMode = dto.sales_order_tax_mode ?? 'STANDARD';
     await this.validateSalesOrderTaxMode(documentTypeIds[0], salesOrderTaxMode);
     const prefix = this.normalizedPrefix(dto.prefix);
-    await this.assertAvailableScope(dto.point_of_sale, prefix, documentTypeIds);
+    await this.assertAvailableScope(pointOfSale, prefix, documentTypeIds);
 
     const nextNumber = dto.next_number
       ?? (dto.range_start != null && dto.range_start > 0 ? dto.range_start : 1);
@@ -91,8 +108,8 @@ export class DocumentSequencesService {
     return this.prisma.$transaction(async (tx) => {
       const sequence = await tx.document_sequences.create({
         data: {
-          name: dto.name,
-          point_of_sale: dto.point_of_sale,
+          name,
+          point_of_sale: pointOfSale,
           prefix,
           range_start: dto.range_start,
           range_end: dto.range_end,
@@ -209,7 +226,14 @@ export class DocumentSequencesService {
 
   async update(id: string, dto: UpdateDocumentSequenceDto) {
     const current = await this.findOne(id);
-    const pointOfSale = dto.point_of_sale ?? current.point_of_sale;
+    const name = typeof dto.name === 'string' ? dto.name.trim() : dto.name === undefined ? current.name : '';
+    const pointOfSale = typeof dto.point_of_sale === 'string'
+      ? dto.point_of_sale.trim()
+      : dto.point_of_sale === undefined
+        ? current.point_of_sale
+        : '';
+    if (!name) throw new BadRequestException('Ingresá un nombre para la secuencia');
+    if (!pointOfSale) throw new BadRequestException('Ingresá el punto de venta');
     const prefix = dto.prefix !== undefined ? this.normalizedPrefix(dto.prefix) : current.prefix;
     const documentTypeIds = Array.from(new Set<string>((dto.document_type_ids
       ?? current.document_type_sequences.map(link => link.document_type_id)) as string[]));
@@ -220,8 +244,16 @@ export class DocumentSequencesService {
     await this.validateSalesOrderTaxMode(documentTypeIds[0], salesOrderTaxMode);
     await this.assertAvailableScope(pointOfSale, prefix, documentTypeIds, id);
 
+    const rangeStart = dto.range_start ?? current.range_start;
+    const rangeEnd = dto.range_end ?? current.range_end;
+    if (rangeStart != null && rangeEnd != null && rangeEnd < rangeStart) {
+      throw new BadRequestException('El fin del rango no puede ser menor que el inicio');
+    }
+
     return this.prisma.$transaction(async (tx) => {
       const { document_type_ids, next_number, ...sequenceData } = dto;
+      if (sequenceData.name !== undefined) sequenceData.name = name;
+      if (sequenceData.point_of_sale !== undefined) sequenceData.point_of_sale = pointOfSale;
 
       if (next_number !== undefined) {
         const highestIssued = await tx.documents.aggregate({

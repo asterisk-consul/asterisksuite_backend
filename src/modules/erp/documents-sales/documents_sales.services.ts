@@ -570,7 +570,9 @@ export class DocumentsSalesService {
     });
 
     if (!docType) {
-      throw new NotFoundException('Tipo de documento no encontrado');
+      throw new NotFoundException(
+        `El tipo de documento seleccionado (${dto.document_type_id || 'sin ID'}) no existe en la empresa activa`,
+      );
     }
 
     const orderDeliveryPhones = docType.category === 'ORDER'
@@ -1084,31 +1086,69 @@ export class DocumentsSalesService {
       throw new BadRequestException('No se puede modificar un documento anulado');
     }
 
+    const effectiveDocumentTypeId = dto.document_type_id ?? doc.document_type_id;
+    const documentTypeChanged = effectiveDocumentTypeId !== doc.document_type_id;
+    let effectiveDocumentType: any = doc.document_types;
+    if (documentTypeChanged) {
+      if (doc.status !== STATUS_DRAFT) {
+        throw new BadRequestException('Solo se puede cambiar el tipo de un comprobante que sigue en borrador.');
+      }
+
+      const requestedDocumentType = await this.prisma.document_types.findFirst({
+        where: {
+          id: effectiveDocumentTypeId,
+          active: true,
+          deleted_at: null,
+        },
+      });
+      if (!requestedDocumentType) {
+        throw new NotFoundException('El tipo de documento seleccionado no existe o está inactivo.');
+      }
+
+      if (!requestedDocumentType.category) {
+        throw new BadRequestException(
+          `El tipo "${requestedDocumentType.code}" no tiene una categoría configurada. Elegí Factura en su configuración para usarlo en una factura.`,
+        );
+      }
+
+      if (
+        Number(requestedDocumentType.direction) !== Number(doc.document_types?.direction)
+        || requestedDocumentType.category !== doc.document_types?.category
+      ) {
+        throw new BadRequestException(
+          'Solo podés cambiar el tipo por otro de la misma dirección y categoría. Revisá que F-SN esté configurado como Factura.',
+        );
+      }
+
+      effectiveDocumentType = requestedDocumentType;
+    }
+
     const hasNewAdjustments = Boolean(dto.commercial_adjustments?.length)
       && (!Array.isArray(doc.commercial_adjustments) || doc.commercial_adjustments.length === 0);
-    if (hasNewAdjustments && !doc.document_types?.accepts_commercial_adjustments) {
+    if (hasNewAdjustments && !effectiveDocumentType?.accepts_commercial_adjustments) {
       throw new BadRequestException('Este tipo de documento no acepta conceptos comerciales. Activá la opción en su configuración.');
     }
 
     const sequenceChanged = dto.document_sequence_id !== undefined
       && dto.document_sequence_id !== doc.document_sequence_id;
-    const taxSequenceId = sequenceChanged
+    const numberingChanged = documentTypeChanged || sequenceChanged;
+    const taxSequenceId = numberingChanged
       ? await this.resolveSequence(
-          doc.document_type_id,
+          effectiveDocumentTypeId,
           dto.document_sequence_id,
-          doc.document_types?.document_sequence_id ?? null,
+          effectiveDocumentType?.document_sequence_id ?? null,
           this.prisma,
         )
       : doc.document_sequence_id;
-    const isSalesOrder = doc.document_types?.category === 'ORDER'
-      && Number(doc.document_types?.direction) === 1;
+    const isSalesOrder = effectiveDocumentType?.category === 'ORDER'
+      && Number(effectiveDocumentType?.direction) === 1;
     if (isSalesOrder) {
       const effectiveDeliveryAddress = dto.delivery_address !== undefined
         ? dto.delivery_address
         : doc.orden_venta_doc?.delivery_address;
       await this.validateRequiredOrderDeliveryAddress(effectiveDeliveryAddress);
     }
-    const storedItemsForSequenceChange = sequenceChanged && isSalesOrder
+    const storedItemsForRecalculation = (documentTypeChanged || (sequenceChanged && isSalesOrder))
       ? (doc.document_items ?? []).map((item: any) => ({
           product_id: item.product_id,
           quantity: Number(item.quantity),
@@ -1123,7 +1163,7 @@ export class DocumentsSalesService {
           item_instructions: item.item_instructions ?? null,
         }))
       : [];
-    const calculationItems = dto.items?.length ? dto.items : storedItemsForSequenceChange;
+    const calculationItems = dto.items?.length ? dto.items : storedItemsForRecalculation;
 
     let items: ItemInput[] | null = null;
 
@@ -1142,9 +1182,7 @@ export class DocumentsSalesService {
         throw new BadRequestException('currency_code es requerido');
       }
 
-      const docType = await this.prisma.document_types.findUnique({
-        where: { id: doc.document_type_id },
-      });
+      const docType = effectiveDocumentType;
 
       const partnerId = dto.party_id ?? doc.party_id;
       const fiscalCtx = await this.fiscalValidation.resolveFiscalContext({
@@ -1158,7 +1196,7 @@ export class DocumentsSalesService {
         issuerVatCondition: fiscalCtx.issuerVatCondition || undefined,
         partnerId: partnerId ?? undefined,
         partnerVatCondition: fiscalCtx.partnerVatCondition || undefined,
-        documentTypeId: doc.document_type_id,
+        documentTypeId: effectiveDocumentTypeId,
         documentSequenceId: taxSequenceId ?? undefined,
         documentLetterType: docType?.letter_type ?? undefined,
         currency: updateCurrencyCode,
@@ -1296,20 +1334,18 @@ export class DocumentsSalesService {
 
       // Cambiar de PV implica liberar el último número de la secuencia anterior
       // (cuando todavía es seguro hacerlo) y reservar uno en la nueva.
-      if (dto.document_sequence_id !== undefined && dto.document_sequence_id !== doc.document_sequence_id) {
+      if (numberingChanged) {
         updatedSequenceId = await this.resolveSequence(
-          doc.document_type_id,
+          effectiveDocumentTypeId,
           dto.document_sequence_id,
-          doc.document_types?.document_sequence_id ?? null,
+          effectiveDocumentType?.document_sequence_id ?? null,
           tx,
         );
         if (updatedSequenceId !== taxSequenceId) {
           throw new ConflictException('La secuencia del documento cambió mientras se guardaba. Revisá el punto de venta e intentá nuevamente.');
         }
 
-        updatedNumber = await this.getNextNumber(doc.document_type_id, updatedSequenceId, tx);
-
-        if (doc.document_sequence_id) {
+        if (doc.document_sequence_id && doc.document_sequence_id !== updatedSequenceId) {
           // Solo retroceder si este documento consumió el último número. Si hay
           // documentos posteriores, se conserva el hueco para evitar duplicados.
           await tx.document_sequences.updateMany({
@@ -1320,6 +1356,8 @@ export class DocumentsSalesService {
             data: { current_number: { decrement: 1 } },
           });
         }
+
+        updatedNumber = await this.getNextNumber(effectiveDocumentTypeId, updatedSequenceId, tx);
       }
 
       if (items && totals) {
@@ -1390,6 +1428,8 @@ export class DocumentsSalesService {
         },
 
         data: {
+          document_type_id: effectiveDocumentTypeId,
+
           document_sequence_id: updatedSequenceId,
 
           number: updatedNumber,

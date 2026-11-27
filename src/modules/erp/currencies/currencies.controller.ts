@@ -1,6 +1,10 @@
 import { Body, Controller, Delete, Get, Param, Patch, Post, Query, UseGuards } from '@nestjs/common';
 
 import { CurrenciesService } from './currencies.service';
+import { CurrencyConversionService } from './currency-conversion.service';
+import { CurrencyRateType } from '@/generated/prisma/enums';
+import { parseLocalDateTime } from '@/common/utils/dates';
+import { BadRequestException } from '@nestjs/common';
 
 import { CreateCurrencyDto } from './dto/create-currency.dto';
 import { UpdateCurrencyDto } from './dto/update-currency.dto';
@@ -12,7 +16,10 @@ import { RequirePermissions } from '@/access-control/decorators/require-permissi
 @UseGuards(JwtAuthGuard)
 @Controller('currencies')
 export class CurrenciesController {
-  constructor(private readonly currenciesService: CurrenciesService) {}
+  constructor(
+    private readonly currenciesService: CurrenciesService,
+    private readonly conversionService: CurrencyConversionService,
+  ) {}
 
   @Post()
   @RequirePermissions('currencies.create')
@@ -40,6 +47,23 @@ export class CurrenciesController {
     @Query('rateType') rateType?: string,
   ) {
     return this.currenciesService.getLatestRate(from, to, rateType as any);
+  }
+
+  @Get('resolve-rate')
+  @RequirePermissions('currencies.read')
+  resolveRate(
+    @Query('from') from: string,
+    @Query('to') to: string,
+    @Query('date') date?: string,
+    @Query('rateType') rateType?: string,
+  ) {
+    if (!from || !to) throw new BadRequestException('Indicá las monedas de origen y destino');
+    return this.conversionService.resolveRate(
+      from,
+      to,
+      date ? parseLocalDateTime(date) : new Date(),
+      rateType as CurrencyRateType | undefined,
+    );
   }
 
   @Get(':id')
