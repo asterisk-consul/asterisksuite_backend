@@ -1,6 +1,6 @@
 import { IsString, IsNumber, IsOptional, IsDateString, IsEnum, IsArray, ValidateNested, IsInt, Min, Max } from 'class-validator';
 import { Type } from 'class-transformer';
-import { PaymentCheckDto, PaymentDocumentDto, PaymentObligationDto, PaymentTenderDto, PaymentWithholdingDto } from './create-payment.dto';
+import { PaymentBankChargeDto, PaymentCheckDto, PaymentDocumentDto, PaymentObligationDto, PaymentTenderDto, PaymentWithholdingDto } from './create-payment.dto';
 
 export class UpdatePaymentDto {
   @IsDateString()
@@ -135,4 +135,10 @@ export class UpdatePaymentDto {
   @Type(() => PaymentWithholdingDto)
   @IsOptional()
   withholdings?: PaymentWithholdingDto[];
+
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => PaymentBankChargeDto)
+  @IsOptional()
+  bank_charges?: PaymentBankChargeDto[];
 }

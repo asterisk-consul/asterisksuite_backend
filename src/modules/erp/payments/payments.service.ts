@@ -2032,6 +2032,7 @@ export class PaymentsService {
             },
           },
         },
+        bank_charges: { where: { deleted_at: null }, orderBy: { created_at: 'asc' } },
         documents: {
           where: { deleted_at: null },
           include: {
@@ -2117,15 +2118,15 @@ export class PaymentsService {
 
     const effectiveMethod = dto.payment_method ?? payment.payment_method;
     const effectiveTenders = dto.tenders ?? payment.tenders ?? [];
+    const effectiveBankCompanyId = dto.bank_account_company_id !== undefined
+      ? dto.bank_account_company_id
+      : payment.bank_account_company_id;
+    if (dto.bank_charges?.length && (effectiveMethod !== 'BANK_TRANSFER' || effectiveBankCompanyId)) {
+      throw new BadRequestException('Los gastos bancarios detallados solo aplican a pagos o cobros por transferencia bancaria');
+    }
     if (effectiveMethod === 'MIXED') {
       if (payment.withholding_remittance_id) {
         throw new BadRequestException('Un VEP debe registrarse como un pago bancario independiente');
-      }
-      const activeBankCharges = await this.prisma.payment_bank_charges.count({
-        where: { payment_id: id, deleted_at: null },
-      });
-      if (activeBankCharges > 0) {
-        throw new BadRequestException('Quitá los gastos bancarios detallados antes de combinar medios de pago');
       }
     }
     const currentCheckIds = (payment.payment_allocations ?? []).map((allocation: any) => allocation.check_id);
@@ -2401,6 +2402,63 @@ export class PaymentsService {
                     },
                   }
                 : {}),
+            },
+          });
+        }
+      }
+
+      const shouldSyncBankCharges = dto.bank_charges !== undefined
+        || (payment.payment_method === 'BANK_TRANSFER' && effectiveMethod !== 'BANK_TRANSFER')
+        || (effectiveMethod === 'BANK_TRANSFER' && Boolean(effectiveBankCompanyId));
+      if (shouldSyncBankCharges) {
+        const existingCharges = await tx.payment_bank_charges.findMany({
+          where: { payment_id: id, deleted_at: null },
+          select: { id: true, bank_account_movement_id: true },
+        });
+        if (existingCharges.some((charge: any) => charge.bank_account_movement_id)) {
+          throw new BadRequestException('No se pueden editar gastos bancarios que ya generaron movimientos');
+        }
+
+        const now = new Date();
+        await tx.payment_bank_charges.updateMany({
+          where: { payment_id: id, deleted_at: null },
+          data: { deleted_at: now, deleted_by: userId, updated_at: now, updated_by: userId },
+        });
+
+        for (const charge of dto.bank_charges ?? []) {
+          const concept = await tx.bank_concepts.findFirst({
+            where: { id: charge.bank_concept_id, deleted_at: null },
+          });
+          if (!concept) throw new NotFoundException('Concepto bancario no encontrado');
+          if (!concept.is_active) throw new BadRequestException('El concepto bancario está inactivo');
+          if (!concept.available_payments) {
+            throw new BadRequestException(`El concepto "${concept.name}" no está disponible para pagos`);
+          }
+          const computed = this.bankMovements.prepareCharge(concept, {
+            baseAmount: charge.base_amount,
+            percentage: charge.percentage,
+            taxAmount: charge.tax_amount,
+            totalAmount: charge.total_amount,
+            nature: (charge.nature as any) ?? null,
+          });
+          await tx.payment_bank_charges.create({
+            data: {
+              payment_id: id,
+              bank_concept_id: concept.id,
+              concept_code_snapshot: concept.code,
+              concept_name_snapshot: concept.name,
+              nature: computed.nature,
+              base_amount: computed.baseAmount,
+              percentage_applied: computed.percentage,
+              tax_amount: computed.taxAmount,
+              total_amount: computed.totalAmount,
+              affects_balance: concept.affects_balance,
+              jurisdiction: charge.retention?.jurisdiction ?? null,
+              tax_code: charge.retention?.tax_code ?? null,
+              certificate_number: charge.retention?.certificate_number ?? null,
+              period: charge.retention?.period ?? null,
+              reference: charge.reference ?? null,
+              created_by: userId,
             },
           });
         }
