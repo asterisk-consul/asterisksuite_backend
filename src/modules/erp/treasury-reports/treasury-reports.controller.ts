@@ -1,4 +1,5 @@
-import { Controller, Get, Query, Req, UseGuards } from '@nestjs/common';
+import { Controller, Get, Query, Req, Res, UseGuards } from '@nestjs/common';
+import type { Response } from 'express';
 import { JwtAuthGuard } from '@/auth/jwt/jwt-auth.guard';
 import { RequirePermissions } from '@/access-control/decorators/require-permissions.decorator';
 import { CurrentUser } from '@/auth/decorators/current-user.decorator';
@@ -84,6 +85,71 @@ export class TreasuryReportsController {
       account_id: accountId,
       type,
     });
+  }
+
+  @Get('expenses-by-account/consolidated/companies')
+  @RequirePermissions('treasury.reports.read')
+  expenseCompanies(@CurrentUser() user: AuthUser) {
+    return this.reportsService.listExpenseCompanies(user.id);
+  }
+
+  @Get('expenses-by-account/consolidated')
+  @RequirePermissions('treasury.reports.read')
+  consolidatedExpensesByAccount(
+    @Query('date_from') dateFrom: string | undefined,
+    @Query('date_to') dateTo: string | undefined,
+    @Query('account_id') accountId: string | undefined,
+    @Query('type') type: string | undefined,
+    @Query('company_ids') companyIds: string | undefined,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.reportsService.consolidatedExpensesByAccount(
+      {
+        date_from: dateFrom,
+        date_to: dateTo,
+        account_id: accountId,
+        type,
+        company_ids: this.parseCompanyIds(companyIds),
+      },
+      user.id,
+    );
+  }
+
+  @Get('expenses-by-account/consolidated/export')
+  @RequirePermissions('treasury.reports.read')
+  async exportConsolidatedExpensesByAccount(
+    @Query('format') format: string | undefined,
+    @Query('date_from') dateFrom: string | undefined,
+    @Query('date_to') dateTo: string | undefined,
+    @Query('account_id') accountId: string | undefined,
+    @Query('type') type: string | undefined,
+    @Query('company_ids') companyIds: string | undefined,
+    @CurrentUser() user: AuthUser,
+    @Res() response: Response,
+  ) {
+    const file = await this.reportsService.exportConsolidatedExpensesByAccount(
+      {
+        date_from: dateFrom,
+        date_to: dateTo,
+        account_id: accountId,
+        type,
+        company_ids: this.parseCompanyIds(companyIds),
+      },
+      user.id,
+      format === 'xlsx' ? 'xlsx' : 'pdf',
+    );
+    response.set({
+      'Content-Type': file.contentType,
+      'Content-Disposition': `attachment; filename="${file.filename}"`,
+      'Cache-Control': 'no-store',
+    });
+    response.send(file.buffer);
+  }
+
+  private parseCompanyIds(value?: string): string[] | undefined {
+    if (!value) return undefined;
+    const ids = value.split(',').map((id) => id.trim()).filter(Boolean);
+    return ids.length ? ids : undefined;
   }
 
   @Get('bank-expenses')
