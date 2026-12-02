@@ -2,19 +2,21 @@ import {
   Body,
   Controller,
   Delete,
+  ForbiddenException,
   Get,
   Param,
   Patch,
   Post,
   ParseUUIDPipe,
   Query,
+  Req,
   Res,
   UploadedFile,
   UseGuards,
   UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
-import type { Response } from 'express';
+import type { Request, Response } from 'express';
 import * as XLSX from 'xlsx';
 import { BusinessPartiesService } from './business-parties.service';
 import { CreateBusinessPartyDto } from './dto/create-business-party.dto';
@@ -23,29 +25,50 @@ import { AddBusinessPartyLocationDto } from './dto/add-business-party-location.d
 import { LinkBusinessPartyLocationDto } from './dto/link-business-party-location.dto';
 import { JwtAuthGuard } from '@/auth/jwt/jwt-auth.guard';
 import { RequirePermissions } from '@/access-control/decorators/require-permissions.decorator';
+import { DocumentAccessService } from '@/access-control/services/document-access.service';
+import type { BusinessPartyScope } from '@/access-control/business-party-permissions';
+import type { AuthUser } from '@/auth/types/auth-user.interface';
+
+type PartyRequest = Request & { user: AuthUser; companyUserRole?: string };
+
+function requirePartyScope(scope: BusinessPartyScope | null) {
+  if (!scope) throw new ForbiddenException('No tenés permiso para realizar esta acción con terceros.');
+  return scope;
+}
 
 @Controller('master-data/business-parties')
 @UseGuards(JwtAuthGuard)
 export class BusinessPartiesController {
-  constructor(private readonly service: BusinessPartiesService) {}
+  constructor(
+    private readonly service: BusinessPartiesService,
+    private readonly access: DocumentAccessService,
+  ) {}
+
+  private getPartyAccess(req: PartyRequest) {
+    return this.access.getBusinessPartyAccess(req.user.id, req.companyUserRole);
+  }
 
   @Post()
-  create(@Body() dto: CreateBusinessPartyDto) {
-    return this.service.create(dto);
+  async create(@Body() dto: CreateBusinessPartyDto, @Req() req: PartyRequest) {
+    const { create, read } = await this.getPartyAccess(req);
+    return this.service.create(dto, requirePartyScope(create), read);
   }
 
   @Get()
-  findAll(@Query('type') type?: string) {
-    return this.service.findAll(type);
+  async findAll(@Req() req: PartyRequest, @Query('type') type?: string) {
+    const { read } = await this.getPartyAccess(req);
+    return this.service.findAll(type, read);
   }
 
   @Get('search')
-  search(
+  async search(
+    @Req() req: PartyRequest,
     @Query('q') query = '',
     @Query('types') types?: string,
     @Query('limit') limit?: string,
   ) {
-    return this.service.search(query, types?.split(',').filter(Boolean), Number(limit) || 30);
+    const { read } = await this.getPartyAccess(req);
+    return this.service.search(query, types?.split(',').filter(Boolean), Number(limit) || 30, read);
   }
 
   // 🔥 Rutas fijas ANTES de @Get(':id') para evitar conflicto
@@ -68,7 +91,7 @@ export class BusinessPartiesController {
 
     const notes = [
       [],
-      ['TIPOS VÁLIDOS:', 'CUSTOMER, SUPPLIER, EMPLOYEE, PARTNER, TAX_AUTHORITY, UTILITY, FINANCIAL, SERVICE_PROVIDER'],
+      ['TIPOS VÁLIDOS:', 'CUSTOMER, SUPPLIER, EMPLOYEE, PARTNER, CREDITOR, TAX_AUTHORITY, UTILITY, FINANCIAL, SERVICE_PROVIDER'],
       ['TIPOS DOCUMENTO:', 'CUIT, DNI, CUIL (dejar vacío si no aplica)'],
       ['IVA VÁLIDOS:', 'RI, MONO, CF, EX (o completo)'],
       ['ACTIVO / PRINCIPAL:', 'Sí / No'],
@@ -96,11 +119,12 @@ export class BusinessPartiesController {
   @Get('export')
   @RequirePermissions('business_parties.export')
   async exportParties(
+    @Req() req: PartyRequest,
     @Query('type') type?: string,
     @Query('format') format: string = 'xlsx',
     @Res() res?: Response,
   ) {
-    const parties = await this.service.findAll(type);
+    const parties = await this.findAll(req, type);
 
     const rows: any[] = [];
     for (const p of parties) {
@@ -173,12 +197,15 @@ export class BusinessPartiesController {
 
   @Post('import')
   @UseInterceptors(FileInterceptor('file'))
-  async importParties(@UploadedFile() file: Express.Multer.File) {
+  async importParties(@UploadedFile() file: Express.Multer.File, @Req() req: PartyRequest) {
+    const { canImport, create, update, read } = await this.getPartyAccess(req);
+    if (!canImport) throw new ForbiddenException('No tenés permiso para importar terceros.');
     const wb = XLSX.read(file.buffer, { type: 'buffer' });
     const ws = wb.Sheets[wb.SheetNames[0]];
     const rows = XLSX.utils.sheet_to_json(ws);
 
     const typeMap: Record<string, string> = {
+      acreedor: 'CREDITOR',
       cliente: 'CUSTOMER',
       proveedor: 'SUPPLIER',
       empleado: 'EMPLOYEE',
@@ -200,7 +227,7 @@ export class BusinessPartiesController {
       ex: 'EXENTO',
     };
 
-    const validTypes = ['CUSTOMER', 'SUPPLIER', 'EMPLOYEE', 'PARTNER', 'TAX_AUTHORITY', 'UTILITY', 'FINANCIAL', 'SERVICE_PROVIDER'];
+    const validTypes = ['CUSTOMER', 'SUPPLIER', 'EMPLOYEE', 'PARTNER', 'CREDITOR', 'TAX_AUTHORITY', 'UTILITY', 'FINANCIAL', 'SERVICE_PROVIDER'];
 
     const partyMap = new Map<string, any>();
 
@@ -299,10 +326,10 @@ export class BusinessPartiesController {
         }
 
         if (id) {
-          await this.service.update(id, rawData);
+          await this.service.update(id, rawData, requirePartyScope(update), read);
           updated++;
         } else {
-          await this.service.create(rawData);
+          await this.service.create(rawData, requirePartyScope(create), read);
           created++;
         }
       } catch (e: any) {
@@ -315,36 +342,47 @@ export class BusinessPartiesController {
   }
 
   @Post(':id/locations/link')
-  @RequirePermissions('business_parties.update', 'locations.read')
-  linkLocation(
+  @RequirePermissions('locations.read')
+  async linkLocation(
+    @Req() req: PartyRequest,
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: LinkBusinessPartyLocationDto,
   ) {
+    const { update } = await this.getPartyAccess(req);
+    const scope = requirePartyScope(update);
+    if (scope !== 'all') await this.service.findOne(id, scope);
     return this.service.linkLocation(id, dto);
   }
 
   @Post(':id/locations')
-  @RequirePermissions('business_parties.update', 'locations.create')
-  addLocation(
+  @RequirePermissions('locations.create')
+  async addLocation(
+    @Req() req: PartyRequest,
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: AddBusinessPartyLocationDto,
   ) {
+    const { update } = await this.getPartyAccess(req);
+    const scope = requirePartyScope(update);
+    if (scope !== 'all') await this.service.findOne(id, scope);
     return this.service.addLocation(id, dto);
   }
 
   // 🔥 Rutas con :id DESPUÉS de las rutas fijas
   @Get(':id')
-  findOne(@Param('id') id: string) {
-    return this.service.findOne(id);
+  async findOne(@Param('id') id: string, @Req() req: PartyRequest) {
+    const { read } = await this.getPartyAccess(req);
+    return this.service.findOne(id, read);
   }
 
   @Patch(':id')
-  update(@Param('id') id: string, @Body() dto: UpdateBusinessPartyDto) {
-    return this.service.update(id, dto);
+  async update(@Param('id') id: string, @Body() dto: UpdateBusinessPartyDto, @Req() req: PartyRequest) {
+    const { update, read } = await this.getPartyAccess(req);
+    return this.service.update(id, dto, requirePartyScope(update), read);
   }
 
   @Delete(':id')
-  remove(@Param('id') id: string) {
-    return this.service.remove(id);
+  async remove(@Param('id') id: string, @Req() req: PartyRequest) {
+    const access = await this.getPartyAccess(req);
+    return this.service.remove(id, requirePartyScope(access.delete));
   }
 }

@@ -449,6 +449,7 @@ export type InstallmentStatus = (typeof InstallmentStatus)[keyof typeof Installm
 
 
 export const PartyType = {
+  CREDITOR: 'CREDITOR',
   CUSTOMER: 'CUSTOMER',
   SUPPLIER: 'SUPPLIER',
   EMPLOYEE: 'EMPLOYEE',

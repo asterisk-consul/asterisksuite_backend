@@ -88,8 +88,8 @@ export class TasksController {
 
   @Delete('checklists/:checklistId')
   @RequirePermissions('tasks.update')
-  deleteChecklist(@Param('checklistId', ParseUUIDPipe) checklistId: string) {
-    return this.service.deleteChecklist(checklistId);
+  deleteChecklist(@Param('checklistId', ParseUUIDPipe) checklistId: string, @CurrentUser() user: AuthUser) {
+    return this.service.deleteChecklist(checklistId, user);
   }
 
   @Post('checklists/:checklistId/items')
@@ -106,8 +106,8 @@ export class TasksController {
 
   @Delete('checklist-items/:itemId')
   @RequirePermissions('tasks.update')
-  deleteChecklistItem(@Param('itemId', ParseUUIDPipe) itemId: string) {
-    return this.service.deleteChecklistItem(itemId);
+  deleteChecklistItem(@Param('itemId', ParseUUIDPipe) itemId: string, @CurrentUser() user: AuthUser) {
+    return this.service.deleteChecklistItem(itemId, user);
   }
 
   @Post('checklist-items/:itemId/convert-to-task')
@@ -272,6 +272,12 @@ export class TasksController {
     return this.service.getComments(taskId);
   }
 
+  @Get(':taskId/history')
+  @RequirePermissions('tasks.read')
+  getTaskHistory(@Param('taskId', ParseUUIDPipe) taskId: string, @Query('cursor') cursor?: string) {
+    return this.service.getTaskHistory(taskId, cursor);
+  }
+
   @Post(':taskId/comments')
   @RequirePermissions('tasks.comment')
   createComment(@Param('taskId', ParseUUIDPipe) taskId: string, @Body() dto: CreateTaskCommentDto, @CurrentUser() user: AuthUser) {
@@ -304,8 +310,8 @@ export class TasksController {
 
   @Delete(':taskId/relations/:relatedTaskId')
   @RequirePermissions('tasks.update')
-  deleteTaskRelation(@Param('taskId', ParseUUIDPipe) taskId: string, @Param('relatedTaskId', ParseUUIDPipe) relatedTaskId: string) {
-    return this.service.deleteTaskRelation(taskId, relatedTaskId);
+  deleteTaskRelation(@Param('taskId', ParseUUIDPipe) taskId: string, @Param('relatedTaskId', ParseUUIDPipe) relatedTaskId: string, @CurrentUser() user: AuthUser) {
+    return this.service.deleteTaskRelation(taskId, relatedTaskId, user);
   }
 
   @Post('boards/:boardId/tasks')

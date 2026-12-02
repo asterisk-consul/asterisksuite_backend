@@ -11,6 +11,7 @@
 
 import { Pool } from 'pg';
 import { MANAGEMENT_REPORT_PERMISSIONS } from '../../src/access-control/management-report-permissions';
+import { BUSINESS_PARTY_PERMISSIONS } from '../../src/access-control/business-party-permissions';
 
 // ════════════════════════════════════════════════════════════════
 // RBAC — PERMISOS
@@ -51,6 +52,7 @@ export const RBAC_PERMISSIONS = [
   { code: 'commercial_adjustment_concepts.create', description: 'Crear conceptos comerciales reutilizables' },
   { code: 'commercial_adjustment_concepts.update', description: 'Editar conceptos comerciales reutilizables' },
   ...MANAGEMENT_REPORT_PERMISSIONS,
+  ...BUSINESS_PARTY_PERMISSIONS,
   { code: 'tasks.read', description: 'Ver tableros y tareas de la empresa' },
   { code: 'tasks.create', description: 'Crear tableros y tareas' },
   { code: 'tasks.update', description: 'Editar tareas y moverlas entre columnas' },
@@ -160,10 +162,16 @@ export const RBAC_PERMISSIONS = [
   { code: 'bank_movements.cancel', description: 'Anular movimientos bancarios' },
   { code: 'bank_expenses.read', description: 'Ver reporte de gastos bancarios' },
   { code: 'bank_expenses.export', description: 'Exportar reporte de gastos bancarios' },
+  { code: 'creditors.read', description: 'Ver acreedores, préstamos y simulaciones' },
+  { code: 'creditors.create', description: 'Asociar acreedores y crear simulaciones' },
+  { code: 'creditors.confirm', description: 'Registrar deudas y activar préstamos' },
+  { code: 'creditors.interest', description: 'Registrar y ajustar intereses de acreedores' },
+  { code: 'creditors.pay', description: 'Registrar ingresos y devoluciones de préstamos' },
+  { code: 'creditors.cancel', description: 'Anular préstamos de acreedores' },
   { code: 'financial_investments.read', description: 'Ver inversiones financieras' },
   { code: 'financial_investments.create', description: 'Constituir inversiones financieras' },
   { code: 'financial_investments.update', description: 'Actualizar valuaciones de inversiones' },
-  { code: 'financial_investments.settle', description: 'Rescatar, liquidar o renovar inversiones' },
+  { code: 'financial_investments.settle', description: 'Rescatar, liquidar, renovar o anular inversiones' },
 
   // ─── Treasury - Payments ──────────────────────────────────
   { code: 'payments.read', description: 'Ver pagos' },

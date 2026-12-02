@@ -37,7 +37,11 @@ export class FinancialInvestmentsService {
   }
 
   async findOne(id: string) {
-    const row = await this.prisma.financial_investments.findFirst({
+    return this.loadInvestment(this.prisma, id);
+  }
+
+  private async loadInvestment(client: any, id: string) {
+    const row = await client.financial_investments.findFirst({
       where: { id, deleted_at: null },
       include: {
         source_bank_account: true,
@@ -50,14 +54,35 @@ export class FinancialInvestmentsService {
     return this.withComputedValue(row);
   }
 
+  private async lockInvestment(tx: any, id: string) {
+    const rows = await tx.$queryRaw<Array<{ id: string }>>`
+      SELECT id
+      FROM tenant.financial_investments
+      WHERE id = ${id}::uuid AND deleted_at IS NULL
+      FOR UPDATE
+    `;
+    if (!rows.length) throw new NotFoundException('Inversión no encontrada');
+    // Se relee después de adquirir el bloqueo para no operar sobre un estado
+    // leído antes de que otra liquidación o rescate terminara.
+    return this.loadInvestment(tx, id);
+  }
+
   async create(dto: CreateFinancialInvestmentDto, userId: string) {
     this.validateCreation(dto);
     const prisma = this.prisma;
     const investmentId = await prisma.$transaction(async (tx: any) => {
+      await tx.$queryRaw`SELECT id FROM tenant.bank_accounts WHERE id = ${dto.source_bank_account_id}::uuid FOR UPDATE`;
       const account = await tx.bank_accounts.findFirst({ where: { id: dto.source_bank_account_id, deleted_at: null, active: true } });
       if (!account) throw new NotFoundException('Cuenta bancaria de origen no encontrada');
       if (account.currency_code !== dto.currency_code) throw new BadRequestException(`La cuenta de origen opera en ${account.currency_code}`);
       if (Number(account.balance) < dto.capital_amount) throw new BadRequestException('La cuenta bancaria no tiene saldo suficiente para constituir la inversión');
+      const destinationId = dto.destination_bank_account_id ?? account.id;
+      if (destinationId !== account.id) {
+        const destination = await tx.bank_accounts.findFirst({ where: { id: destinationId, deleted_at: null, active: true } });
+        if (!destination || destination.currency_code !== dto.currency_code) {
+          throw new BadRequestException('La cuenta de acreditación debe estar activa y operar en la moneda de la inversión');
+        }
+      }
 
       const start = atDate(dto.start_date);
       const maturity = dto.maturity_date ? atDate(dto.maturity_date) : null;
@@ -71,7 +96,7 @@ export class FinancialInvestmentsService {
       const investment = await tx.financial_investments.create({ data: {
         type: dto.type, status: 'ACTIVE', name: dto.name, institution_name: dto.institution_name ?? account.bank_name,
         currency_code: dto.currency_code, source_bank_account_id: dto.source_bank_account_id,
-        destination_bank_account_id: dto.destination_bank_account_id ?? dto.source_bank_account_id,
+        destination_bank_account_id: destinationId,
         capital_amount: dto.capital_amount, start_date: start, maturity_date: maturity,
         annual_nominal_rate: dto.annual_nominal_rate ?? null, day_count_basis: dto.day_count_basis ?? 365,
         liquidity_type: dto.type === 'FIXED_TERM' ? (dto.liquidity_type ?? 'NON_CANCELABLE') : null,
@@ -93,47 +118,54 @@ export class FinancialInvestmentsService {
   }
 
   async addValuation(id: string, dto: CreateInvestmentValuationDto, userId: string) {
-    const investment = await this.findOne(id);
-    if (investment.type !== 'INVESTMENT_FUND') throw new BadRequestException('Las valuaciones por cuotaparte corresponden únicamente a fondos de inversión');
-    if (investment.status !== 'ACTIVE') throw new BadRequestException('La inversión no está activa');
-    const total = round2(Number(investment.units) * dto.unit_value);
-    await this.prisma.$transaction([
-      this.prisma.financial_investment_valuations.upsert({ where: { investment_id_valuation_date: { investment_id: id, valuation_date: atDate(dto.valuation_date) } }, update: { unit_value: dto.unit_value, units: investment.units, total_value: total, unrealized_return: round2(total - Number(investment.capital_amount)), notes: dto.notes ?? null }, create: { investment_id: id, valuation_date: atDate(dto.valuation_date), unit_value: dto.unit_value, units: investment.units, total_value: total, unrealized_return: round2(total - Number(investment.capital_amount)), notes: dto.notes ?? null, created_by: userId } }),
-      this.prisma.financial_investments.update({ where: { id }, data: { current_unit_value: dto.unit_value, current_unit_value_date: atDate(dto.valuation_date), updated_by: userId } }),
-    ]);
+    await this.prisma.$transaction(async (tx: any) => {
+      const investment = await this.lockInvestment(tx, id);
+      if (investment.type !== 'INVESTMENT_FUND') throw new BadRequestException('Las valuaciones por cuotaparte corresponden únicamente a fondos de inversión');
+      if (investment.status !== 'ACTIVE') throw new BadRequestException('La inversión no está activa');
+      const total = round2(Number(investment.units) * dto.unit_value);
+      await tx.financial_investment_valuations.upsert({
+        where: { investment_id_valuation_date: { investment_id: id, valuation_date: atDate(dto.valuation_date) } },
+        update: { unit_value: dto.unit_value, units: investment.units, total_value: total, unrealized_return: round2(total - Number(investment.capital_amount)), notes: dto.notes ?? null },
+        create: { investment_id: id, valuation_date: atDate(dto.valuation_date), unit_value: dto.unit_value, units: investment.units, total_value: total, unrealized_return: round2(total - Number(investment.capital_amount)), notes: dto.notes ?? null, created_by: userId },
+      });
+      await tx.financial_investments.update({ where: { id }, data: { current_unit_value: dto.unit_value, current_unit_value_date: atDate(dto.valuation_date), updated_by: userId } });
+    }, { timeout: 30000 });
     return this.findOne(id);
   }
 
   async settleFixedTerm(id: string, dto: SettleFixedTermDto, userId: string) {
-    const current = await this.findOne(id);
-    if (current.type !== 'FIXED_TERM') throw new BadRequestException('Esta acción corresponde únicamente a plazos fijos');
-    if (!['ACTIVE', 'MATURED_PENDING_SETTLEMENT'].includes(current.status)) throw new BadRequestException('El plazo fijo ya fue liquidado o cancelado');
-    const date = atDate(dto.date);
-    const isEarlyCancellation = Boolean(current.maturity_date && date < atDate(current.maturity_date));
-    if (isEarlyCancellation) {
-      if (current.liquidity_type !== 'PRE_CANCELABLE') {
-        throw new BadRequestException(`El plazo fijo no puede liquidarse antes de su vencimiento (${atDate(current.maturity_date).toLocaleDateString('es-AR', { timeZone: 'UTC' })})`);
-      }
-      if (!current.early_cancel_available_from || date < atDate(current.early_cancel_available_from)) {
-        const availableLabel = current.early_cancel_available_from
-          ? atDate(current.early_cancel_available_from).toLocaleDateString('es-AR', { timeZone: 'UTC' })
-          : 'la fecha indicada por el banco';
-        throw new BadRequestException(`La precancelación estará disponible desde ${availableLabel}`);
-      }
-      if (dto.mode !== 'CREDIT_ALL') throw new BadRequestException('Una precancelación debe acreditarse; la renovación se realiza al vencimiento');
-    }
-    const suggestedAmount = isEarlyCancellation
-      ? this.fixedTermValue(Number(current.capital_amount), Number(current.early_cancel_annual_rate ?? 0), new Date(current.start_date), date, current.day_count_basis ?? 365)
-      : Number(current.expected_final_amount);
-    const actual = round2(dto.actual_amount ?? suggestedAmount);
-    const capital = Number(current.capital_amount);
-    const realized = round2(actual - capital);
     const prisma = this.prisma;
     await prisma.$transaction(async (tx: any) => {
+      const current = await this.lockInvestment(tx, id);
+      if (current.type !== 'FIXED_TERM') throw new BadRequestException('Esta acción corresponde únicamente a plazos fijos');
+      if (!['ACTIVE', 'MATURED_PENDING_SETTLEMENT'].includes(current.status)) throw new BadRequestException('El plazo fijo ya fue liquidado o cancelado');
+      const date = atDate(dto.date);
+      const isEarlyCancellation = Boolean(current.maturity_date && date < atDate(current.maturity_date));
+      if (isEarlyCancellation) {
+        if (current.liquidity_type !== 'PRE_CANCELABLE') {
+          throw new BadRequestException(`El plazo fijo no puede liquidarse antes de su vencimiento (${atDate(current.maturity_date).toLocaleDateString('es-AR', { timeZone: 'UTC' })})`);
+        }
+        if (!current.early_cancel_available_from || date < atDate(current.early_cancel_available_from)) {
+          const availableLabel = current.early_cancel_available_from
+            ? atDate(current.early_cancel_available_from).toLocaleDateString('es-AR', { timeZone: 'UTC' })
+            : 'la fecha indicada por el banco';
+          throw new BadRequestException(`La precancelación estará disponible desde ${availableLabel}`);
+        }
+        if (dto.mode !== 'CREDIT_ALL') throw new BadRequestException('Una precancelación debe acreditarse; la renovación se realiza al vencimiento');
+      }
+      const suggestedAmount = isEarlyCancellation
+        ? this.fixedTermValue(Number(current.capital_amount), Number(current.early_cancel_annual_rate ?? 0), new Date(current.start_date), date, current.day_count_basis ?? 365)
+        : Number(current.expected_final_amount);
+      const actual = round2(dto.actual_amount ?? suggestedAmount);
+      if (actual <= 0) throw new BadRequestException('El importe de liquidación debe ser mayor a cero');
+      if (dto.mode !== 'CREDIT_ALL' && !dto.new_maturity_date) throw new BadRequestException('Indicá el vencimiento del nuevo plazo fijo');
+      const capital = Number(current.capital_amount);
+      const realized = round2(actual - capital);
       let creditAmount = dto.mode === 'CREDIT_ALL' ? actual : dto.mode === 'RENEW_CAPITAL' ? Math.max(0, realized) : 0;
       let movementId: string | null = null;
       const bankAccountId = dto.bank_account_id ?? current.destination_bank_account_id ?? current.source_bank_account_id;
       if (creditAmount > 0) {
+        await tx.$queryRaw`SELECT id FROM tenant.bank_accounts WHERE id = ${bankAccountId}::uuid FOR UPDATE`;
         const account = await tx.bank_accounts.findFirst({ where: { id: bankAccountId, deleted_at: null, active: true } });
         if (!account || account.currency_code !== current.currency_code) throw new BadRequestException('Seleccioná una cuenta bancaria activa de la misma moneda');
         const operation = await this.bankMovements.openOperation({ bankAccountId, operationType: 'INVESTMENT', sourceType: 'financial_investment', sourceId: id, date, currencyCode: current.currency_code, description: `Liquidación de ${current.name}`, reference: dto.reference, userId }, tx);
@@ -155,24 +187,29 @@ export class FinancialInvestmentsService {
         if (!dto.new_maturity_date) throw new BadRequestException('Indicá el vencimiento del nuevo plazo fijo');
         const renewedCapital = dto.mode === 'RENEW_ALL' ? actual : capital;
         const newRate = dto.new_annual_nominal_rate ?? Number(current.annual_nominal_rate);
-        const newMaturity = atDate(dto.new_maturity_date);
+        const newMaturity = atDate(dto.new_maturity_date!);
+        if (newMaturity <= date) throw new BadRequestException('El nuevo vencimiento debe ser posterior a la fecha de renovación');
         const renewed = await tx.financial_investments.create({ data: { type: 'FIXED_TERM', status: 'ACTIVE', name: current.name, institution_name: current.institution_name, currency_code: current.currency_code, source_bank_account_id: current.source_bank_account_id, destination_bank_account_id: bankAccountId, capital_amount: renewedCapital, start_date: date, maturity_date: newMaturity, annual_nominal_rate: newRate, day_count_basis: current.day_count_basis, liquidity_type: 'NON_CANCELABLE', expected_final_amount: this.fixedTermValue(renewedCapital, newRate, date, newMaturity, current.day_count_basis), auto_renew: current.auto_renew, reference: dto.reference ?? null, notes: `Renovación de ${current.name}. Revisá las condiciones de precancelación del nuevo certificado.`, created_by: userId } });
         await tx.financial_investment_transactions.create({ data: { investment_id: renewed.id, type: 'RENEWAL', date, amount: renewedCapital, capital_amount: renewedCapital, reference: dto.reference ?? null, created_by: userId } });
       }
-    });
+    }, { timeout: 30000 });
     return this.findOne(id);
   }
 
   async redeemFund(id: string, dto: RedeemInvestmentFundDto, userId: string) {
-    const current = await this.findOne(id);
-    if (current.type !== 'INVESTMENT_FUND' || current.status !== 'ACTIVE') throw new BadRequestException('El fondo no está disponible para rescate');
-    if (dto.units > Number(current.units)) throw new BadRequestException('No podés rescatar más cuotapartes que las disponibles');
-    const remaining = Number(current.units) - dto.units;
-    const proportionalCapital = round2(Number(current.capital_amount) * dto.units / Number(current.units));
-    const realized = round2(dto.credited_amount - proportionalCapital);
-    const date = atDate(dto.date);
     const prisma = this.prisma;
     await prisma.$transaction(async (tx: any) => {
+      const current = await this.lockInvestment(tx, id);
+      if (current.type !== 'INVESTMENT_FUND' || current.status !== 'ACTIVE') throw new BadRequestException('El fondo no está disponible para rescate');
+      if (dto.units <= 0 || dto.units > Number(current.units)) throw new BadRequestException('La cantidad debe ser mayor a cero y no superar las cuotapartes disponibles');
+      if (dto.credited_amount <= 0) throw new BadRequestException('El importe acreditado debe ser mayor a cero');
+      const remaining = Number((Number(current.units) - dto.units).toFixed(8));
+      const proportionalCapital = round2(Number(current.capital_amount) * dto.units / Number(current.units));
+      const realized = round2(dto.credited_amount - proportionalCapital);
+      const date = atDate(dto.date);
+      await tx.$queryRaw`SELECT id FROM tenant.bank_accounts WHERE id = ${dto.bank_account_id}::uuid FOR UPDATE`;
+      const account = await tx.bank_accounts.findFirst({ where: { id: dto.bank_account_id, deleted_at: null, active: true } });
+      if (!account || account.currency_code !== current.currency_code) throw new BadRequestException('Seleccioná una cuenta bancaria activa de la misma moneda');
       const operation = await this.bankMovements.openOperation({ bankAccountId: dto.bank_account_id, operationType: 'INVESTMENT', sourceType: 'financial_investment', sourceId: id, date, currencyCode: current.currency_code, description: `Rescate de ${current.name}`, reference: dto.reference, userId }, tx);
       const movement = await this.bankMovements.addMovement({ bankAccountId: dto.bank_account_id, operationId: operation.id, type: 'DEPOSIT', nature: 'CREDIT', amount: dto.credited_amount, currencyCode: current.currency_code, description: `Rescate de fondo: ${current.name}`, referenceType: 'financial_investment', referenceId: id, date, userId }, tx);
       for (const charge of dto.charges ?? []) {
@@ -186,11 +223,86 @@ export class FinancialInvestmentsService {
       await this.bankMovements.closeOperation(operation.id, tx);
       await tx.financial_investment_transactions.create({ data: { investment_id: id, type: 'REDEMPTION', date, amount: dto.credited_amount, capital_amount: proportionalCapital, return_amount: realized, bank_account_movement_id: movement.id, reference: dto.reference ?? null, notes: dto.notes ?? null, created_by: userId } });
       await tx.financial_investments.update({ where: { id }, data: { units: remaining, capital_amount: round2(Number(current.capital_amount) - proportionalCapital), realized_return: { increment: realized }, status: remaining <= 0.00000001 ? 'REDEEMED' : 'ACTIVE', updated_by: userId } });
-    });
+    }, { timeout: 30000 });
+    return this.findOne(id);
+  }
+
+  async cancel(id: string, userId: string) {
+    const prisma = this.prisma;
+    await prisma.$transaction(async (tx: any) => {
+      const current = await this.lockInvestment(tx, id);
+      if (current.status !== 'ACTIVE') throw new BadRequestException('Solo se puede anular una inversión activa que todavía no se liquidó ni renovó');
+
+      const transactions = await tx.financial_investment_transactions.findMany({
+        where: { investment_id: id },
+        select: { type: true, bank_account_movement_id: true },
+      });
+      if (transactions.length !== 1 || transactions[0].type !== 'SUBSCRIPTION' || !transactions[0].bank_account_movement_id) {
+        throw new BadRequestException('La inversión ya tiene operaciones financieras posteriores. No se puede anular completa; registrá el rescate o la liquidación correspondiente.');
+      }
+
+      const sourceMovement = await tx.bank_account_movements.findFirst({
+        where: { id: transactions[0].bank_account_movement_id, deleted_at: null },
+      });
+      if (!sourceMovement || sourceMovement.amount == null || Number(sourceMovement.amount) >= 0) {
+        throw new BadRequestException('No se encontró el débito original activo para revertir la constitución');
+      }
+      const capital = round2(Math.abs(Number(sourceMovement.amount)));
+      if (capital !== round2(Number(current.capital_amount))) {
+        throw new BadRequestException('El débito original no coincide con el capital registrado; requiere revisión antes de anular');
+      }
+
+      const accountId = current.source_bank_account_id;
+      await tx.$queryRaw`SELECT id FROM tenant.bank_accounts WHERE id = ${accountId}::uuid FOR UPDATE`;
+      const account = await tx.bank_accounts.findFirst({ where: { id: accountId, deleted_at: null, active: true } });
+      if (!account || account.currency_code !== current.currency_code) {
+        throw new BadRequestException('Reactivá la cuenta bancaria de origen en la misma moneda para devolver el capital');
+      }
+
+      const date = atDate(new Date());
+      const operation = await this.bankMovements.openOperation({
+        bankAccountId: accountId,
+        operationType: 'INVESTMENT',
+        sourceType: 'financial_investment_cancellation',
+        sourceId: id,
+        date,
+        currencyCode: current.currency_code,
+        description: `Anulación de ${current.name}`,
+        userId,
+      }, tx);
+      const reversal = await this.bankMovements.addMovement({
+        bankAccountId: accountId,
+        operationId: operation.id,
+        type: 'DEPOSIT',
+        nature: 'CREDIT',
+        amount: capital,
+        currencyCode: current.currency_code,
+        description: `Reverso de constitución de inversión: ${current.name}`,
+        referenceType: 'financial_investment_cancellation',
+        referenceId: id,
+        date,
+        userId,
+      }, tx);
+      await this.bankMovements.closeOperation(operation.id, tx);
+      await tx.financial_investment_transactions.create({
+        data: {
+          investment_id: id,
+          type: 'ADJUSTMENT',
+          date,
+          amount: -capital,
+          capital_amount: -capital,
+          bank_account_movement_id: reversal.id,
+          notes: 'Anulación: devolución del capital a la cuenta de origen',
+          created_by: userId,
+        },
+      });
+      await tx.financial_investments.update({ where: { id }, data: { status: 'CANCELLED', updated_by: userId } });
+    }, { timeout: 30000 });
     return this.findOne(id);
   }
 
   private validateCreation(dto: CreateFinancialInvestmentDto) {
+    if (!['FIXED_TERM', 'INVESTMENT_FUND'].includes(dto.type)) throw new BadRequestException('Por ahora solo se pueden crear plazos fijos y fondos, que tienen flujos completos de valuación y cierre');
     if (dto.type === 'FIXED_TERM' && (!dto.maturity_date || dto.annual_nominal_rate == null)) throw new BadRequestException('El plazo fijo requiere vencimiento y TNA');
     if (dto.type === 'INVESTMENT_FUND' && !dto.initial_unit_value) throw new BadRequestException('El fondo requiere el valor inicial de la cuotaparte');
     if (dto.maturity_date && atDate(dto.maturity_date) <= atDate(dto.start_date)) throw new BadRequestException('El vencimiento debe ser posterior a la constitución');
@@ -207,6 +319,11 @@ export class FinancialInvestmentsService {
 
   private withComputedValue(row: any) {
     const result = { ...row };
+    const transactions = Array.isArray(row.transactions) ? row.transactions : null;
+    result.can_cancel = row.status === 'ACTIVE'
+      && transactions?.length === 1
+      && transactions[0].type === 'SUBSCRIPTION'
+      && Boolean(transactions[0].bank_account_movement_id);
     const capital = Number(row.capital_amount);
     if (row.type === 'FIXED_TERM') {
       const today = atDate(new Date());

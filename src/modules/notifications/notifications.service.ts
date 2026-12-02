@@ -361,6 +361,15 @@ export class NotificationsService {
   }
 
   async markAllRead(userId: string) {
+    const readAt = new Date();
+    const result = await this.prisma.user_notifications.updateMany({
+      where: { recipient_user_id: userId, read_at: null, dismissed_until: null },
+      data: { read_at: readAt },
+    });
+    return { success: true, updated: result.count, read_at: readAt };
+  }
+
+  async dismissAllUnread(userId: string) {
     const now = new Date();
     const result = await this.prisma.user_notifications.updateMany({
       where: { recipient_user_id: userId, read_at: null, dismissed_until: null },

@@ -5,6 +5,7 @@ export type PlatformModuleRoute = {
 
 // Las reglas más específicas deben ubicarse antes que las generales.
 export const PLATFORM_MODULE_ROUTES: PlatformModuleRoute[] = [
+  { moduleCode: 'CREDITORS', patterns: [/^\/api\/erp\/creditors(?:\/|$)/] },
   {
     moduleCode: 'CRM',
     patterns: [/^\/api\/erp\/tasks(?:\/(?!shared(?:\/|$))|$)/],
@@ -35,9 +36,17 @@ export const PLATFORM_MODULE_ROUTES: PlatformModuleRoute[] = [
     patterns: [/^\/api\/erp\/arca(?:\/|$)/],
   },
   {
+    moduleCode: 'FINANCIAL_INVESTMENTS',
+    patterns: [/^\/api\/erp\/financial-investments(?:\/|$)/],
+  },
+  {
+    moduleCode: 'CASH_FLOW',
+    patterns: [/^\/api\/erp\/treasury\/cash-flow(?:\/|$)/],
+  },
+  {
     moduleCode: 'TREASURY',
     patterns: [
-      /^\/api\/erp\/(?:bank-accounts|bank-concepts|checks|credit-cards|current-accounts|financial-investments|payment-reports|payments|treasury)(?:\/|$)/,
+      /^\/api\/erp\/(?:bank-accounts|bank-concepts|checks|credit-cards|current-accounts|payment-reports|payments|treasury)(?:\/|$)/,
       /^\/api\/logistica\/(?:cash-boxes|cash-box-movements|cash-box-renditions|cash-box-transfers)(?:\/|$)/,
     ],
   },

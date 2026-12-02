@@ -403,6 +403,7 @@ enum InstallmentStatus {
 }
 
 enum PartyType {
+  CREDITOR // Acreedor financiero; compatible con socio u otros roles
   CUSTOMER // Cliente
   SUPPLIER // Proveedor
   EMPLOYEE // Empleado

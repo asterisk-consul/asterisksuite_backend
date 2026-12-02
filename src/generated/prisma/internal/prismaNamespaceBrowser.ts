@@ -59,6 +59,10 @@ export const ModelName = {
   cost_components: 'cost_components',
   cost_templates: 'cost_templates',
   cost_template_components: 'cost_template_components',
+  creditor_loans: 'creditor_loans',
+  creditor_installments: 'creditor_installments',
+  creditor_interest_events: 'creditor_interest_events',
+  creditor_loan_payments: 'creditor_loan_payments',
   currencies: 'currencies',
   currency_rates: 'currency_rates',
   dashboard_configs: 'dashboard_configs',
@@ -442,6 +446,69 @@ export const Cost_template_componentsScalarFieldEnum = {
 } as const
 
 export type Cost_template_componentsScalarFieldEnum = (typeof Cost_template_componentsScalarFieldEnum)[keyof typeof Cost_template_componentsScalarFieldEnum]
+
+
+export const Creditor_loansScalarFieldEnum = {
+  id: 'id',
+  party_id: 'party_id',
+  name: 'name',
+  currency_code: 'currency_code',
+  capital_amount: 'capital_amount',
+  start_date: 'start_date',
+  first_due_date: 'first_due_date',
+  interval_months: 'interval_months',
+  status: 'status',
+  origin: 'origin',
+  simulation_settings: 'simulation_settings',
+  notes: 'notes',
+  created_at: 'created_at',
+  created_by: 'created_by',
+  updated_at: 'updated_at',
+  updated_by: 'updated_by'
+} as const
+
+export type Creditor_loansScalarFieldEnum = (typeof Creditor_loansScalarFieldEnum)[keyof typeof Creditor_loansScalarFieldEnum]
+
+
+export const Creditor_installmentsScalarFieldEnum = {
+  id: 'id',
+  loan_id: 'loan_id',
+  number: 'number',
+  due_date: 'due_date',
+  capital_amount: 'capital_amount',
+  interest_amount: 'interest_amount'
+} as const
+
+export type Creditor_installmentsScalarFieldEnum = (typeof Creditor_installmentsScalarFieldEnum)[keyof typeof Creditor_installmentsScalarFieldEnum]
+
+
+export const Creditor_interest_eventsScalarFieldEnum = {
+  id: 'id',
+  loan_id: 'loan_id',
+  effective_date: 'effective_date',
+  amount: 'amount',
+  description: 'description',
+  calculation: 'calculation',
+  distribution: 'distribution',
+  request_key: 'request_key',
+  created_at: 'created_at',
+  created_by: 'created_by'
+} as const
+
+export type Creditor_interest_eventsScalarFieldEnum = (typeof Creditor_interest_eventsScalarFieldEnum)[keyof typeof Creditor_interest_eventsScalarFieldEnum]
+
+
+export const Creditor_loan_paymentsScalarFieldEnum = {
+  id: 'id',
+  loan_id: 'loan_id',
+  payment_id: 'payment_id',
+  purpose: 'purpose',
+  allocations: 'allocations',
+  request_key: 'request_key',
+  created_at: 'created_at'
+} as const
+
+export type Creditor_loan_paymentsScalarFieldEnum = (typeof Creditor_loan_paymentsScalarFieldEnum)[keyof typeof Creditor_loan_paymentsScalarFieldEnum]
 
 
 export const CurrenciesScalarFieldEnum = {

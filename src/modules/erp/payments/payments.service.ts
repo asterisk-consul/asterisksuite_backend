@@ -1,5 +1,6 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '@/prisma/prisma.service';
+import { assertCreditorPaymentConfirmation, type Allocation } from '../creditors/creditor-calculation';
 import { CreatePaymentDto } from './dto/create-payment.dto';
 import { UpdatePaymentDto } from './dto/update-payment.dto';
 import { parseLocalDateTime } from '@/common/utils/dates';
@@ -39,6 +40,19 @@ export class PaymentsService {
 
   private getCompanyId(): string | undefined {
     return getCurrentCompanyId();
+  }
+
+  private async withCreditorReversalLock(link: { loan_id: string; purpose: string }, action: () => Promise<any>) {
+    // Serializa con confirmaciones y ajustes del préstamo. El flujo existente
+    // conserva la reversión de caja/banco y actualiza el estado del pago.
+    return this.prisma.$transaction(async tx => {
+      await tx.$queryRaw`SELECT id FROM tenant.creditor_loans WHERE id = ${link.loan_id}::uuid FOR UPDATE`;
+      if (link.purpose === 'DISBURSEMENT') {
+        const active = await tx.creditor_loan_payments.count({ where: { loan_id: link.loan_id, purpose: 'REPAYMENT', payment: { deleted_at: null, status: { in: ['CONFIRMED', 'PAID'] } } } });
+        if (active) throw new BadRequestException('Primero anulá las devoluciones del préstamo antes de revertir su ingreso');
+      }
+      return action();
+    }, { timeout: 30_000 });
   }
 
   private validatePaymentInstrument(
@@ -407,7 +421,7 @@ export class PaymentsService {
   // CREATE (DRAFT — no side effects)
   // ═══════════════════════════════════════════
 
-  async create(dto: CreatePaymentDto, userId: string) {
+  async create(dto: CreatePaymentDto, userId: string, creditorLink?: { loan_id: string; purpose: string; allocations: Allocation[]; request_key: string }) {
     if (dto.payment_method === 'ACCOUNT_CREDIT') {
       throw new BadRequestException('El crédito de cuenta corriente se genera desde un saldo inicial a favor');
     }
@@ -610,6 +624,7 @@ export class PaymentsService {
       const payment = await this.prisma.payments.create({
         data: {
           number: nextNumber,
+          ...(creditorLink ? { creditor_loan_payment: { create: { ...creditorLink, allocations: creditorLink.allocations } } } : {}),
           type: dto.type as any,
           payment_mode: (dto.payment_mode as any) ?? 'NORMAL',
           date: parseLocalDateTime(dto.date),
@@ -1115,6 +1130,7 @@ export class PaymentsService {
     let confirmed: any;
     try {
       confirmed = await this.prisma.$transaction(async (tx) => {
+      await assertCreditorPaymentConfirmation(tx, payment);
       // Apply to documents
       for (const pd of paymentDocs) {
         const doc = await tx.documents.findUnique({
@@ -1364,7 +1380,11 @@ export class PaymentsService {
   // REJECT (reverse side effects)
   // ═══════════════════════════════════════════
 
-  async reject(id: string, userId: string) {
+  async reject(id: string, userId: string, creditorLockHeld = false): Promise<any> {
+    if (!creditorLockHeld) {
+      const link = await this.prisma.creditor_loan_payments.findUnique({ where: { payment_id: id } });
+      if (link) return this.withCreditorReversalLock(link, () => this.reject(id, userId, true));
+    }
     const payment = await this.findOne(id);
     if (payment.source_document_id) {
       throw new BadRequestException('Este crédito se anula desde el saldo inicial de origen, después de desasociar sus aplicaciones');
@@ -1404,7 +1424,11 @@ export class PaymentsService {
   // REVERSE (cancel confirmed payment)
   // ═══════════════════════════════════════════
 
-  async reverse(id: string, userId: string, checkAction: 'RETURN_TO_PORTFOLIO' | 'CANCEL' = 'RETURN_TO_PORTFOLIO') {
+  async reverse(id: string, userId: string, checkAction: 'RETURN_TO_PORTFOLIO' | 'CANCEL' = 'RETURN_TO_PORTFOLIO', creditorLockHeld = false): Promise<any> {
+    if (!creditorLockHeld) {
+      const link = await this.prisma.creditor_loan_payments.findUnique({ where: { payment_id: id } });
+      if (link) return this.withCreditorReversalLock(link, () => this.reverse(id, userId, checkAction, true));
+    }
     const payment = await this.findOne(id);
     if (payment.source_document_id) {
       throw new BadRequestException('Este crédito proviene de un saldo inicial. Para anularlo, anulá el saldo inicial después de desasociar sus aplicaciones.');
@@ -1966,6 +1990,7 @@ export class PaymentsService {
     const payment = await this.prisma.payments.findFirst({
       where: { id, deleted_at: null },
       include: {
+        creditor_loan_payment: { include: { loan: { select: { id: true, name: true, party: { select: { id: true, name: true } } } } } },
         party: { select: { id: true, name: true } },
         source_document: {
           select: {
@@ -2091,6 +2116,7 @@ export class PaymentsService {
 
   async update(id: string, dto: UpdatePaymentDto, userId: string) {
     const payment = await this.findOne(id);
+    if (payment.creditor_loan_payment) throw new BadRequestException('Este movimiento se generó desde Acreedores. Eliminá el borrador y creá otro desde el préstamo para cambiar su aplicación');
     if (payment.status !== 'DRAFT') {
       throw new BadRequestException('Solo se pueden editar pagos en borrador');
     }
@@ -2545,6 +2571,7 @@ export class PaymentsService {
     userId: string,
   ) {
     const payment = await this.findOne(id);
+    if (payment.creditor_loan_payment) throw new BadRequestException('Los importes de un préstamo se corrigen anulando el movimiento y registrándolo nuevamente desde Acreedores');
     if (!['CONFIRMED', 'PAID'].includes(payment.status)) {
       throw new BadRequestException('Las retenciones y la cuenta contable solo se pueden ajustar en pagos confirmados o pagados');
     }

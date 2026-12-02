@@ -26,6 +26,11 @@ export class NotificationsController {
   }
 
   @Patch('read-all')
+  dismissAllUnread(@CurrentUser() user: AuthUser) {
+    return this.notifications.dismissAllUnread(user.id);
+  }
+
+  @Patch('mark-all-read')
   markAllRead(@CurrentUser() user: AuthUser) {
     return this.notifications.markAllRead(user.id);
   }

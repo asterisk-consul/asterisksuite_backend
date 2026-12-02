@@ -16,8 +16,9 @@ import { ReversePaymentDto } from './dto/reverse-payment.dto';
 import type { Request } from 'express';
 import { ForbiddenException } from '@nestjs/common';
 import { PermissionContextBuilder } from '@/access-control/authorization/permission-context.builder';
+import { CreditorAccessGuard } from '../creditors/creditor-access.guard';
 
-@UseGuards(JwtAuthGuard)
+@UseGuards(JwtAuthGuard, CreditorAccessGuard)
 @Controller('erp/payments')
 export class PaymentsController {
   constructor(
