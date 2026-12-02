@@ -12,6 +12,24 @@ import { CreateBankChargeRuleDto, SuggestedBankChargesQueryDto, UpdateBankCharge
 import { BankAccountTransferDto } from './dto/bank-account-transfer.dto';
 import { recalculateBankAccountLedger } from './bank-account-ledger';
 
+function isCancelableManualMovement(movement: {
+  type: string;
+  deleted_at?: Date | null;
+  payment_id?: string | null;
+  card_settlement_id?: string | null;
+  reference_type?: string | null;
+  reference_id?: string | null;
+  charge?: { id: string } | null;
+  operation?: { operation_type: string; source_type: string | null; source_id: string | null } | null;
+}) {
+  if (movement.deleted_at || movement.payment_id || movement.card_settlement_id || movement.reference_id || movement.charge) return false;
+  if (movement.type === 'OPENING_BALANCE') return false;
+  const operation = movement.operation;
+  if (operation && (operation.operation_type !== 'MANUAL' || operation.source_id || (operation.source_type && operation.source_type !== 'manual'))) return false;
+  return movement.reference_type === 'bank_manual_movement'
+    || (movement.reference_type == null && operation?.operation_type === 'MANUAL');
+}
+
 @Injectable()
 export class BankAccountsService {
   constructor(
@@ -456,7 +474,7 @@ export class BankAccountsService {
         })
       : null;
     const [movementWithOrigin] = await this.attachIntercompanySourceCompany(accountId, [movement]);
-    return { ...movementWithOrigin, linked_check: linkedCheck };
+    return { ...movementWithOrigin, linked_check: linkedCheck, can_cancel_manually: isCancelableManualMovement(movement) };
   }
 
   // ═══════════════════════════════════════════
@@ -874,14 +892,35 @@ export class BankAccountsService {
   }
 
   async cancelMovement(accountId: string, movementId: string, userId: string) {
-    const movement = await this.prisma.bank_account_movements.findFirst({
-      where: { id: movementId, bank_account_id: accountId, deleted_at: null },
-    });
-    if (!movement) throw new NotFoundException('Movimiento bancario no encontrado');
-    if (movement.reference_type === 'bank_account_transfer') {
-      throw new BadRequestException('Este movimiento pertenece a una transferencia interna; no se puede anular por separado');
-    }
-    return this.prisma.$transaction((tx) => this.bankMovements.cancelMovement(movementId, userId, tx));
+    return this.prisma.$transaction(async (tx) => {
+      // Serializar las anulaciones de la misma cuenta antes de reconstruir sus saldos.
+      await tx.$queryRaw`SELECT id FROM tenant.bank_accounts WHERE id = ${accountId}::uuid FOR NO KEY UPDATE`;
+      const movement = await tx.bank_account_movements.findFirst({
+        where: { id: movementId, bank_account_id: accountId, deleted_at: null, bank_account: { deleted_at: null } },
+        include: { operation: true, charge: { select: { id: true } } },
+      });
+      if (!movement) throw new NotFoundException('Movimiento bancario no encontrado');
+      if (!isCancelableManualMovement(movement)) {
+        throw new BadRequestException('Solo podés eliminar movimientos cargados manualmente desde la cuenta bancaria');
+      }
+
+      const result = await this.bankMovements.cancelMovement(movementId, userId, tx);
+      if (movement.bank_operation_id) {
+        const remaining = await tx.bank_account_movements.findFirst({
+          where: { bank_operation_id: movement.bank_operation_id, deleted_at: null },
+          select: { id: true },
+        });
+        if (remaining) {
+          await this.bankMovements.closeOperation(movement.bank_operation_id, tx);
+        } else {
+          await tx.bank_operations.updateMany({
+            where: { id: movement.bank_operation_id, deleted_at: null },
+            data: { deleted_at: new Date(), deleted_by: userId, updated_by: userId },
+          });
+        }
+      }
+      return result;
+    }, { timeout: 15_000 });
   }
 
   private mapConceptToMovementType(

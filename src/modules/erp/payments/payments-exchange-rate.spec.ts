@@ -33,6 +33,7 @@ describe('confirmación de pagos con cotización propia', () => {
       amount_applied: decimal(document.total.toNumber() * (currency === 'ARS' ? 1630 : 1)),
     }));
     const client: any = {
+      creditor_loan_payments: { findUnique: jest.fn().mockResolvedValue(null) },
       payment_documents: { findMany: jest.fn().mockResolvedValue(links) },
       documents: {
         groupBy: jest.fn().mockResolvedValue([]),

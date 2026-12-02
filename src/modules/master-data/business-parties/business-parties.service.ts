@@ -1,4 +1,6 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import type { PartyType, Prisma } from '@/generated/prisma/client';
+import type { BusinessPartyScope } from '@/access-control/business-party-permissions';
 import { PrismaService } from '@/prisma/prisma.service';
 import { CreateBusinessPartyDto } from './dto/create-business-party.dto';
 import { UpdateBusinessPartyDto } from './dto/update-business-party.dto';
@@ -18,6 +20,66 @@ const LABOR_FIELDS = [
   'default_commission_rate',
   'commission_base',
 ] as const;
+
+const SUPPLIER_PARTY: Prisma.business_partiesWhereInput = {
+  OR: [{ type: 'SUPPLIER' }, { roles: { some: { role: 'SUPPLIER', active: true } } }],
+};
+
+const PARTY_VISIBLE_WITHOUT_SUPPLIER_ACCESS: Prisma.business_partiesWhereInput = {
+  OR: [
+    { NOT: SUPPLIER_PARTY },
+    { type: 'CUSTOMER' },
+    { roles: { some: { role: 'CUSTOMER', active: true } } },
+  ],
+};
+
+type PartyWithRoles = { type: PartyType; roles: { role: PartyType; active: boolean }[] };
+
+const COMMERCIAL_SCOPE_TYPES: Record<Exclude<BusinessPartyScope, 'all' | 'without-suppliers'>, PartyType[]> = {
+  customers: ['CUSTOMER'],
+  suppliers: ['SUPPLIER'],
+  'customers-and-suppliers': ['CUSTOMER', 'SUPPLIER'],
+};
+
+function allowsPartyType(scope: BusinessPartyScope, type: string) {
+  if (scope === 'all') return true;
+  if (scope === 'without-suppliers') return type !== 'SUPPLIER';
+  return COMMERCIAL_SCOPE_TYPES[scope].some(allowed => allowed === type);
+}
+
+function partyTypeFilter(types: PartyType[]): Prisma.business_partiesWhereInput {
+  return { OR: [{ type: { in: types } }, { roles: { some: { role: { in: types }, active: true } } }] };
+}
+
+function partyScopeFilter(scope: BusinessPartyScope): Prisma.business_partiesWhereInput {
+  if (scope === 'all') return {};
+  if (scope === 'without-suppliers') return PARTY_VISIBLE_WITHOUT_SUPPLIER_ACCESS;
+  return partyTypeFilter(COMMERCIAL_SCOPE_TYPES[scope]);
+}
+
+function hasPartyRole(party: PartyWithRoles, role: PartyType) {
+  return party.type === role || party.roles.some(entry => entry.role === role && entry.active);
+}
+
+function partyMatchesScope(scope: BusinessPartyScope, party: PartyWithRoles) {
+  if (scope === 'all') return true;
+  if (scope === 'without-suppliers') return !hasPartyRole(party, 'SUPPLIER') || hasPartyRole(party, 'CUSTOMER');
+  return COMMERCIAL_SCOPE_TYPES[scope].some(role => hasPartyRole(party, role));
+}
+
+function visibleParty<T extends PartyWithRoles>(scope: BusinessPartyScope, party: T) {
+  if (scope === 'all') return party;
+  const roles = party.roles.filter(entry => allowsPartyType(scope, entry.role));
+  const activeRole = roles.find(entry => entry.active)?.role;
+  const type = allowsPartyType(scope, party.type) ? party.type : activeRole ?? party.type;
+  return { ...party, type, roles };
+}
+
+function assertPartyType(scope: BusinessPartyScope, type: string) {
+  if (!allowsPartyType(scope, type)) {
+    throw new ForbiddenException('No tenés permiso para acceder a este tipo de tercero.');
+  }
+}
 
 @Injectable()
 export class BusinessPartiesService {
@@ -73,7 +135,8 @@ export class BusinessPartiesService {
   }
 
   // ✅ CREATE con relaciones + auto-creación de employee/partner
-  async create(data: CreateBusinessPartyDto) {
+  async create(data: CreateBusinessPartyDto, scope: BusinessPartyScope = 'all', readScope = scope) {
+    assertPartyType(scope, data.type);
     const name = await assertPartyNameIsUnique(this.prisma, data.name);
     const taxId = data.type === 'TAX_AUTHORITY' ? null : data.tax_id?.trim() || null;
     const documentType = data.type === 'TAX_AUTHORITY' ? null : data.document_type?.trim() || null;
@@ -209,44 +272,36 @@ export class BusinessPartiesService {
       });
     }
 
-    return this.findOne(party.id);
+    return this.findOne(party.id, readScope);
   }
 
   // ✅ FIND ALL
-  async findAll(type?: string) {
-    const where: any = { deleted_at: null };
+  async findAll(type?: string, scope: BusinessPartyScope = 'all') {
+    if (type) assertPartyType(scope, type);
+    const constraints = scope === 'all' ? [] : [partyScopeFilter(scope)];
+    if (type) constraints.push(partyTypeFilter([type as PartyType]));
 
-    if (type) {
-      where.OR = [
-        { type: type as any },
-        { roles: { some: { role: type as any, active: true } } },
-      ];
-    }
-
-    return this.prisma.business_parties.findMany({
-      where,
+    const parties = await this.prisma.business_parties.findMany({
+      where: { deleted_at: null, AND: constraints },
       orderBy: { created_at: 'desc' },
       include: this.fullInclude(),
     });
+    return scope === 'all' ? parties : parties.map(party => visibleParty(scope, party));
   }
 
-  async search(query: string, types: string[] = [], requestedLimit = 30) {
+  async search(query: string, types: string[] = [], requestedLimit = 30, scope: BusinessPartyScope = 'all') {
     const term = query.trim();
     const limit = Math.min(Math.max(requestedLimit, 1), 100);
-    const typeFilter = types.length
-      ? {
-          OR: [
-            { type: { in: types as any } },
-            { roles: { some: { role: { in: types as any }, active: true } } },
-          ],
-        }
-      : undefined;
+    const visibleTypes = types.filter(type => allowsPartyType(scope, type)) as PartyType[];
+    if (types.length && !visibleTypes.length) assertPartyType(scope, types[0]);
 
-    return this.prisma.business_parties.findMany({
+    const parties = await this.prisma.business_parties.findMany({
       where: {
         active: true,
+        deleted_at: null,
         AND: [
-          ...(typeFilter ? [typeFilter] : []),
+          ...(scope === 'all' ? [] : [partyScopeFilter(scope)]),
+          ...(visibleTypes.length ? [partyTypeFilter(visibleTypes)] : []),
           ...(term
             ? [{
                 OR: [
@@ -274,16 +329,18 @@ export class BusinessPartiesService {
         roles: { select: { id: true, role: true, active: true } },
       },
     });
+    return scope === 'all' ? parties : parties.map(party => visibleParty(scope, party));
   }
 
   // ✅ FIND ONE
-  async findOne(id: string) {
+  async findOne(id: string, scope: BusinessPartyScope = 'all') {
     const party = await this.prisma.business_parties.findUnique({
-      where: { id },
+      where: scope === 'all' ? { id } : { id, deleted_at: null, ...partyScopeFilter(scope) },
       include: this.fullInclude(),
     });
 
     if (!party) throw new NotFoundException('Business party not found');
+    if (!allowsPartyType(scope, party.type)) return visibleParty(scope, party);
 
     // El empleado vinculado (solo para type EMPLOYEE) + su usuario de acceso (cross-DB)
     if (party.type === 'EMPLOYEE') {
@@ -335,12 +392,26 @@ export class BusinessPartiesService {
       (party as any).partner = partner ?? null;
     }
 
-    return party;
+    return visibleParty(scope, party);
   }
 
   // ✅ UPDATE (con sync de relaciones)
-  async update(id: string, data: UpdateBusinessPartyDto) {
+  async update(id: string, data: UpdateBusinessPartyDto, scope: BusinessPartyScope = 'all', readScope = scope) {
+    if (data.type) assertPartyType(scope, data.type);
     const current = await this.findOne(id);
+    if (scope !== 'all' && (current.deleted_at || !partyMatchesScope(scope, current))) {
+      throw new NotFoundException('Business party not found');
+    }
+    const commercialEdit = scope !== 'all' && scope !== 'without-suppliers';
+    const changesType = data.type && data.type !== current.type;
+    if (!allowsPartyType(scope, current.type) || (commercialEdit && changesType)) {
+      if (current.type !== 'CUSTOMER' && current.type !== 'SUPPLIER') assertPartyType(scope, current.type);
+      if (data.type && !hasPartyRole(current, data.type)) {
+        throw new ForbiddenException('Editar una ficha comercial no permite asignarle otro tipo.');
+      }
+      // Editing the secondary commercial role must preserve the record's primary type.
+      data = { ...data, type: undefined };
+    }
     const name = await assertPartyNameIsUnique(this.prisma, data.name ?? current.name, id);
     const type = data.type ?? current.type;
     const taxId = type === 'TAX_AUTHORITY' ? null : data.tax_id !== undefined ? data.tax_id?.trim() || null : current.tax_id;
@@ -542,12 +613,16 @@ export class BusinessPartiesService {
     });
 
     // Devolver findOne para incluir employee + user
-    return this.findOne(id);
+    return this.findOne(id, readScope);
   }
 
   // ✅ SOFT DELETE
-  async remove(id: string) {
-    await this.findOne(id);
+  async remove(id: string, scope: BusinessPartyScope = 'all') {
+    const party = await this.findOne(id);
+    assertPartyType(scope, party.type);
+    for (const role of party.roles) {
+      if (role.active) assertPartyType(scope, role.role);
+    }
 
     return this.prisma.business_parties.update({
       where: { id },

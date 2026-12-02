@@ -578,6 +578,7 @@ model cash_box_transfers {
 // ─── PAGOS Y COBROS ─────────────────────────────────────
 
 model payments {
+  creditor_loan_payment creditor_loan_payments?
   id                        String            @id @default(uuid()) @db.Uuid
   number                    Int
   type                      PaymentType

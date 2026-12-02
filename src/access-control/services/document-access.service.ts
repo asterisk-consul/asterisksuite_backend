@@ -1,6 +1,8 @@
 import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '@/prisma/prisma.service';
 import { PermissionContextBuilder } from '../authorization/permission-context.builder';
+import { commercialPartyScope, CUSTOMER_READ_PERMISSION, SUPPLIER_READ_PERMISSION } from '../business-party-permissions';
+import type { BusinessPartyAccess, BusinessPartyScope } from '../business-party-permissions';
 
 export type DocumentScope = 'sales' | 'purchases';
 export type DocumentAction = 'read' | 'create' | 'update' | 'confirm' | 'cancel' | 'delete';
@@ -91,5 +93,37 @@ export class DocumentAccessService {
     return Object.entries(CATEGORY_SLUG)
       .filter(([, slug]) => context.can(`${scope}.${slug}.${action}`))
       .map(([category]) => category);
+  }
+
+  async getBusinessPartyAccess(userId: string, companyRole?: string): Promise<BusinessPartyAccess> {
+    if (companyRole === 'OWNER' || companyRole === 'ADMIN') {
+      return { read: 'all', create: 'all', update: 'all', delete: 'all', canImport: true };
+    }
+
+    const { can } = await this.contexts.build(userId);
+    const directoryRead = can('business_parties.read');
+    const customerRead = can(CUSTOMER_READ_PERMISSION.code);
+    const supplierCatalogRead = can(SUPPLIER_READ_PERMISSION.code);
+    const supplierRead = supplierCatalogRead || this.legacyPermissions('purchases', 'read').some(can)
+      || Object.values(CATEGORY_SLUG).some(slug => can(`purchases.${slug}.read`));
+    const standaloneCatalog = !directoryRead && (customerRead || supplierCatalogRead);
+    const defaultScope: BusinessPartyScope = supplierRead ? 'all' : 'without-suppliers';
+    const read = (standaloneCatalog ? commercialPartyScope(customerRead, supplierRead) : null) ?? defaultScope;
+
+    const writeScope = (action: 'create' | 'update') => {
+      if (can(`business_parties.${action}`)) return read;
+      return commercialPartyScope(
+        (directoryRead || customerRead) && can(`sales.customers.${action}`),
+        supplierRead && can(`purchases.suppliers.${action}`),
+      );
+    };
+
+    return {
+      read,
+      create: writeScope('create'),
+      update: writeScope('update'),
+      delete: can('business_parties.delete') ? read : null,
+      canImport: can('business_parties.import'),
+    };
   }
 }

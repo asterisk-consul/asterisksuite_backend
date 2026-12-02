@@ -1,0 +1,67 @@
+model creditor_loans {
+  id                    String @id @default(uuid()) @db.Uuid
+  party_id              String @db.Uuid
+  name                  String @db.VarChar(150)
+  currency_code         String @db.VarChar(10)
+  capital_amount        Decimal @db.Decimal(15, 2)
+  start_date            DateTime @db.Date
+  first_due_date        DateTime @db.Date
+  interval_months       Int @default(1)
+  status                String @default("SIMULATION") @db.VarChar(25)
+  origin                String @default("EXISTING_DEBT") @db.VarChar(25)
+  simulation_settings   Json
+  notes                 String? @db.VarChar(2000)
+  created_at            DateTime @default(now()) @db.Timestamp(6)
+  created_by            String? @db.Uuid
+  updated_at            DateTime? @updatedAt @db.Timestamp(6)
+  updated_by            String? @db.Uuid
+  party                 business_parties @relation(fields: [party_id], references: [id])
+  installments          creditor_installments[]
+  interest_events       creditor_interest_events[]
+  payment_links         creditor_loan_payments[]
+  @@index([party_id, status, start_date])
+  @@schema("tenant")
+}
+
+model creditor_installments {
+  id              String @id @default(uuid()) @db.Uuid
+  loan_id         String @db.Uuid
+  number          Int
+  due_date        DateTime @db.Date
+  capital_amount  Decimal @db.Decimal(15, 2)
+  interest_amount Decimal @default(0) @db.Decimal(15, 2)
+  loan            creditor_loans @relation(fields: [loan_id], references: [id])
+  @@unique([loan_id, number])
+  @@index([due_date])
+  @@schema("tenant")
+}
+
+model creditor_interest_events {
+  id              String @id @default(uuid()) @db.Uuid
+  loan_id         String @db.Uuid
+  effective_date  DateTime @db.Date
+  amount          Decimal @db.Decimal(15, 2)
+  description     String @db.VarChar(500)
+  calculation     Json
+  distribution    Json
+  request_key     String @unique @db.Uuid
+  created_at      DateTime @default(now()) @db.Timestamp(6)
+  created_by      String? @db.Uuid
+  loan            creditor_loans @relation(fields: [loan_id], references: [id])
+  @@index([loan_id, effective_date])
+  @@schema("tenant")
+}
+
+model creditor_loan_payments {
+  id          String @id @default(uuid()) @db.Uuid
+  loan_id     String @db.Uuid
+  payment_id  String @unique @db.Uuid
+  purpose     String @db.VarChar(20)
+  allocations Json
+  request_key String @unique @db.Uuid
+  created_at  DateTime @default(now()) @db.Timestamp(6)
+  loan        creditor_loans @relation(fields: [loan_id], references: [id])
+  payment     payments @relation(fields: [payment_id], references: [id])
+  @@index([loan_id])
+  @@schema("tenant")
+}

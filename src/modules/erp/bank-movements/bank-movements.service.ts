@@ -253,7 +253,7 @@ export class BankMovementsService {
 
     await client.bank_accounts.update({
       where: { id: raw.bankAccountId },
-      data: { balance: balanceAfter, updated_at: new Date() },
+      data: { balance: { increment: amount }, updated_at: new Date() },
     });
 
     if (raw.recalculate !== false) {
@@ -536,17 +536,18 @@ export class BankMovementsService {
     });
     if (!movement) throw new NotFoundException('Movimiento bancario no encontrado');
 
-    await this.reverseImportedAccountingEntry(movementId, userId, client);
-
-    await client.bank_account_movements.update({
-      where: { id: movementId },
+    const cancelled = await client.bank_account_movements.updateMany({
+      where: { id: movementId, deleted_at: null },
       data: { deleted_at: new Date(), deleted_by: userId ?? null, updated_by: userId ?? null },
     });
+    if (!cancelled.count) throw new NotFoundException('Movimiento bancario no encontrado');
+    await this.reverseImportedAccountingEntry(movementId, userId, client);
 
-    // Revertir el efecto del movimiento en el saldo antes de recalcular.
+    // El saldo corrido se construye a partir de estos deltas, incluso para importes históricos sin signo.
+    const delta = money(Number(movement.balance_after) - Number(movement.balance_before));
     await client.bank_accounts.update({
       where: { id: movement.bank_account_id },
-      data: { balance: { increment: -Number(movement.amount) }, updated_at: new Date() },
+      data: { balance: { increment: -delta }, updated_at: new Date() },
     });
 
     await recalculateBankAccountLedger(client, movement.bank_account_id);

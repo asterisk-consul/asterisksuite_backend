@@ -21,6 +21,8 @@ import {
 import { FinancialResultsReportService } from './financial-results-report.service';
 import { SalesProductsReportService } from './sales-products-report.service';
 import { ExportSalesProductsReportDto, SalesProductsReportDetailDto, SalesProductsReportDto } from './dto/sales-products-report.dto';
+import { ExportSalesLedgerReportDto, SalesLedgerReportDto } from './dto/sales-ledger-report.dto';
+import { SalesLedgerReportService } from './sales-ledger-report.service';
 
 @UseGuards(JwtAuthGuard)
 @Controller('erp/reports/management')
@@ -30,6 +32,7 @@ export class ManagementReportsController {
     private readonly financialResults: FinancialResultsReportService,
     private readonly salesProducts: SalesProductsReportService,
     private readonly permissionContexts: PermissionContextBuilder,
+    private readonly salesLedger: SalesLedgerReportService,
   ) {}
 
   @Get()
@@ -60,6 +63,28 @@ export class ManagementReportsController {
   @RequireAnyPermission('management_reports.read', 'management_reports.sales_products.read')
   getSalesProducts(@Body() dto: SalesProductsReportDto, @CurrentUser() user: AuthUser) {
     return this.salesProducts.getSummary(dto, user.id);
+  }
+
+  @Post('sales-ledger')
+  @RequireAnyPermission('management_reports.read', 'management_reports.documents.read')
+  getSalesLedger(@Body() dto: SalesLedgerReportDto, @CurrentUser() user: AuthUser) {
+    return this.salesLedger.getReport(dto, user.id);
+  }
+
+  @Post('sales-ledger/export')
+  @RequireAnyPermission('management_reports.read', 'management_reports.documents.read')
+  async exportSalesLedger(
+    @Body() dto: ExportSalesLedgerReportDto,
+    @CurrentUser() user: AuthUser,
+    @Res() response: Response,
+  ) {
+    const file = await this.salesLedger.export(dto, user.id);
+    response.set({
+      'Content-Type': file.contentType,
+      'Content-Disposition': `attachment; filename="${file.filename}"`,
+      'Cache-Control': 'no-store',
+    });
+    response.send(file.buffer);
   }
 
   @Post('sales-products/detail')

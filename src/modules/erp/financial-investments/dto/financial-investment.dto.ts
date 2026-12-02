@@ -7,8 +7,8 @@ export class InvestmentSettlementChargeDto {
 }
 
 export class CreateFinancialInvestmentDto {
-  @IsEnum(['FIXED_TERM', 'INVESTMENT_FUND', 'OTHER'] as const)
-  type!: 'FIXED_TERM' | 'INVESTMENT_FUND' | 'OTHER';
+  @IsEnum(['FIXED_TERM', 'INVESTMENT_FUND'] as const)
+  type!: 'FIXED_TERM' | 'INVESTMENT_FUND';
 
   @IsString() name!: string;
   @IsString() @IsOptional() institution_name?: string;

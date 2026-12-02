@@ -58,6 +58,26 @@ export type cost_templates = Prisma.cost_templatesModel
  */
 export type cost_template_components = Prisma.cost_template_componentsModel
 /**
+ * Model creditor_loans
+ *
+ */
+export type creditor_loans = Prisma.creditor_loansModel
+/**
+ * Model creditor_installments
+ *
+ */
+export type creditor_installments = Prisma.creditor_installmentsModel
+/**
+ * Model creditor_interest_events
+ *
+ */
+export type creditor_interest_events = Prisma.creditor_interest_eventsModel
+/**
+ * Model creditor_loan_payments
+ *
+ */
+export type creditor_loan_payments = Prisma.creditor_loan_paymentsModel
+/**
  * Model currencies
  *
  */

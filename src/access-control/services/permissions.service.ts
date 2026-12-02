@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 
 import { PrismaService } from '@/prisma/prisma.service';
 import { MANAGEMENT_REPORT_PERMISSIONS } from '../management-report-permissions';
+import { BUSINESS_PARTY_PERMISSIONS } from '../business-party-permissions';
 
 const AUDIT_PERMISSION = { code: 'audit.read', description: 'Ver la auditoría de cambios de la empresa' };
 
@@ -16,9 +17,8 @@ export class PermissionsService {
 
   async findAll() {
     const prisma = this.prisma;
-    // Older tenant databases may predate individual report and audit switches.
-    // Add those permission definitions lazily when an admin opens role permissions.
-    const permissionDefinitions = [...MANAGEMENT_REPORT_PERMISSIONS, AUDIT_PERMISSION];
+    // Backfill permission definitions in existing tenants when an admin opens role permissions.
+    const permissionDefinitions = [...MANAGEMENT_REPORT_PERMISSIONS, AUDIT_PERMISSION, ...BUSINESS_PARTY_PERMISSIONS];
     const existingPermissions = await prisma.permissions.findMany({
       where: { code: { in: permissionDefinitions.map(({ code }) => code) } },
       select: { code: true },

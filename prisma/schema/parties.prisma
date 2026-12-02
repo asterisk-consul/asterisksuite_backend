@@ -1,4 +1,5 @@
 model business_parties {
+  creditor_loans                   creditor_loans[]
   id                               String                                @id @default(uuid()) @db.Uuid
   type                             PartyType
   name                             String                                @db.VarChar(255)

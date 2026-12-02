@@ -1,6 +1,7 @@
-import { Body, Controller, Delete, Get, Param, Patch, Post, Query, Req, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, ParseUUIDPipe, Patch, Post, Query, Req, UseGuards } from '@nestjs/common';
 import { JwtAuthGuard } from '@/auth/jwt/jwt-auth.guard';
 import { RequirePermissions } from '@/access-control/decorators/require-permissions.decorator';
+import { AllowCompanyAdmins } from '@/access-control/decorators/allow-company-admins.decorator';
 import { CurrentUser } from '@/auth/decorators/current-user.decorator';
 import type { AuthUser } from '@/auth/types/auth-user.interface';
 import type { Request } from 'express';
@@ -105,10 +106,11 @@ export class BankAccountsController {
 
   @Post(':id/movements/:movementId/cancel')
   @UseGuards(BankAccountAccessGuard)
+  @AllowCompanyAdmins()
   @RequirePermissions('bank_movements.cancel')
   cancelMovement(
-    @Param('id') id: string,
-    @Param('movementId') movementId: string,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('movementId', ParseUUIDPipe) movementId: string,
     @CurrentUser() user: AuthUser,
   ) {
     return this.bankAccountsService.cancelMovement(id, movementId, user.id);

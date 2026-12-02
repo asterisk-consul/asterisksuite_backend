@@ -44,9 +44,13 @@ import { FinancialInvestmentsModule } from './financial-investments/financial-in
 import { WhatsAppReportsModule } from './whatsapp-reports/whatsapp-reports.module';
 import { ArcaModule } from './arca/arca.module';
 import { TasksModule } from './tasks/tasks.module';
+import { CreditorsModule } from './creditors/creditors.module';
+import { CashFlowModule } from './cash-flow/cash-flow.module';
 
 @Module({
   imports: [
+    CreditorsModule,
+    CashFlowModule,
     AccountsModule,
     alarteModule,
     CurrenciesModule,
@@ -90,6 +94,7 @@ import { TasksModule } from './tasks/tasks.module';
     TasksModule,
   ],
   exports: [
+    CashFlowModule,
     AccountsModule,
     alarteModule,
     CurrenciesModule,

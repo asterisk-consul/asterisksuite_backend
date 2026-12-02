@@ -6,6 +6,7 @@ import { NotificationsService } from '@/modules/notifications/notifications.serv
 import { WhatsAppNotificationsService } from '@/modules/notifications/whatsapp-notifications.service';
 import type { AuthUser } from '@/auth/types/auth-user.interface';
 import { finalizeActiveTaskTimer } from './task-timer.utils';
+import { readTaskHistory, recordTaskHistory } from './task-history';
 import { CreateTaskBoardDto, CreateTaskCategoryDto, CreateTaskChecklistDto, CreateTaskChecklistItemDto, CreateTaskColumnDto, CreateTaskCommentDto, CreateTaskDto, CreateTaskExternalShareDto, CreateTaskLabelDto, CreateTaskManualWorkLogDto, CreateTaskRelationDto, CreateTaskSubtaskDto, FinishTaskTimerDto, MoveAllTasksDto, MoveTaskColumnDto, SetTaskCompletionDto, TaskBoardQueryDto, TaskColumnPreferencesDto, TaskMemberInputDto, TaskPriorityDto, TaskRelationCandidatesQueryDto, TaskWorkLogInputDto, UpdateTaskBoardSettingsDto, UpdateTaskCategoryDto, UpdateTaskChecklistItemDto, UpdateTaskLabelDto, UpdateTaskDto } from './dto/task.dto';
 
 const DEFAULT_COLUMNS = [
@@ -52,6 +53,10 @@ export class TasksService {
   private get tenant() {
     this.context();
     return this.db.getClientForCurrentContext();
+  }
+
+  getTaskHistory(taskId: string, cursor?: string) {
+    return readTaskHistory(this.tenant, this.db.getDefaultClient(), taskId.toLowerCase(), cursor);
   }
 
   private normalizeCompanyTaxId(value?: string | null) {
@@ -1208,50 +1213,81 @@ export class TasksService {
     if (!task) throw new NotFoundException('Tarea no encontrada');
     const position = await tenant.task_checklists.count({ where: { task_id: taskId } });
     if (position >= 20) throw new BadRequestException('Cada tarea admite hasta 20 checklist');
-    return tenant.task_checklists.create({ data: { task_id: taskId, title: dto.title.trim(), position, created_by: user.id }, select: { id: true, title: true, position: true, items: true } });
+    return tenant.$transaction(async tx => {
+      const checklist = await tx.task_checklists.create({
+        data: { task_id: taskId, title: dto.title.trim(), position, created_by: user.id },
+        select: { id: true, title: true, position: true, items: true },
+      });
+      await recordTaskHistory(tx, taskId, user.id, 'checklist_added', checklist.title);
+      return checklist;
+    });
   }
 
-  async deleteChecklist(checklistId: string) {
-    const tenant = this.tenant;
-    const checklist = await tenant.task_checklists.findUnique({ where: { id: checklistId }, select: { id: true } });
-    if (!checklist) throw new NotFoundException('Lista de comprobación no encontrada');
-    await tenant.task_checklists.delete({ where: { id: checklistId } });
-    return { success: true };
+  async deleteChecklist(checklistId: string, user: AuthUser) {
+    return this.tenant.$transaction(async tx => {
+      const checklist = await tx.task_checklists.findUnique({ where: { id: checklistId }, select: { task_id: true, title: true } });
+      if (!checklist) throw new NotFoundException('Lista de comprobación no encontrada');
+      await tx.task_checklists.delete({ where: { id: checklistId } });
+      await recordTaskHistory(tx, checklist.task_id, user.id, 'checklist_removed', checklist.title);
+      return { success: true };
+    });
   }
 
   async createChecklistItem(checklistId: string, dto: CreateTaskChecklistItemDto, user: AuthUser) {
     const tenant = this.tenant;
-    const checklist = await tenant.task_checklists.findUnique({ where: { id: checklistId }, select: { id: true } });
+    const checklist = await tenant.task_checklists.findUnique({ where: { id: checklistId }, select: { task_id: true } });
     if (!checklist) throw new NotFoundException('Lista de comprobación no encontrada');
     const position = await tenant.task_checklist_items.count({ where: { checklist_id: checklistId } });
     if (position >= 100) throw new BadRequestException('Cada checklist admite hasta 100 elementos');
-    return tenant.task_checklist_items.create({ data: { checklist_id: checklistId, content: dto.content.trim(), position, created_by: user.id }, select: { id: true, content: true, completed: true, position: true, assigned_to: true, due_at: true } });
-  }
-
-  async updateChecklistItem(itemId: string, dto: UpdateTaskChecklistItemDto, user: AuthUser) {
-    const tenant = this.tenant;
-    const item = await tenant.task_checklist_items.findUnique({ where: { id: itemId }, select: { id: true } });
-    if (!item) throw new NotFoundException('Elemento de checklist no encontrado');
-    if (dto.assigned_to !== undefined) await this.validateMember(dto.assigned_to);
-    return tenant.task_checklist_items.update({
-      where: { id: itemId },
-      data: {
-        ...(dto.content !== undefined ? { content: dto.content.trim() } : {}),
-        ...(dto.completed !== undefined ? { completed: dto.completed } : {}),
-        ...(dto.assigned_to !== undefined ? { assigned_to: dto.assigned_to ?? null } : {}),
-        ...(dto.due_at !== undefined ? { due_at: dto.due_at ? new Date(dto.due_at) : null } : {}),
-        updated_by: user.id,
-      },
-      select: { id: true, content: true, completed: true, position: true, assigned_to: true, due_at: true },
+    return tenant.$transaction(async tx => {
+      const item = await tx.task_checklist_items.create({
+        data: { checklist_id: checklistId, content: dto.content.trim(), position, created_by: user.id },
+        select: { id: true, content: true, completed: true, position: true, assigned_to: true, due_at: true },
+      });
+      await recordTaskHistory(tx, checklist.task_id, user.id, 'checklist_item_added', item.content);
+      return item;
     });
   }
 
-  async deleteChecklistItem(itemId: string) {
-    const tenant = this.tenant;
-    const item = await tenant.task_checklist_items.findUnique({ where: { id: itemId }, select: { id: true } });
-    if (!item) throw new NotFoundException('Elemento de checklist no encontrado');
-    await tenant.task_checklist_items.delete({ where: { id: itemId } });
-    return { success: true };
+  async updateChecklistItem(itemId: string, dto: UpdateTaskChecklistItemDto, user: AuthUser) {
+    if (dto.assigned_to !== undefined) await this.validateMember(dto.assigned_to);
+    return this.tenant.$transaction(async tx => {
+      const item = await tx.task_checklist_items.findUnique({
+        where: { id: itemId },
+        select: { content: true, completed: true, assigned_to: true, due_at: true, checklist: { select: { task_id: true } } },
+      });
+      if (!item) throw new NotFoundException('Elemento de checklist no encontrado');
+      const updated = await tx.task_checklist_items.update({
+        where: { id: itemId },
+        data: {
+          ...(dto.content !== undefined ? { content: dto.content.trim() } : {}),
+          ...(dto.completed !== undefined ? { completed: dto.completed } : {}),
+          ...(dto.assigned_to !== undefined ? { assigned_to: dto.assigned_to ?? null } : {}),
+          ...(dto.due_at !== undefined ? { due_at: dto.due_at ? new Date(dto.due_at) : null } : {}),
+          updated_by: user.id,
+        },
+        select: { id: true, content: true, completed: true, position: true, assigned_to: true, due_at: true },
+      });
+      if (updated.completed !== item.completed) {
+        await recordTaskHistory(tx, item.checklist.task_id, user.id, updated.completed ? 'checklist_item_completed' : 'checklist_item_reopened', updated.content);
+      } else if (updated.content !== item.content || updated.assigned_to !== item.assigned_to || updated.due_at?.getTime() !== item.due_at?.getTime()) {
+        await recordTaskHistory(tx, item.checklist.task_id, user.id, 'checklist_item_updated', updated.content);
+      }
+      return updated;
+    });
+  }
+
+  async deleteChecklistItem(itemId: string, user: AuthUser) {
+    return this.tenant.$transaction(async tx => {
+      const item = await tx.task_checklist_items.findUnique({
+        where: { id: itemId },
+        select: { content: true, checklist: { select: { task_id: true } } },
+      });
+      if (!item) throw new NotFoundException('Elemento de checklist no encontrado');
+      await tx.task_checklist_items.delete({ where: { id: itemId } });
+      await recordTaskHistory(tx, item.checklist.task_id, user.id, 'checklist_item_removed', item.content);
+      return { success: true };
+    });
   }
 
   async createSubtask(parentTaskId: string, dto: CreateTaskSubtaskDto, user: AuthUser) {
@@ -1319,8 +1355,8 @@ export class TasksService {
     if (taskId === dto.related_task_id) throw new BadRequestException('Una tarea no puede relacionarse consigo misma');
     const tenant = this.tenant;
     const [current, related] = await Promise.all([
-      tenant.tasks.findFirst({ where: { id: taskId, deleted_at: null }, select: { id: true } }),
-      tenant.tasks.findFirst({ where: { id: dto.related_task_id, deleted_at: null }, select: { id: true } }),
+      tenant.tasks.findFirst({ where: { id: taskId, deleted_at: null }, select: { id: true, title: true } }),
+      tenant.tasks.findFirst({ where: { id: dto.related_task_id, deleted_at: null }, select: { id: true, title: true } }),
     ]);
     if (!current || !related) throw new NotFoundException('No se encontró una de las tareas relacionadas');
 
@@ -1340,16 +1376,29 @@ export class TasksService {
       { source_task_id: dto.related_task_id, target_task_id: taskId },
     ] }, select: { source_task_id: true } });
     if (existing) throw new BadRequestException('Estas tareas ya tienen una relación');
-    return tenant.task_relations.create({ data: { source_task_id: sourceTaskId, target_task_id: targetTaskId, relation_type: relationType, created_by: user.id } });
+    return tenant.$transaction(async tx => {
+      const relation = await tx.task_relations.create({
+        data: { source_task_id: sourceTaskId, target_task_id: targetTaskId, relation_type: relationType, created_by: user.id },
+      });
+      await recordTaskHistory(tx, current.id, user.id, 'relation_added', related.title);
+      await recordTaskHistory(tx, related.id, user.id, 'relation_added', current.title);
+      return relation;
+    });
   }
 
-  async deleteTaskRelation(taskId: string, relatedTaskId: string) {
-    const result = await this.tenant.task_relations.deleteMany({ where: { OR: [
-      { source_task_id: taskId, target_task_id: relatedTaskId },
-      { source_task_id: relatedTaskId, target_task_id: taskId },
-    ] } });
-    if (!result.count) throw new NotFoundException('Relación entre tareas no encontrada');
-    return { success: true };
+  async deleteTaskRelation(taskId: string, relatedTaskId: string, user: AuthUser) {
+    return this.tenant.$transaction(async tx => {
+      const result = await tx.task_relations.deleteMany({ where: { OR: [
+        { source_task_id: taskId, target_task_id: relatedTaskId },
+        { source_task_id: relatedTaskId, target_task_id: taskId },
+      ] } });
+      if (!result.count) throw new NotFoundException('Relación entre tareas no encontrada');
+      const tasks = await tx.tasks.findMany({ where: { id: { in: [taskId, relatedTaskId] } }, select: { id: true, title: true } });
+      const titles = new Map<string, string>(tasks.map(task => [task.id, task.title]));
+      await recordTaskHistory(tx, taskId, user.id, 'relation_removed', titles.get(relatedTaskId));
+      await recordTaskHistory(tx, relatedTaskId, user.id, 'relation_removed', titles.get(taskId));
+      return { success: true };
+    });
   }
 
   async convertChecklistItemToTask(itemId: string, user: AuthUser) {
@@ -1570,7 +1619,7 @@ export class TasksService {
       const updated = await tx.tasks.update({
         where: { id: task.id },
         data: data as any,
-        select: { column_id: true, position: true, completed_at: true },
+        select: { id: true, column_id: true, position: true, completed_at: true },
       });
       const event = dto.completed ? 'TASK_COMPLETED' : 'TASK_REOPENED';
       const title = dto.completed ? `Se completó ${task.title}` : `Reabrieron ${task.title}`;
@@ -1704,7 +1753,17 @@ export class TasksService {
           });
         }
       }
-      const result = await tx.tasks.update({ where: { id: task.id }, data: data as any, select: { id: true, title: true, description: true, assigned_to: true, board_id: true } });
+      const result = await tx.tasks.update({
+        where: { id: task.id },
+        data: data as any,
+        select: {
+          id: true, board_id: true, title: true, description: true, assigned_to: true,
+          column_id: true, category_id: true, party_id: true, priority: true,
+          start_at: true, due_at: true, position: true, completed_at: true,
+        },
+      });
+      if (membersChanged) await recordTaskHistory(tx, task.id, user.id, 'members');
+      if (labelsChanged) await recordTaskHistory(tx, task.id, user.id, 'labels');
       const existingMemberIds = new Set(task.members.map(member => member.user_id));
       addedMemberIds = nextMembers.map(member => member.user_id).filter(id => !existingMemberIds.has(id));
       const previousMentions = new Set(this.extractMentionedUserIds(task.description));

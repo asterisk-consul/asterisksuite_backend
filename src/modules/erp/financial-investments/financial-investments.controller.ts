@@ -4,9 +4,10 @@ import { RequirePermissions } from '@/access-control/decorators/require-permissi
 import { CurrentUser } from '@/auth/decorators/current-user.decorator';
 import type { AuthUser } from '@/auth/types/auth-user.interface';
 import { FinancialInvestmentsService } from './financial-investments.service';
+import { FinancialInvestmentsModuleGuard } from './financial-investments-module.guard';
 import { CreateFinancialInvestmentDto, CreateInvestmentValuationDto, RedeemInvestmentFundDto, SettleFixedTermDto } from './dto/financial-investment.dto';
 
-@UseGuards(JwtAuthGuard)
+@UseGuards(JwtAuthGuard, FinancialInvestmentsModuleGuard)
 @Controller('erp/financial-investments')
 export class FinancialInvestmentsController {
   constructor(private service: FinancialInvestmentsService) {}
@@ -17,4 +18,5 @@ export class FinancialInvestmentsController {
   @Post(':id/valuations') @RequirePermissions('financial_investments.update') valuation(@Param('id') id: string, @Body() dto: CreateInvestmentValuationDto, @CurrentUser() user: AuthUser) { return this.service.addValuation(id, dto, user.id); }
   @Post(':id/settle') @RequirePermissions('financial_investments.settle') settle(@Param('id') id: string, @Body() dto: SettleFixedTermDto, @CurrentUser() user: AuthUser) { return this.service.settleFixedTerm(id, dto, user.id); }
   @Post(':id/redeem') @RequirePermissions('financial_investments.settle') redeem(@Param('id') id: string, @Body() dto: RedeemInvestmentFundDto, @CurrentUser() user: AuthUser) { return this.service.redeemFund(id, dto, user.id); }
+  @Post(':id/cancel') @RequirePermissions('financial_investments.settle') cancel(@Param('id') id: string, @CurrentUser() user: AuthUser) { return this.service.cancel(id, user.id); }
 }

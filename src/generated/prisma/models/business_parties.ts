@@ -304,6 +304,7 @@ export type business_partiesWhereInput = {
   created_by?: Prisma.UuidNullableFilter<"business_parties"> | string | null
   updated_by?: Prisma.UuidNullableFilter<"business_parties"> | string | null
   deleted_by?: Prisma.UuidNullableFilter<"business_parties"> | string | null
+  creditor_loans?: Prisma.Creditor_loansListRelationFilter
   delivery_notes?: Prisma.Delivery_notesListRelationFilter
   dispatch_orders?: Prisma.Dispatch_ordersListRelationFilter
   documents?: Prisma.DocumentsListRelationFilter
@@ -350,6 +351,7 @@ export type business_partiesOrderByWithRelationInput = {
   created_by?: Prisma.SortOrderInput | Prisma.SortOrder
   updated_by?: Prisma.SortOrderInput | Prisma.SortOrder
   deleted_by?: Prisma.SortOrderInput | Prisma.SortOrder
+  creditor_loans?: Prisma.creditor_loansOrderByRelationAggregateInput
   delivery_notes?: Prisma.delivery_notesOrderByRelationAggregateInput
   dispatch_orders?: Prisma.dispatch_ordersOrderByRelationAggregateInput
   documents?: Prisma.documentsOrderByRelationAggregateInput
@@ -399,6 +401,7 @@ export type business_partiesWhereUniqueInput = Prisma.AtLeast<{
   created_by?: Prisma.UuidNullableFilter<"business_parties"> | string | null
   updated_by?: Prisma.UuidNullableFilter<"business_parties"> | string | null
   deleted_by?: Prisma.UuidNullableFilter<"business_parties"> | string | null
+  creditor_loans?: Prisma.Creditor_loansListRelationFilter
   delivery_notes?: Prisma.Delivery_notesListRelationFilter
   dispatch_orders?: Prisma.Dispatch_ordersListRelationFilter
   documents?: Prisma.DocumentsListRelationFilter
@@ -491,6 +494,7 @@ export type business_partiesCreateInput = {
   created_by?: string | null
   updated_by?: string | null
   deleted_by?: string | null
+  creditor_loans?: Prisma.creditor_loansCreateNestedManyWithoutPartyInput
   delivery_notes?: Prisma.delivery_notesCreateNestedManyWithoutBusiness_partiesInput
   dispatch_orders?: Prisma.dispatch_ordersCreateNestedManyWithoutCustomersInput
   documents?: Prisma.documentsCreateNestedManyWithoutBusiness_partiesInput
@@ -537,6 +541,7 @@ export type business_partiesUncheckedCreateInput = {
   created_by?: string | null
   updated_by?: string | null
   deleted_by?: string | null
+  creditor_loans?: Prisma.creditor_loansUncheckedCreateNestedManyWithoutPartyInput
   delivery_notes?: Prisma.delivery_notesUncheckedCreateNestedManyWithoutBusiness_partiesInput
   dispatch_orders?: Prisma.dispatch_ordersUncheckedCreateNestedManyWithoutCustomersInput
   documents?: Prisma.documentsUncheckedCreateNestedManyWithoutBusiness_partiesInput
@@ -583,6 +588,7 @@ export type business_partiesUpdateInput = {
   created_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   updated_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   deleted_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  creditor_loans?: Prisma.creditor_loansUpdateManyWithoutPartyNestedInput
   delivery_notes?: Prisma.delivery_notesUpdateManyWithoutBusiness_partiesNestedInput
   dispatch_orders?: Prisma.dispatch_ordersUpdateManyWithoutCustomersNestedInput
   documents?: Prisma.documentsUpdateManyWithoutBusiness_partiesNestedInput
@@ -629,6 +635,7 @@ export type business_partiesUncheckedUpdateInput = {
   created_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   updated_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   deleted_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  creditor_loans?: Prisma.creditor_loansUncheckedUpdateManyWithoutPartyNestedInput
   delivery_notes?: Prisma.delivery_notesUncheckedUpdateManyWithoutBusiness_partiesNestedInput
   dispatch_orders?: Prisma.dispatch_ordersUncheckedUpdateManyWithoutCustomersNestedInput
   documents?: Prisma.documentsUncheckedUpdateManyWithoutBusiness_partiesNestedInput
@@ -715,14 +722,14 @@ export type business_partiesUncheckedUpdateManyInput = {
   deleted_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
 }
 
-export type Business_partiesNullableScalarRelationFilter = {
-  is?: Prisma.business_partiesWhereInput | null
-  isNot?: Prisma.business_partiesWhereInput | null
-}
-
 export type Business_partiesScalarRelationFilter = {
   is?: Prisma.business_partiesWhereInput
   isNot?: Prisma.business_partiesWhereInput
+}
+
+export type Business_partiesNullableScalarRelationFilter = {
+  is?: Prisma.business_partiesWhereInput | null
+  isNot?: Prisma.business_partiesWhereInput | null
 }
 
 export type business_partiesCountOrderByAggregateInput = {
@@ -788,6 +795,20 @@ export type business_partiesMinOrderByAggregateInput = {
 
 export type business_partiesSumOrderByAggregateInput = {
   exemption_rate?: Prisma.SortOrder
+}
+
+export type business_partiesCreateNestedOneWithoutCreditor_loansInput = {
+  create?: Prisma.XOR<Prisma.business_partiesCreateWithoutCreditor_loansInput, Prisma.business_partiesUncheckedCreateWithoutCreditor_loansInput>
+  connectOrCreate?: Prisma.business_partiesCreateOrConnectWithoutCreditor_loansInput
+  connect?: Prisma.business_partiesWhereUniqueInput
+}
+
+export type business_partiesUpdateOneRequiredWithoutCreditor_loansNestedInput = {
+  create?: Prisma.XOR<Prisma.business_partiesCreateWithoutCreditor_loansInput, Prisma.business_partiesUncheckedCreateWithoutCreditor_loansInput>
+  connectOrCreate?: Prisma.business_partiesCreateOrConnectWithoutCreditor_loansInput
+  upsert?: Prisma.business_partiesUpsertWithoutCreditor_loansInput
+  connect?: Prisma.business_partiesWhereUniqueInput
+  update?: Prisma.XOR<Prisma.XOR<Prisma.business_partiesUpdateToOneWithWhereWithoutCreditor_loansInput, Prisma.business_partiesUpdateWithoutCreditor_loansInput>, Prisma.business_partiesUncheckedUpdateWithoutCreditor_loansInput>
 }
 
 export type business_partiesCreateNestedOneWithoutDocumentsInput = {
@@ -1200,6 +1221,206 @@ export type business_partiesUpdateOneRequiredWithoutCurrent_accountsNestedInput 
   update?: Prisma.XOR<Prisma.XOR<Prisma.business_partiesUpdateToOneWithWhereWithoutCurrent_accountsInput, Prisma.business_partiesUpdateWithoutCurrent_accountsInput>, Prisma.business_partiesUncheckedUpdateWithoutCurrent_accountsInput>
 }
 
+export type business_partiesCreateWithoutCreditor_loansInput = {
+  id?: string
+  type: $Enums.PartyType
+  name: string
+  business_names?: string | null
+  document_type?: string | null
+  email?: string | null
+  tax_id?: string | null
+  vat_condition?: string | null
+  exemption_rate?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  active?: boolean
+  created_at?: Date | string
+  updated_at?: Date | string | null
+  deleted_at?: Date | string | null
+  created_by?: string | null
+  updated_by?: string | null
+  deleted_by?: string | null
+  delivery_notes?: Prisma.delivery_notesCreateNestedManyWithoutBusiness_partiesInput
+  dispatch_orders?: Prisma.dispatch_ordersCreateNestedManyWithoutCustomersInput
+  documents?: Prisma.documentsCreateNestedManyWithoutBusiness_partiesInput
+  party_contacts?: Prisma.party_contactsCreateNestedManyWithoutBusiness_partiesInput
+  party_locations?: Prisma.party_locationsCreateNestedManyWithoutBusiness_partiesInput
+  party_bank_accounts?: Prisma.party_bank_accountsCreateNestedManyWithoutBusiness_partiesInput
+  employees?: Prisma.employeesCreateNestedManyWithoutPartyInput
+  partners?: Prisma.partnersCreateNestedManyWithoutPartyInput
+  payments?: Prisma.paymentsCreateNestedManyWithoutPartyInput
+  credit_cards?: Prisma.credit_cardsCreateNestedManyWithoutPartyInput
+  current_accounts?: Prisma.current_accountsCreateNestedManyWithoutPartyInput
+  commercial_operations?: Prisma.commercial_operationsCreateNestedManyWithoutPartyInput
+  hr_accounts?: Prisma.hr_accountsCreateNestedManyWithoutPartyInput
+  hr_vales?: Prisma.hr_valesCreateNestedManyWithoutPartyInput
+  product_suppliers?: Prisma.product_suppliersCreateNestedManyWithoutBusiness_partiesInput
+  product_party_prices?: Prisma.product_party_pricesCreateNestedManyWithoutBusiness_partiesInput
+  product_party_price_history?: Prisma.product_party_price_historyCreateNestedManyWithoutBusiness_partiesInput
+  international_operations?: Prisma.international_operationsCreateNestedManyWithoutPrimary_supplierInput
+  withholding_profiles?: Prisma.business_party_withholding_profilesCreateNestedManyWithoutBusiness_partyInput
+  iibb_registrations?: Prisma.business_party_iibb_registrationsCreateNestedManyWithoutBusiness_partyInput
+  withholdings?: Prisma.withholdingsCreateNestedManyWithoutBusiness_partyInput
+  maintenance_orders_as_supplier?: Prisma.maintenance_ordersCreateNestedManyWithoutSupplierInput
+  maintenance_services_as_supplier?: Prisma.maintenance_servicesCreateNestedManyWithoutSupplierInput
+  tires_as_supplier?: Prisma.tiresCreateNestedManyWithoutPurchase_supplierInput
+  roles?: Prisma.business_party_rolesCreateNestedManyWithoutPartyInput
+  task_boards?: Prisma.task_boardsCreateNestedManyWithoutPartyInput
+  tasks?: Prisma.tasksCreateNestedManyWithoutPartyInput
+}
+
+export type business_partiesUncheckedCreateWithoutCreditor_loansInput = {
+  id?: string
+  type: $Enums.PartyType
+  name: string
+  business_names?: string | null
+  document_type?: string | null
+  email?: string | null
+  tax_id?: string | null
+  vat_condition?: string | null
+  exemption_rate?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  active?: boolean
+  created_at?: Date | string
+  updated_at?: Date | string | null
+  deleted_at?: Date | string | null
+  created_by?: string | null
+  updated_by?: string | null
+  deleted_by?: string | null
+  delivery_notes?: Prisma.delivery_notesUncheckedCreateNestedManyWithoutBusiness_partiesInput
+  dispatch_orders?: Prisma.dispatch_ordersUncheckedCreateNestedManyWithoutCustomersInput
+  documents?: Prisma.documentsUncheckedCreateNestedManyWithoutBusiness_partiesInput
+  party_contacts?: Prisma.party_contactsUncheckedCreateNestedManyWithoutBusiness_partiesInput
+  party_locations?: Prisma.party_locationsUncheckedCreateNestedManyWithoutBusiness_partiesInput
+  party_bank_accounts?: Prisma.party_bank_accountsUncheckedCreateNestedManyWithoutBusiness_partiesInput
+  employees?: Prisma.employeesUncheckedCreateNestedManyWithoutPartyInput
+  partners?: Prisma.partnersUncheckedCreateNestedManyWithoutPartyInput
+  payments?: Prisma.paymentsUncheckedCreateNestedManyWithoutPartyInput
+  credit_cards?: Prisma.credit_cardsUncheckedCreateNestedManyWithoutPartyInput
+  current_accounts?: Prisma.current_accountsUncheckedCreateNestedManyWithoutPartyInput
+  commercial_operations?: Prisma.commercial_operationsUncheckedCreateNestedManyWithoutPartyInput
+  hr_accounts?: Prisma.hr_accountsUncheckedCreateNestedManyWithoutPartyInput
+  hr_vales?: Prisma.hr_valesUncheckedCreateNestedManyWithoutPartyInput
+  product_suppliers?: Prisma.product_suppliersUncheckedCreateNestedManyWithoutBusiness_partiesInput
+  product_party_prices?: Prisma.product_party_pricesUncheckedCreateNestedManyWithoutBusiness_partiesInput
+  product_party_price_history?: Prisma.product_party_price_historyUncheckedCreateNestedManyWithoutBusiness_partiesInput
+  international_operations?: Prisma.international_operationsUncheckedCreateNestedManyWithoutPrimary_supplierInput
+  withholding_profiles?: Prisma.business_party_withholding_profilesUncheckedCreateNestedManyWithoutBusiness_partyInput
+  iibb_registrations?: Prisma.business_party_iibb_registrationsUncheckedCreateNestedManyWithoutBusiness_partyInput
+  withholdings?: Prisma.withholdingsUncheckedCreateNestedManyWithoutBusiness_partyInput
+  maintenance_orders_as_supplier?: Prisma.maintenance_ordersUncheckedCreateNestedManyWithoutSupplierInput
+  maintenance_services_as_supplier?: Prisma.maintenance_servicesUncheckedCreateNestedManyWithoutSupplierInput
+  tires_as_supplier?: Prisma.tiresUncheckedCreateNestedManyWithoutPurchase_supplierInput
+  roles?: Prisma.business_party_rolesUncheckedCreateNestedManyWithoutPartyInput
+  task_boards?: Prisma.task_boardsUncheckedCreateNestedManyWithoutPartyInput
+  tasks?: Prisma.tasksUncheckedCreateNestedManyWithoutPartyInput
+}
+
+export type business_partiesCreateOrConnectWithoutCreditor_loansInput = {
+  where: Prisma.business_partiesWhereUniqueInput
+  create: Prisma.XOR<Prisma.business_partiesCreateWithoutCreditor_loansInput, Prisma.business_partiesUncheckedCreateWithoutCreditor_loansInput>
+}
+
+export type business_partiesUpsertWithoutCreditor_loansInput = {
+  update: Prisma.XOR<Prisma.business_partiesUpdateWithoutCreditor_loansInput, Prisma.business_partiesUncheckedUpdateWithoutCreditor_loansInput>
+  create: Prisma.XOR<Prisma.business_partiesCreateWithoutCreditor_loansInput, Prisma.business_partiesUncheckedCreateWithoutCreditor_loansInput>
+  where?: Prisma.business_partiesWhereInput
+}
+
+export type business_partiesUpdateToOneWithWhereWithoutCreditor_loansInput = {
+  where?: Prisma.business_partiesWhereInput
+  data: Prisma.XOR<Prisma.business_partiesUpdateWithoutCreditor_loansInput, Prisma.business_partiesUncheckedUpdateWithoutCreditor_loansInput>
+}
+
+export type business_partiesUpdateWithoutCreditor_loansInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  type?: Prisma.EnumPartyTypeFieldUpdateOperationsInput | $Enums.PartyType
+  name?: Prisma.StringFieldUpdateOperationsInput | string
+  business_names?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  document_type?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  tax_id?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  vat_condition?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  exemption_rate?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  active?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  created_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updated_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  deleted_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  created_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  updated_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  deleted_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  delivery_notes?: Prisma.delivery_notesUpdateManyWithoutBusiness_partiesNestedInput
+  dispatch_orders?: Prisma.dispatch_ordersUpdateManyWithoutCustomersNestedInput
+  documents?: Prisma.documentsUpdateManyWithoutBusiness_partiesNestedInput
+  party_contacts?: Prisma.party_contactsUpdateManyWithoutBusiness_partiesNestedInput
+  party_locations?: Prisma.party_locationsUpdateManyWithoutBusiness_partiesNestedInput
+  party_bank_accounts?: Prisma.party_bank_accountsUpdateManyWithoutBusiness_partiesNestedInput
+  employees?: Prisma.employeesUpdateManyWithoutPartyNestedInput
+  partners?: Prisma.partnersUpdateManyWithoutPartyNestedInput
+  payments?: Prisma.paymentsUpdateManyWithoutPartyNestedInput
+  credit_cards?: Prisma.credit_cardsUpdateManyWithoutPartyNestedInput
+  current_accounts?: Prisma.current_accountsUpdateManyWithoutPartyNestedInput
+  commercial_operations?: Prisma.commercial_operationsUpdateManyWithoutPartyNestedInput
+  hr_accounts?: Prisma.hr_accountsUpdateManyWithoutPartyNestedInput
+  hr_vales?: Prisma.hr_valesUpdateManyWithoutPartyNestedInput
+  product_suppliers?: Prisma.product_suppliersUpdateManyWithoutBusiness_partiesNestedInput
+  product_party_prices?: Prisma.product_party_pricesUpdateManyWithoutBusiness_partiesNestedInput
+  product_party_price_history?: Prisma.product_party_price_historyUpdateManyWithoutBusiness_partiesNestedInput
+  international_operations?: Prisma.international_operationsUpdateManyWithoutPrimary_supplierNestedInput
+  withholding_profiles?: Prisma.business_party_withholding_profilesUpdateManyWithoutBusiness_partyNestedInput
+  iibb_registrations?: Prisma.business_party_iibb_registrationsUpdateManyWithoutBusiness_partyNestedInput
+  withholdings?: Prisma.withholdingsUpdateManyWithoutBusiness_partyNestedInput
+  maintenance_orders_as_supplier?: Prisma.maintenance_ordersUpdateManyWithoutSupplierNestedInput
+  maintenance_services_as_supplier?: Prisma.maintenance_servicesUpdateManyWithoutSupplierNestedInput
+  tires_as_supplier?: Prisma.tiresUpdateManyWithoutPurchase_supplierNestedInput
+  roles?: Prisma.business_party_rolesUpdateManyWithoutPartyNestedInput
+  task_boards?: Prisma.task_boardsUpdateManyWithoutPartyNestedInput
+  tasks?: Prisma.tasksUpdateManyWithoutPartyNestedInput
+}
+
+export type business_partiesUncheckedUpdateWithoutCreditor_loansInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  type?: Prisma.EnumPartyTypeFieldUpdateOperationsInput | $Enums.PartyType
+  name?: Prisma.StringFieldUpdateOperationsInput | string
+  business_names?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  document_type?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  tax_id?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  vat_condition?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  exemption_rate?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  active?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  created_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updated_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  deleted_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  created_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  updated_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  deleted_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  delivery_notes?: Prisma.delivery_notesUncheckedUpdateManyWithoutBusiness_partiesNestedInput
+  dispatch_orders?: Prisma.dispatch_ordersUncheckedUpdateManyWithoutCustomersNestedInput
+  documents?: Prisma.documentsUncheckedUpdateManyWithoutBusiness_partiesNestedInput
+  party_contacts?: Prisma.party_contactsUncheckedUpdateManyWithoutBusiness_partiesNestedInput
+  party_locations?: Prisma.party_locationsUncheckedUpdateManyWithoutBusiness_partiesNestedInput
+  party_bank_accounts?: Prisma.party_bank_accountsUncheckedUpdateManyWithoutBusiness_partiesNestedInput
+  employees?: Prisma.employeesUncheckedUpdateManyWithoutPartyNestedInput
+  partners?: Prisma.partnersUncheckedUpdateManyWithoutPartyNestedInput
+  payments?: Prisma.paymentsUncheckedUpdateManyWithoutPartyNestedInput
+  credit_cards?: Prisma.credit_cardsUncheckedUpdateManyWithoutPartyNestedInput
+  current_accounts?: Prisma.current_accountsUncheckedUpdateManyWithoutPartyNestedInput
+  commercial_operations?: Prisma.commercial_operationsUncheckedUpdateManyWithoutPartyNestedInput
+  hr_accounts?: Prisma.hr_accountsUncheckedUpdateManyWithoutPartyNestedInput
+  hr_vales?: Prisma.hr_valesUncheckedUpdateManyWithoutPartyNestedInput
+  product_suppliers?: Prisma.product_suppliersUncheckedUpdateManyWithoutBusiness_partiesNestedInput
+  product_party_prices?: Prisma.product_party_pricesUncheckedUpdateManyWithoutBusiness_partiesNestedInput
+  product_party_price_history?: Prisma.product_party_price_historyUncheckedUpdateManyWithoutBusiness_partiesNestedInput
+  international_operations?: Prisma.international_operationsUncheckedUpdateManyWithoutPrimary_supplierNestedInput
+  withholding_profiles?: Prisma.business_party_withholding_profilesUncheckedUpdateManyWithoutBusiness_partyNestedInput
+  iibb_registrations?: Prisma.business_party_iibb_registrationsUncheckedUpdateManyWithoutBusiness_partyNestedInput
+  withholdings?: Prisma.withholdingsUncheckedUpdateManyWithoutBusiness_partyNestedInput
+  maintenance_orders_as_supplier?: Prisma.maintenance_ordersUncheckedUpdateManyWithoutSupplierNestedInput
+  maintenance_services_as_supplier?: Prisma.maintenance_servicesUncheckedUpdateManyWithoutSupplierNestedInput
+  tires_as_supplier?: Prisma.tiresUncheckedUpdateManyWithoutPurchase_supplierNestedInput
+  roles?: Prisma.business_party_rolesUncheckedUpdateManyWithoutPartyNestedInput
+  task_boards?: Prisma.task_boardsUncheckedUpdateManyWithoutPartyNestedInput
+  tasks?: Prisma.tasksUncheckedUpdateManyWithoutPartyNestedInput
+}
+
 export type business_partiesCreateWithoutDocumentsInput = {
   id?: string
   type: $Enums.PartyType
@@ -1217,6 +1438,7 @@ export type business_partiesCreateWithoutDocumentsInput = {
   created_by?: string | null
   updated_by?: string | null
   deleted_by?: string | null
+  creditor_loans?: Prisma.creditor_loansCreateNestedManyWithoutPartyInput
   delivery_notes?: Prisma.delivery_notesCreateNestedManyWithoutBusiness_partiesInput
   dispatch_orders?: Prisma.dispatch_ordersCreateNestedManyWithoutCustomersInput
   party_contacts?: Prisma.party_contactsCreateNestedManyWithoutBusiness_partiesInput
@@ -1262,6 +1484,7 @@ export type business_partiesUncheckedCreateWithoutDocumentsInput = {
   created_by?: string | null
   updated_by?: string | null
   deleted_by?: string | null
+  creditor_loans?: Prisma.creditor_loansUncheckedCreateNestedManyWithoutPartyInput
   delivery_notes?: Prisma.delivery_notesUncheckedCreateNestedManyWithoutBusiness_partiesInput
   dispatch_orders?: Prisma.dispatch_ordersUncheckedCreateNestedManyWithoutCustomersInput
   party_contacts?: Prisma.party_contactsUncheckedCreateNestedManyWithoutBusiness_partiesInput
@@ -1323,6 +1546,7 @@ export type business_partiesUpdateWithoutDocumentsInput = {
   created_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   updated_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   deleted_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  creditor_loans?: Prisma.creditor_loansUpdateManyWithoutPartyNestedInput
   delivery_notes?: Prisma.delivery_notesUpdateManyWithoutBusiness_partiesNestedInput
   dispatch_orders?: Prisma.dispatch_ordersUpdateManyWithoutCustomersNestedInput
   party_contacts?: Prisma.party_contactsUpdateManyWithoutBusiness_partiesNestedInput
@@ -1368,6 +1592,7 @@ export type business_partiesUncheckedUpdateWithoutDocumentsInput = {
   created_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   updated_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   deleted_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  creditor_loans?: Prisma.creditor_loansUncheckedUpdateManyWithoutPartyNestedInput
   delivery_notes?: Prisma.delivery_notesUncheckedUpdateManyWithoutBusiness_partiesNestedInput
   dispatch_orders?: Prisma.dispatch_ordersUncheckedUpdateManyWithoutCustomersNestedInput
   party_contacts?: Prisma.party_contactsUncheckedUpdateManyWithoutBusiness_partiesNestedInput
@@ -1413,6 +1638,7 @@ export type business_partiesCreateWithoutEmployeesInput = {
   created_by?: string | null
   updated_by?: string | null
   deleted_by?: string | null
+  creditor_loans?: Prisma.creditor_loansCreateNestedManyWithoutPartyInput
   delivery_notes?: Prisma.delivery_notesCreateNestedManyWithoutBusiness_partiesInput
   dispatch_orders?: Prisma.dispatch_ordersCreateNestedManyWithoutCustomersInput
   documents?: Prisma.documentsCreateNestedManyWithoutBusiness_partiesInput
@@ -1458,6 +1684,7 @@ export type business_partiesUncheckedCreateWithoutEmployeesInput = {
   created_by?: string | null
   updated_by?: string | null
   deleted_by?: string | null
+  creditor_loans?: Prisma.creditor_loansUncheckedCreateNestedManyWithoutPartyInput
   delivery_notes?: Prisma.delivery_notesUncheckedCreateNestedManyWithoutBusiness_partiesInput
   dispatch_orders?: Prisma.dispatch_ordersUncheckedCreateNestedManyWithoutCustomersInput
   documents?: Prisma.documentsUncheckedCreateNestedManyWithoutBusiness_partiesInput
@@ -1519,6 +1746,7 @@ export type business_partiesUpdateWithoutEmployeesInput = {
   created_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   updated_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   deleted_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  creditor_loans?: Prisma.creditor_loansUpdateManyWithoutPartyNestedInput
   delivery_notes?: Prisma.delivery_notesUpdateManyWithoutBusiness_partiesNestedInput
   dispatch_orders?: Prisma.dispatch_ordersUpdateManyWithoutCustomersNestedInput
   documents?: Prisma.documentsUpdateManyWithoutBusiness_partiesNestedInput
@@ -1564,6 +1792,7 @@ export type business_partiesUncheckedUpdateWithoutEmployeesInput = {
   created_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   updated_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   deleted_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  creditor_loans?: Prisma.creditor_loansUncheckedUpdateManyWithoutPartyNestedInput
   delivery_notes?: Prisma.delivery_notesUncheckedUpdateManyWithoutBusiness_partiesNestedInput
   dispatch_orders?: Prisma.dispatch_ordersUncheckedUpdateManyWithoutCustomersNestedInput
   documents?: Prisma.documentsUncheckedUpdateManyWithoutBusiness_partiesNestedInput
@@ -1609,6 +1838,7 @@ export type business_partiesCreateWithoutPartnersInput = {
   created_by?: string | null
   updated_by?: string | null
   deleted_by?: string | null
+  creditor_loans?: Prisma.creditor_loansCreateNestedManyWithoutPartyInput
   delivery_notes?: Prisma.delivery_notesCreateNestedManyWithoutBusiness_partiesInput
   dispatch_orders?: Prisma.dispatch_ordersCreateNestedManyWithoutCustomersInput
   documents?: Prisma.documentsCreateNestedManyWithoutBusiness_partiesInput
@@ -1654,6 +1884,7 @@ export type business_partiesUncheckedCreateWithoutPartnersInput = {
   created_by?: string | null
   updated_by?: string | null
   deleted_by?: string | null
+  creditor_loans?: Prisma.creditor_loansUncheckedCreateNestedManyWithoutPartyInput
   delivery_notes?: Prisma.delivery_notesUncheckedCreateNestedManyWithoutBusiness_partiesInput
   dispatch_orders?: Prisma.dispatch_ordersUncheckedCreateNestedManyWithoutCustomersInput
   documents?: Prisma.documentsUncheckedCreateNestedManyWithoutBusiness_partiesInput
@@ -1715,6 +1946,7 @@ export type business_partiesUpdateWithoutPartnersInput = {
   created_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   updated_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   deleted_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  creditor_loans?: Prisma.creditor_loansUpdateManyWithoutPartyNestedInput
   delivery_notes?: Prisma.delivery_notesUpdateManyWithoutBusiness_partiesNestedInput
   dispatch_orders?: Prisma.dispatch_ordersUpdateManyWithoutCustomersNestedInput
   documents?: Prisma.documentsUpdateManyWithoutBusiness_partiesNestedInput
@@ -1760,6 +1992,7 @@ export type business_partiesUncheckedUpdateWithoutPartnersInput = {
   created_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   updated_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   deleted_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  creditor_loans?: Prisma.creditor_loansUncheckedUpdateManyWithoutPartyNestedInput
   delivery_notes?: Prisma.delivery_notesUncheckedUpdateManyWithoutBusiness_partiesNestedInput
   dispatch_orders?: Prisma.dispatch_ordersUncheckedUpdateManyWithoutCustomersNestedInput
   documents?: Prisma.documentsUncheckedUpdateManyWithoutBusiness_partiesNestedInput
@@ -1805,6 +2038,7 @@ export type business_partiesCreateWithoutWithholding_profilesInput = {
   created_by?: string | null
   updated_by?: string | null
   deleted_by?: string | null
+  creditor_loans?: Prisma.creditor_loansCreateNestedManyWithoutPartyInput
   delivery_notes?: Prisma.delivery_notesCreateNestedManyWithoutBusiness_partiesInput
   dispatch_orders?: Prisma.dispatch_ordersCreateNestedManyWithoutCustomersInput
   documents?: Prisma.documentsCreateNestedManyWithoutBusiness_partiesInput
@@ -1850,6 +2084,7 @@ export type business_partiesUncheckedCreateWithoutWithholding_profilesInput = {
   created_by?: string | null
   updated_by?: string | null
   deleted_by?: string | null
+  creditor_loans?: Prisma.creditor_loansUncheckedCreateNestedManyWithoutPartyInput
   delivery_notes?: Prisma.delivery_notesUncheckedCreateNestedManyWithoutBusiness_partiesInput
   dispatch_orders?: Prisma.dispatch_ordersUncheckedCreateNestedManyWithoutCustomersInput
   documents?: Prisma.documentsUncheckedCreateNestedManyWithoutBusiness_partiesInput
@@ -1911,6 +2146,7 @@ export type business_partiesUpdateWithoutWithholding_profilesInput = {
   created_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   updated_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   deleted_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  creditor_loans?: Prisma.creditor_loansUpdateManyWithoutPartyNestedInput
   delivery_notes?: Prisma.delivery_notesUpdateManyWithoutBusiness_partiesNestedInput
   dispatch_orders?: Prisma.dispatch_ordersUpdateManyWithoutCustomersNestedInput
   documents?: Prisma.documentsUpdateManyWithoutBusiness_partiesNestedInput
@@ -1956,6 +2192,7 @@ export type business_partiesUncheckedUpdateWithoutWithholding_profilesInput = {
   created_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   updated_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   deleted_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  creditor_loans?: Prisma.creditor_loansUncheckedUpdateManyWithoutPartyNestedInput
   delivery_notes?: Prisma.delivery_notesUncheckedUpdateManyWithoutBusiness_partiesNestedInput
   dispatch_orders?: Prisma.dispatch_ordersUncheckedUpdateManyWithoutCustomersNestedInput
   documents?: Prisma.documentsUncheckedUpdateManyWithoutBusiness_partiesNestedInput
@@ -2001,6 +2238,7 @@ export type business_partiesCreateWithoutIibb_registrationsInput = {
   created_by?: string | null
   updated_by?: string | null
   deleted_by?: string | null
+  creditor_loans?: Prisma.creditor_loansCreateNestedManyWithoutPartyInput
   delivery_notes?: Prisma.delivery_notesCreateNestedManyWithoutBusiness_partiesInput
   dispatch_orders?: Prisma.dispatch_ordersCreateNestedManyWithoutCustomersInput
   documents?: Prisma.documentsCreateNestedManyWithoutBusiness_partiesInput
@@ -2046,6 +2284,7 @@ export type business_partiesUncheckedCreateWithoutIibb_registrationsInput = {
   created_by?: string | null
   updated_by?: string | null
   deleted_by?: string | null
+  creditor_loans?: Prisma.creditor_loansUncheckedCreateNestedManyWithoutPartyInput
   delivery_notes?: Prisma.delivery_notesUncheckedCreateNestedManyWithoutBusiness_partiesInput
   dispatch_orders?: Prisma.dispatch_ordersUncheckedCreateNestedManyWithoutCustomersInput
   documents?: Prisma.documentsUncheckedCreateNestedManyWithoutBusiness_partiesInput
@@ -2107,6 +2346,7 @@ export type business_partiesUpdateWithoutIibb_registrationsInput = {
   created_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   updated_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   deleted_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  creditor_loans?: Prisma.creditor_loansUpdateManyWithoutPartyNestedInput
   delivery_notes?: Prisma.delivery_notesUpdateManyWithoutBusiness_partiesNestedInput
   dispatch_orders?: Prisma.dispatch_ordersUpdateManyWithoutCustomersNestedInput
   documents?: Prisma.documentsUpdateManyWithoutBusiness_partiesNestedInput
@@ -2152,6 +2392,7 @@ export type business_partiesUncheckedUpdateWithoutIibb_registrationsInput = {
   created_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   updated_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   deleted_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  creditor_loans?: Prisma.creditor_loansUncheckedUpdateManyWithoutPartyNestedInput
   delivery_notes?: Prisma.delivery_notesUncheckedUpdateManyWithoutBusiness_partiesNestedInput
   dispatch_orders?: Prisma.dispatch_ordersUncheckedUpdateManyWithoutCustomersNestedInput
   documents?: Prisma.documentsUncheckedUpdateManyWithoutBusiness_partiesNestedInput
@@ -2197,6 +2438,7 @@ export type business_partiesCreateWithoutWithholdingsInput = {
   created_by?: string | null
   updated_by?: string | null
   deleted_by?: string | null
+  creditor_loans?: Prisma.creditor_loansCreateNestedManyWithoutPartyInput
   delivery_notes?: Prisma.delivery_notesCreateNestedManyWithoutBusiness_partiesInput
   dispatch_orders?: Prisma.dispatch_ordersCreateNestedManyWithoutCustomersInput
   documents?: Prisma.documentsCreateNestedManyWithoutBusiness_partiesInput
@@ -2242,6 +2484,7 @@ export type business_partiesUncheckedCreateWithoutWithholdingsInput = {
   created_by?: string | null
   updated_by?: string | null
   deleted_by?: string | null
+  creditor_loans?: Prisma.creditor_loansUncheckedCreateNestedManyWithoutPartyInput
   delivery_notes?: Prisma.delivery_notesUncheckedCreateNestedManyWithoutBusiness_partiesInput
   dispatch_orders?: Prisma.dispatch_ordersUncheckedCreateNestedManyWithoutCustomersInput
   documents?: Prisma.documentsUncheckedCreateNestedManyWithoutBusiness_partiesInput
@@ -2303,6 +2546,7 @@ export type business_partiesUpdateWithoutWithholdingsInput = {
   created_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   updated_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   deleted_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  creditor_loans?: Prisma.creditor_loansUpdateManyWithoutPartyNestedInput
   delivery_notes?: Prisma.delivery_notesUpdateManyWithoutBusiness_partiesNestedInput
   dispatch_orders?: Prisma.dispatch_ordersUpdateManyWithoutCustomersNestedInput
   documents?: Prisma.documentsUpdateManyWithoutBusiness_partiesNestedInput
@@ -2348,6 +2592,7 @@ export type business_partiesUncheckedUpdateWithoutWithholdingsInput = {
   created_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   updated_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   deleted_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  creditor_loans?: Prisma.creditor_loansUncheckedUpdateManyWithoutPartyNestedInput
   delivery_notes?: Prisma.delivery_notesUncheckedUpdateManyWithoutBusiness_partiesNestedInput
   dispatch_orders?: Prisma.dispatch_ordersUncheckedUpdateManyWithoutCustomersNestedInput
   documents?: Prisma.documentsUncheckedUpdateManyWithoutBusiness_partiesNestedInput
@@ -2393,6 +2638,7 @@ export type business_partiesCreateWithoutHr_accountsInput = {
   created_by?: string | null
   updated_by?: string | null
   deleted_by?: string | null
+  creditor_loans?: Prisma.creditor_loansCreateNestedManyWithoutPartyInput
   delivery_notes?: Prisma.delivery_notesCreateNestedManyWithoutBusiness_partiesInput
   dispatch_orders?: Prisma.dispatch_ordersCreateNestedManyWithoutCustomersInput
   documents?: Prisma.documentsCreateNestedManyWithoutBusiness_partiesInput
@@ -2438,6 +2684,7 @@ export type business_partiesUncheckedCreateWithoutHr_accountsInput = {
   created_by?: string | null
   updated_by?: string | null
   deleted_by?: string | null
+  creditor_loans?: Prisma.creditor_loansUncheckedCreateNestedManyWithoutPartyInput
   delivery_notes?: Prisma.delivery_notesUncheckedCreateNestedManyWithoutBusiness_partiesInput
   dispatch_orders?: Prisma.dispatch_ordersUncheckedCreateNestedManyWithoutCustomersInput
   documents?: Prisma.documentsUncheckedCreateNestedManyWithoutBusiness_partiesInput
@@ -2499,6 +2746,7 @@ export type business_partiesUpdateWithoutHr_accountsInput = {
   created_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   updated_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   deleted_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  creditor_loans?: Prisma.creditor_loansUpdateManyWithoutPartyNestedInput
   delivery_notes?: Prisma.delivery_notesUpdateManyWithoutBusiness_partiesNestedInput
   dispatch_orders?: Prisma.dispatch_ordersUpdateManyWithoutCustomersNestedInput
   documents?: Prisma.documentsUpdateManyWithoutBusiness_partiesNestedInput
@@ -2544,6 +2792,7 @@ export type business_partiesUncheckedUpdateWithoutHr_accountsInput = {
   created_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   updated_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   deleted_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  creditor_loans?: Prisma.creditor_loansUncheckedUpdateManyWithoutPartyNestedInput
   delivery_notes?: Prisma.delivery_notesUncheckedUpdateManyWithoutBusiness_partiesNestedInput
   dispatch_orders?: Prisma.dispatch_ordersUncheckedUpdateManyWithoutCustomersNestedInput
   documents?: Prisma.documentsUncheckedUpdateManyWithoutBusiness_partiesNestedInput
@@ -2589,6 +2838,7 @@ export type business_partiesCreateWithoutHr_valesInput = {
   created_by?: string | null
   updated_by?: string | null
   deleted_by?: string | null
+  creditor_loans?: Prisma.creditor_loansCreateNestedManyWithoutPartyInput
   delivery_notes?: Prisma.delivery_notesCreateNestedManyWithoutBusiness_partiesInput
   dispatch_orders?: Prisma.dispatch_ordersCreateNestedManyWithoutCustomersInput
   documents?: Prisma.documentsCreateNestedManyWithoutBusiness_partiesInput
@@ -2634,6 +2884,7 @@ export type business_partiesUncheckedCreateWithoutHr_valesInput = {
   created_by?: string | null
   updated_by?: string | null
   deleted_by?: string | null
+  creditor_loans?: Prisma.creditor_loansUncheckedCreateNestedManyWithoutPartyInput
   delivery_notes?: Prisma.delivery_notesUncheckedCreateNestedManyWithoutBusiness_partiesInput
   dispatch_orders?: Prisma.dispatch_ordersUncheckedCreateNestedManyWithoutCustomersInput
   documents?: Prisma.documentsUncheckedCreateNestedManyWithoutBusiness_partiesInput
@@ -2695,6 +2946,7 @@ export type business_partiesUpdateWithoutHr_valesInput = {
   created_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   updated_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   deleted_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  creditor_loans?: Prisma.creditor_loansUpdateManyWithoutPartyNestedInput
   delivery_notes?: Prisma.delivery_notesUpdateManyWithoutBusiness_partiesNestedInput
   dispatch_orders?: Prisma.dispatch_ordersUpdateManyWithoutCustomersNestedInput
   documents?: Prisma.documentsUpdateManyWithoutBusiness_partiesNestedInput
@@ -2740,6 +2992,7 @@ export type business_partiesUncheckedUpdateWithoutHr_valesInput = {
   created_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   updated_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   deleted_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  creditor_loans?: Prisma.creditor_loansUncheckedUpdateManyWithoutPartyNestedInput
   delivery_notes?: Prisma.delivery_notesUncheckedUpdateManyWithoutBusiness_partiesNestedInput
   dispatch_orders?: Prisma.dispatch_ordersUncheckedUpdateManyWithoutCustomersNestedInput
   documents?: Prisma.documentsUncheckedUpdateManyWithoutBusiness_partiesNestedInput
@@ -2785,6 +3038,7 @@ export type business_partiesCreateWithoutInternational_operationsInput = {
   created_by?: string | null
   updated_by?: string | null
   deleted_by?: string | null
+  creditor_loans?: Prisma.creditor_loansCreateNestedManyWithoutPartyInput
   delivery_notes?: Prisma.delivery_notesCreateNestedManyWithoutBusiness_partiesInput
   dispatch_orders?: Prisma.dispatch_ordersCreateNestedManyWithoutCustomersInput
   documents?: Prisma.documentsCreateNestedManyWithoutBusiness_partiesInput
@@ -2830,6 +3084,7 @@ export type business_partiesUncheckedCreateWithoutInternational_operationsInput 
   created_by?: string | null
   updated_by?: string | null
   deleted_by?: string | null
+  creditor_loans?: Prisma.creditor_loansUncheckedCreateNestedManyWithoutPartyInput
   delivery_notes?: Prisma.delivery_notesUncheckedCreateNestedManyWithoutBusiness_partiesInput
   dispatch_orders?: Prisma.dispatch_ordersUncheckedCreateNestedManyWithoutCustomersInput
   documents?: Prisma.documentsUncheckedCreateNestedManyWithoutBusiness_partiesInput
@@ -2891,6 +3146,7 @@ export type business_partiesUpdateWithoutInternational_operationsInput = {
   created_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   updated_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   deleted_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  creditor_loans?: Prisma.creditor_loansUpdateManyWithoutPartyNestedInput
   delivery_notes?: Prisma.delivery_notesUpdateManyWithoutBusiness_partiesNestedInput
   dispatch_orders?: Prisma.dispatch_ordersUpdateManyWithoutCustomersNestedInput
   documents?: Prisma.documentsUpdateManyWithoutBusiness_partiesNestedInput
@@ -2936,6 +3192,7 @@ export type business_partiesUncheckedUpdateWithoutInternational_operationsInput 
   created_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   updated_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   deleted_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  creditor_loans?: Prisma.creditor_loansUncheckedUpdateManyWithoutPartyNestedInput
   delivery_notes?: Prisma.delivery_notesUncheckedUpdateManyWithoutBusiness_partiesNestedInput
   dispatch_orders?: Prisma.dispatch_ordersUncheckedUpdateManyWithoutCustomersNestedInput
   documents?: Prisma.documentsUncheckedUpdateManyWithoutBusiness_partiesNestedInput
@@ -2981,6 +3238,7 @@ export type business_partiesCreateWithoutDelivery_notesInput = {
   created_by?: string | null
   updated_by?: string | null
   deleted_by?: string | null
+  creditor_loans?: Prisma.creditor_loansCreateNestedManyWithoutPartyInput
   dispatch_orders?: Prisma.dispatch_ordersCreateNestedManyWithoutCustomersInput
   documents?: Prisma.documentsCreateNestedManyWithoutBusiness_partiesInput
   party_contacts?: Prisma.party_contactsCreateNestedManyWithoutBusiness_partiesInput
@@ -3026,6 +3284,7 @@ export type business_partiesUncheckedCreateWithoutDelivery_notesInput = {
   created_by?: string | null
   updated_by?: string | null
   deleted_by?: string | null
+  creditor_loans?: Prisma.creditor_loansUncheckedCreateNestedManyWithoutPartyInput
   dispatch_orders?: Prisma.dispatch_ordersUncheckedCreateNestedManyWithoutCustomersInput
   documents?: Prisma.documentsUncheckedCreateNestedManyWithoutBusiness_partiesInput
   party_contacts?: Prisma.party_contactsUncheckedCreateNestedManyWithoutBusiness_partiesInput
@@ -3087,6 +3346,7 @@ export type business_partiesUpdateWithoutDelivery_notesInput = {
   created_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   updated_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   deleted_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  creditor_loans?: Prisma.creditor_loansUpdateManyWithoutPartyNestedInput
   dispatch_orders?: Prisma.dispatch_ordersUpdateManyWithoutCustomersNestedInput
   documents?: Prisma.documentsUpdateManyWithoutBusiness_partiesNestedInput
   party_contacts?: Prisma.party_contactsUpdateManyWithoutBusiness_partiesNestedInput
@@ -3132,6 +3392,7 @@ export type business_partiesUncheckedUpdateWithoutDelivery_notesInput = {
   created_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   updated_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   deleted_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  creditor_loans?: Prisma.creditor_loansUncheckedUpdateManyWithoutPartyNestedInput
   dispatch_orders?: Prisma.dispatch_ordersUncheckedUpdateManyWithoutCustomersNestedInput
   documents?: Prisma.documentsUncheckedUpdateManyWithoutBusiness_partiesNestedInput
   party_contacts?: Prisma.party_contactsUncheckedUpdateManyWithoutBusiness_partiesNestedInput
@@ -3177,6 +3438,7 @@ export type business_partiesCreateWithoutDispatch_ordersInput = {
   created_by?: string | null
   updated_by?: string | null
   deleted_by?: string | null
+  creditor_loans?: Prisma.creditor_loansCreateNestedManyWithoutPartyInput
   delivery_notes?: Prisma.delivery_notesCreateNestedManyWithoutBusiness_partiesInput
   documents?: Prisma.documentsCreateNestedManyWithoutBusiness_partiesInput
   party_contacts?: Prisma.party_contactsCreateNestedManyWithoutBusiness_partiesInput
@@ -3222,6 +3484,7 @@ export type business_partiesUncheckedCreateWithoutDispatch_ordersInput = {
   created_by?: string | null
   updated_by?: string | null
   deleted_by?: string | null
+  creditor_loans?: Prisma.creditor_loansUncheckedCreateNestedManyWithoutPartyInput
   delivery_notes?: Prisma.delivery_notesUncheckedCreateNestedManyWithoutBusiness_partiesInput
   documents?: Prisma.documentsUncheckedCreateNestedManyWithoutBusiness_partiesInput
   party_contacts?: Prisma.party_contactsUncheckedCreateNestedManyWithoutBusiness_partiesInput
@@ -3283,6 +3546,7 @@ export type business_partiesUpdateWithoutDispatch_ordersInput = {
   created_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   updated_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   deleted_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  creditor_loans?: Prisma.creditor_loansUpdateManyWithoutPartyNestedInput
   delivery_notes?: Prisma.delivery_notesUpdateManyWithoutBusiness_partiesNestedInput
   documents?: Prisma.documentsUpdateManyWithoutBusiness_partiesNestedInput
   party_contacts?: Prisma.party_contactsUpdateManyWithoutBusiness_partiesNestedInput
@@ -3328,6 +3592,7 @@ export type business_partiesUncheckedUpdateWithoutDispatch_ordersInput = {
   created_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   updated_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   deleted_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  creditor_loans?: Prisma.creditor_loansUncheckedUpdateManyWithoutPartyNestedInput
   delivery_notes?: Prisma.delivery_notesUncheckedUpdateManyWithoutBusiness_partiesNestedInput
   documents?: Prisma.documentsUncheckedUpdateManyWithoutBusiness_partiesNestedInput
   party_contacts?: Prisma.party_contactsUncheckedUpdateManyWithoutBusiness_partiesNestedInput
@@ -3373,6 +3638,7 @@ export type business_partiesCreateWithoutMaintenance_orders_as_supplierInput = {
   created_by?: string | null
   updated_by?: string | null
   deleted_by?: string | null
+  creditor_loans?: Prisma.creditor_loansCreateNestedManyWithoutPartyInput
   delivery_notes?: Prisma.delivery_notesCreateNestedManyWithoutBusiness_partiesInput
   dispatch_orders?: Prisma.dispatch_ordersCreateNestedManyWithoutCustomersInput
   documents?: Prisma.documentsCreateNestedManyWithoutBusiness_partiesInput
@@ -3418,6 +3684,7 @@ export type business_partiesUncheckedCreateWithoutMaintenance_orders_as_supplier
   created_by?: string | null
   updated_by?: string | null
   deleted_by?: string | null
+  creditor_loans?: Prisma.creditor_loansUncheckedCreateNestedManyWithoutPartyInput
   delivery_notes?: Prisma.delivery_notesUncheckedCreateNestedManyWithoutBusiness_partiesInput
   dispatch_orders?: Prisma.dispatch_ordersUncheckedCreateNestedManyWithoutCustomersInput
   documents?: Prisma.documentsUncheckedCreateNestedManyWithoutBusiness_partiesInput
@@ -3479,6 +3746,7 @@ export type business_partiesUpdateWithoutMaintenance_orders_as_supplierInput = {
   created_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   updated_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   deleted_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  creditor_loans?: Prisma.creditor_loansUpdateManyWithoutPartyNestedInput
   delivery_notes?: Prisma.delivery_notesUpdateManyWithoutBusiness_partiesNestedInput
   dispatch_orders?: Prisma.dispatch_ordersUpdateManyWithoutCustomersNestedInput
   documents?: Prisma.documentsUpdateManyWithoutBusiness_partiesNestedInput
@@ -3524,6 +3792,7 @@ export type business_partiesUncheckedUpdateWithoutMaintenance_orders_as_supplier
   created_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   updated_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   deleted_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  creditor_loans?: Prisma.creditor_loansUncheckedUpdateManyWithoutPartyNestedInput
   delivery_notes?: Prisma.delivery_notesUncheckedUpdateManyWithoutBusiness_partiesNestedInput
   dispatch_orders?: Prisma.dispatch_ordersUncheckedUpdateManyWithoutCustomersNestedInput
   documents?: Prisma.documentsUncheckedUpdateManyWithoutBusiness_partiesNestedInput
@@ -3569,6 +3838,7 @@ export type business_partiesCreateWithoutMaintenance_services_as_supplierInput =
   created_by?: string | null
   updated_by?: string | null
   deleted_by?: string | null
+  creditor_loans?: Prisma.creditor_loansCreateNestedManyWithoutPartyInput
   delivery_notes?: Prisma.delivery_notesCreateNestedManyWithoutBusiness_partiesInput
   dispatch_orders?: Prisma.dispatch_ordersCreateNestedManyWithoutCustomersInput
   documents?: Prisma.documentsCreateNestedManyWithoutBusiness_partiesInput
@@ -3614,6 +3884,7 @@ export type business_partiesUncheckedCreateWithoutMaintenance_services_as_suppli
   created_by?: string | null
   updated_by?: string | null
   deleted_by?: string | null
+  creditor_loans?: Prisma.creditor_loansUncheckedCreateNestedManyWithoutPartyInput
   delivery_notes?: Prisma.delivery_notesUncheckedCreateNestedManyWithoutBusiness_partiesInput
   dispatch_orders?: Prisma.dispatch_ordersUncheckedCreateNestedManyWithoutCustomersInput
   documents?: Prisma.documentsUncheckedCreateNestedManyWithoutBusiness_partiesInput
@@ -3675,6 +3946,7 @@ export type business_partiesUpdateWithoutMaintenance_services_as_supplierInput =
   created_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   updated_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   deleted_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  creditor_loans?: Prisma.creditor_loansUpdateManyWithoutPartyNestedInput
   delivery_notes?: Prisma.delivery_notesUpdateManyWithoutBusiness_partiesNestedInput
   dispatch_orders?: Prisma.dispatch_ordersUpdateManyWithoutCustomersNestedInput
   documents?: Prisma.documentsUpdateManyWithoutBusiness_partiesNestedInput
@@ -3720,6 +3992,7 @@ export type business_partiesUncheckedUpdateWithoutMaintenance_services_as_suppli
   created_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   updated_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   deleted_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  creditor_loans?: Prisma.creditor_loansUncheckedUpdateManyWithoutPartyNestedInput
   delivery_notes?: Prisma.delivery_notesUncheckedUpdateManyWithoutBusiness_partiesNestedInput
   dispatch_orders?: Prisma.dispatch_ordersUncheckedUpdateManyWithoutCustomersNestedInput
   documents?: Prisma.documentsUncheckedUpdateManyWithoutBusiness_partiesNestedInput
@@ -3765,6 +4038,7 @@ export type business_partiesCreateWithoutTires_as_supplierInput = {
   created_by?: string | null
   updated_by?: string | null
   deleted_by?: string | null
+  creditor_loans?: Prisma.creditor_loansCreateNestedManyWithoutPartyInput
   delivery_notes?: Prisma.delivery_notesCreateNestedManyWithoutBusiness_partiesInput
   dispatch_orders?: Prisma.dispatch_ordersCreateNestedManyWithoutCustomersInput
   documents?: Prisma.documentsCreateNestedManyWithoutBusiness_partiesInput
@@ -3810,6 +4084,7 @@ export type business_partiesUncheckedCreateWithoutTires_as_supplierInput = {
   created_by?: string | null
   updated_by?: string | null
   deleted_by?: string | null
+  creditor_loans?: Prisma.creditor_loansUncheckedCreateNestedManyWithoutPartyInput
   delivery_notes?: Prisma.delivery_notesUncheckedCreateNestedManyWithoutBusiness_partiesInput
   dispatch_orders?: Prisma.dispatch_ordersUncheckedCreateNestedManyWithoutCustomersInput
   documents?: Prisma.documentsUncheckedCreateNestedManyWithoutBusiness_partiesInput
@@ -3871,6 +4146,7 @@ export type business_partiesUpdateWithoutTires_as_supplierInput = {
   created_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   updated_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   deleted_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  creditor_loans?: Prisma.creditor_loansUpdateManyWithoutPartyNestedInput
   delivery_notes?: Prisma.delivery_notesUpdateManyWithoutBusiness_partiesNestedInput
   dispatch_orders?: Prisma.dispatch_ordersUpdateManyWithoutCustomersNestedInput
   documents?: Prisma.documentsUpdateManyWithoutBusiness_partiesNestedInput
@@ -3916,6 +4192,7 @@ export type business_partiesUncheckedUpdateWithoutTires_as_supplierInput = {
   created_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   updated_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   deleted_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  creditor_loans?: Prisma.creditor_loansUncheckedUpdateManyWithoutPartyNestedInput
   delivery_notes?: Prisma.delivery_notesUncheckedUpdateManyWithoutBusiness_partiesNestedInput
   dispatch_orders?: Prisma.dispatch_ordersUncheckedUpdateManyWithoutCustomersNestedInput
   documents?: Prisma.documentsUncheckedUpdateManyWithoutBusiness_partiesNestedInput
@@ -3961,6 +4238,7 @@ export type business_partiesCreateWithoutRolesInput = {
   created_by?: string | null
   updated_by?: string | null
   deleted_by?: string | null
+  creditor_loans?: Prisma.creditor_loansCreateNestedManyWithoutPartyInput
   delivery_notes?: Prisma.delivery_notesCreateNestedManyWithoutBusiness_partiesInput
   dispatch_orders?: Prisma.dispatch_ordersCreateNestedManyWithoutCustomersInput
   documents?: Prisma.documentsCreateNestedManyWithoutBusiness_partiesInput
@@ -4006,6 +4284,7 @@ export type business_partiesUncheckedCreateWithoutRolesInput = {
   created_by?: string | null
   updated_by?: string | null
   deleted_by?: string | null
+  creditor_loans?: Prisma.creditor_loansUncheckedCreateNestedManyWithoutPartyInput
   delivery_notes?: Prisma.delivery_notesUncheckedCreateNestedManyWithoutBusiness_partiesInput
   dispatch_orders?: Prisma.dispatch_ordersUncheckedCreateNestedManyWithoutCustomersInput
   documents?: Prisma.documentsUncheckedCreateNestedManyWithoutBusiness_partiesInput
@@ -4067,6 +4346,7 @@ export type business_partiesUpdateWithoutRolesInput = {
   created_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   updated_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   deleted_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  creditor_loans?: Prisma.creditor_loansUpdateManyWithoutPartyNestedInput
   delivery_notes?: Prisma.delivery_notesUpdateManyWithoutBusiness_partiesNestedInput
   dispatch_orders?: Prisma.dispatch_ordersUpdateManyWithoutCustomersNestedInput
   documents?: Prisma.documentsUpdateManyWithoutBusiness_partiesNestedInput
@@ -4112,6 +4392,7 @@ export type business_partiesUncheckedUpdateWithoutRolesInput = {
   created_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   updated_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   deleted_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  creditor_loans?: Prisma.creditor_loansUncheckedUpdateManyWithoutPartyNestedInput
   delivery_notes?: Prisma.delivery_notesUncheckedUpdateManyWithoutBusiness_partiesNestedInput
   dispatch_orders?: Prisma.dispatch_ordersUncheckedUpdateManyWithoutCustomersNestedInput
   documents?: Prisma.documentsUncheckedUpdateManyWithoutBusiness_partiesNestedInput
@@ -4157,6 +4438,7 @@ export type business_partiesCreateWithoutParty_bank_accountsInput = {
   created_by?: string | null
   updated_by?: string | null
   deleted_by?: string | null
+  creditor_loans?: Prisma.creditor_loansCreateNestedManyWithoutPartyInput
   delivery_notes?: Prisma.delivery_notesCreateNestedManyWithoutBusiness_partiesInput
   dispatch_orders?: Prisma.dispatch_ordersCreateNestedManyWithoutCustomersInput
   documents?: Prisma.documentsCreateNestedManyWithoutBusiness_partiesInput
@@ -4202,6 +4484,7 @@ export type business_partiesUncheckedCreateWithoutParty_bank_accountsInput = {
   created_by?: string | null
   updated_by?: string | null
   deleted_by?: string | null
+  creditor_loans?: Prisma.creditor_loansUncheckedCreateNestedManyWithoutPartyInput
   delivery_notes?: Prisma.delivery_notesUncheckedCreateNestedManyWithoutBusiness_partiesInput
   dispatch_orders?: Prisma.dispatch_ordersUncheckedCreateNestedManyWithoutCustomersInput
   documents?: Prisma.documentsUncheckedCreateNestedManyWithoutBusiness_partiesInput
@@ -4263,6 +4546,7 @@ export type business_partiesUpdateWithoutParty_bank_accountsInput = {
   created_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   updated_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   deleted_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  creditor_loans?: Prisma.creditor_loansUpdateManyWithoutPartyNestedInput
   delivery_notes?: Prisma.delivery_notesUpdateManyWithoutBusiness_partiesNestedInput
   dispatch_orders?: Prisma.dispatch_ordersUpdateManyWithoutCustomersNestedInput
   documents?: Prisma.documentsUpdateManyWithoutBusiness_partiesNestedInput
@@ -4308,6 +4592,7 @@ export type business_partiesUncheckedUpdateWithoutParty_bank_accountsInput = {
   created_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   updated_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   deleted_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  creditor_loans?: Prisma.creditor_loansUncheckedUpdateManyWithoutPartyNestedInput
   delivery_notes?: Prisma.delivery_notesUncheckedUpdateManyWithoutBusiness_partiesNestedInput
   dispatch_orders?: Prisma.dispatch_ordersUncheckedUpdateManyWithoutCustomersNestedInput
   documents?: Prisma.documentsUncheckedUpdateManyWithoutBusiness_partiesNestedInput
@@ -4353,6 +4638,7 @@ export type business_partiesCreateWithoutParty_locationsInput = {
   created_by?: string | null
   updated_by?: string | null
   deleted_by?: string | null
+  creditor_loans?: Prisma.creditor_loansCreateNestedManyWithoutPartyInput
   delivery_notes?: Prisma.delivery_notesCreateNestedManyWithoutBusiness_partiesInput
   dispatch_orders?: Prisma.dispatch_ordersCreateNestedManyWithoutCustomersInput
   documents?: Prisma.documentsCreateNestedManyWithoutBusiness_partiesInput
@@ -4398,6 +4684,7 @@ export type business_partiesUncheckedCreateWithoutParty_locationsInput = {
   created_by?: string | null
   updated_by?: string | null
   deleted_by?: string | null
+  creditor_loans?: Prisma.creditor_loansUncheckedCreateNestedManyWithoutPartyInput
   delivery_notes?: Prisma.delivery_notesUncheckedCreateNestedManyWithoutBusiness_partiesInput
   dispatch_orders?: Prisma.dispatch_ordersUncheckedCreateNestedManyWithoutCustomersInput
   documents?: Prisma.documentsUncheckedCreateNestedManyWithoutBusiness_partiesInput
@@ -4459,6 +4746,7 @@ export type business_partiesUpdateWithoutParty_locationsInput = {
   created_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   updated_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   deleted_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  creditor_loans?: Prisma.creditor_loansUpdateManyWithoutPartyNestedInput
   delivery_notes?: Prisma.delivery_notesUpdateManyWithoutBusiness_partiesNestedInput
   dispatch_orders?: Prisma.dispatch_ordersUpdateManyWithoutCustomersNestedInput
   documents?: Prisma.documentsUpdateManyWithoutBusiness_partiesNestedInput
@@ -4504,6 +4792,7 @@ export type business_partiesUncheckedUpdateWithoutParty_locationsInput = {
   created_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   updated_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   deleted_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  creditor_loans?: Prisma.creditor_loansUncheckedUpdateManyWithoutPartyNestedInput
   delivery_notes?: Prisma.delivery_notesUncheckedUpdateManyWithoutBusiness_partiesNestedInput
   dispatch_orders?: Prisma.dispatch_ordersUncheckedUpdateManyWithoutCustomersNestedInput
   documents?: Prisma.documentsUncheckedUpdateManyWithoutBusiness_partiesNestedInput
@@ -4549,6 +4838,7 @@ export type business_partiesCreateWithoutParty_contactsInput = {
   created_by?: string | null
   updated_by?: string | null
   deleted_by?: string | null
+  creditor_loans?: Prisma.creditor_loansCreateNestedManyWithoutPartyInput
   delivery_notes?: Prisma.delivery_notesCreateNestedManyWithoutBusiness_partiesInput
   dispatch_orders?: Prisma.dispatch_ordersCreateNestedManyWithoutCustomersInput
   documents?: Prisma.documentsCreateNestedManyWithoutBusiness_partiesInput
@@ -4594,6 +4884,7 @@ export type business_partiesUncheckedCreateWithoutParty_contactsInput = {
   created_by?: string | null
   updated_by?: string | null
   deleted_by?: string | null
+  creditor_loans?: Prisma.creditor_loansUncheckedCreateNestedManyWithoutPartyInput
   delivery_notes?: Prisma.delivery_notesUncheckedCreateNestedManyWithoutBusiness_partiesInput
   dispatch_orders?: Prisma.dispatch_ordersUncheckedCreateNestedManyWithoutCustomersInput
   documents?: Prisma.documentsUncheckedCreateNestedManyWithoutBusiness_partiesInput
@@ -4655,6 +4946,7 @@ export type business_partiesUpdateWithoutParty_contactsInput = {
   created_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   updated_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   deleted_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  creditor_loans?: Prisma.creditor_loansUpdateManyWithoutPartyNestedInput
   delivery_notes?: Prisma.delivery_notesUpdateManyWithoutBusiness_partiesNestedInput
   dispatch_orders?: Prisma.dispatch_ordersUpdateManyWithoutCustomersNestedInput
   documents?: Prisma.documentsUpdateManyWithoutBusiness_partiesNestedInput
@@ -4700,6 +4992,7 @@ export type business_partiesUncheckedUpdateWithoutParty_contactsInput = {
   created_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   updated_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   deleted_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  creditor_loans?: Prisma.creditor_loansUncheckedUpdateManyWithoutPartyNestedInput
   delivery_notes?: Prisma.delivery_notesUncheckedUpdateManyWithoutBusiness_partiesNestedInput
   dispatch_orders?: Prisma.dispatch_ordersUncheckedUpdateManyWithoutCustomersNestedInput
   documents?: Prisma.documentsUncheckedUpdateManyWithoutBusiness_partiesNestedInput
@@ -4745,6 +5038,7 @@ export type business_partiesCreateWithoutProduct_suppliersInput = {
   created_by?: string | null
   updated_by?: string | null
   deleted_by?: string | null
+  creditor_loans?: Prisma.creditor_loansCreateNestedManyWithoutPartyInput
   delivery_notes?: Prisma.delivery_notesCreateNestedManyWithoutBusiness_partiesInput
   dispatch_orders?: Prisma.dispatch_ordersCreateNestedManyWithoutCustomersInput
   documents?: Prisma.documentsCreateNestedManyWithoutBusiness_partiesInput
@@ -4790,6 +5084,7 @@ export type business_partiesUncheckedCreateWithoutProduct_suppliersInput = {
   created_by?: string | null
   updated_by?: string | null
   deleted_by?: string | null
+  creditor_loans?: Prisma.creditor_loansUncheckedCreateNestedManyWithoutPartyInput
   delivery_notes?: Prisma.delivery_notesUncheckedCreateNestedManyWithoutBusiness_partiesInput
   dispatch_orders?: Prisma.dispatch_ordersUncheckedCreateNestedManyWithoutCustomersInput
   documents?: Prisma.documentsUncheckedCreateNestedManyWithoutBusiness_partiesInput
@@ -4851,6 +5146,7 @@ export type business_partiesUpdateWithoutProduct_suppliersInput = {
   created_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   updated_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   deleted_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  creditor_loans?: Prisma.creditor_loansUpdateManyWithoutPartyNestedInput
   delivery_notes?: Prisma.delivery_notesUpdateManyWithoutBusiness_partiesNestedInput
   dispatch_orders?: Prisma.dispatch_ordersUpdateManyWithoutCustomersNestedInput
   documents?: Prisma.documentsUpdateManyWithoutBusiness_partiesNestedInput
@@ -4896,6 +5192,7 @@ export type business_partiesUncheckedUpdateWithoutProduct_suppliersInput = {
   created_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   updated_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   deleted_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  creditor_loans?: Prisma.creditor_loansUncheckedUpdateManyWithoutPartyNestedInput
   delivery_notes?: Prisma.delivery_notesUncheckedUpdateManyWithoutBusiness_partiesNestedInput
   dispatch_orders?: Prisma.dispatch_ordersUncheckedUpdateManyWithoutCustomersNestedInput
   documents?: Prisma.documentsUncheckedUpdateManyWithoutBusiness_partiesNestedInput
@@ -4941,6 +5238,7 @@ export type business_partiesCreateWithoutProduct_party_pricesInput = {
   created_by?: string | null
   updated_by?: string | null
   deleted_by?: string | null
+  creditor_loans?: Prisma.creditor_loansCreateNestedManyWithoutPartyInput
   delivery_notes?: Prisma.delivery_notesCreateNestedManyWithoutBusiness_partiesInput
   dispatch_orders?: Prisma.dispatch_ordersCreateNestedManyWithoutCustomersInput
   documents?: Prisma.documentsCreateNestedManyWithoutBusiness_partiesInput
@@ -4986,6 +5284,7 @@ export type business_partiesUncheckedCreateWithoutProduct_party_pricesInput = {
   created_by?: string | null
   updated_by?: string | null
   deleted_by?: string | null
+  creditor_loans?: Prisma.creditor_loansUncheckedCreateNestedManyWithoutPartyInput
   delivery_notes?: Prisma.delivery_notesUncheckedCreateNestedManyWithoutBusiness_partiesInput
   dispatch_orders?: Prisma.dispatch_ordersUncheckedCreateNestedManyWithoutCustomersInput
   documents?: Prisma.documentsUncheckedCreateNestedManyWithoutBusiness_partiesInput
@@ -5047,6 +5346,7 @@ export type business_partiesUpdateWithoutProduct_party_pricesInput = {
   created_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   updated_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   deleted_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  creditor_loans?: Prisma.creditor_loansUpdateManyWithoutPartyNestedInput
   delivery_notes?: Prisma.delivery_notesUpdateManyWithoutBusiness_partiesNestedInput
   dispatch_orders?: Prisma.dispatch_ordersUpdateManyWithoutCustomersNestedInput
   documents?: Prisma.documentsUpdateManyWithoutBusiness_partiesNestedInput
@@ -5092,6 +5392,7 @@ export type business_partiesUncheckedUpdateWithoutProduct_party_pricesInput = {
   created_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   updated_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   deleted_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  creditor_loans?: Prisma.creditor_loansUncheckedUpdateManyWithoutPartyNestedInput
   delivery_notes?: Prisma.delivery_notesUncheckedUpdateManyWithoutBusiness_partiesNestedInput
   dispatch_orders?: Prisma.dispatch_ordersUncheckedUpdateManyWithoutCustomersNestedInput
   documents?: Prisma.documentsUncheckedUpdateManyWithoutBusiness_partiesNestedInput
@@ -5137,6 +5438,7 @@ export type business_partiesCreateWithoutProduct_party_price_historyInput = {
   created_by?: string | null
   updated_by?: string | null
   deleted_by?: string | null
+  creditor_loans?: Prisma.creditor_loansCreateNestedManyWithoutPartyInput
   delivery_notes?: Prisma.delivery_notesCreateNestedManyWithoutBusiness_partiesInput
   dispatch_orders?: Prisma.dispatch_ordersCreateNestedManyWithoutCustomersInput
   documents?: Prisma.documentsCreateNestedManyWithoutBusiness_partiesInput
@@ -5182,6 +5484,7 @@ export type business_partiesUncheckedCreateWithoutProduct_party_price_historyInp
   created_by?: string | null
   updated_by?: string | null
   deleted_by?: string | null
+  creditor_loans?: Prisma.creditor_loansUncheckedCreateNestedManyWithoutPartyInput
   delivery_notes?: Prisma.delivery_notesUncheckedCreateNestedManyWithoutBusiness_partiesInput
   dispatch_orders?: Prisma.dispatch_ordersUncheckedCreateNestedManyWithoutCustomersInput
   documents?: Prisma.documentsUncheckedCreateNestedManyWithoutBusiness_partiesInput
@@ -5243,6 +5546,7 @@ export type business_partiesUpdateWithoutProduct_party_price_historyInput = {
   created_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   updated_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   deleted_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  creditor_loans?: Prisma.creditor_loansUpdateManyWithoutPartyNestedInput
   delivery_notes?: Prisma.delivery_notesUpdateManyWithoutBusiness_partiesNestedInput
   dispatch_orders?: Prisma.dispatch_ordersUpdateManyWithoutCustomersNestedInput
   documents?: Prisma.documentsUpdateManyWithoutBusiness_partiesNestedInput
@@ -5288,6 +5592,7 @@ export type business_partiesUncheckedUpdateWithoutProduct_party_price_historyInp
   created_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   updated_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   deleted_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  creditor_loans?: Prisma.creditor_loansUncheckedUpdateManyWithoutPartyNestedInput
   delivery_notes?: Prisma.delivery_notesUncheckedUpdateManyWithoutBusiness_partiesNestedInput
   dispatch_orders?: Prisma.dispatch_ordersUncheckedUpdateManyWithoutCustomersNestedInput
   documents?: Prisma.documentsUncheckedUpdateManyWithoutBusiness_partiesNestedInput
@@ -5333,6 +5638,7 @@ export type business_partiesCreateWithoutCommercial_operationsInput = {
   created_by?: string | null
   updated_by?: string | null
   deleted_by?: string | null
+  creditor_loans?: Prisma.creditor_loansCreateNestedManyWithoutPartyInput
   delivery_notes?: Prisma.delivery_notesCreateNestedManyWithoutBusiness_partiesInput
   dispatch_orders?: Prisma.dispatch_ordersCreateNestedManyWithoutCustomersInput
   documents?: Prisma.documentsCreateNestedManyWithoutBusiness_partiesInput
@@ -5378,6 +5684,7 @@ export type business_partiesUncheckedCreateWithoutCommercial_operationsInput = {
   created_by?: string | null
   updated_by?: string | null
   deleted_by?: string | null
+  creditor_loans?: Prisma.creditor_loansUncheckedCreateNestedManyWithoutPartyInput
   delivery_notes?: Prisma.delivery_notesUncheckedCreateNestedManyWithoutBusiness_partiesInput
   dispatch_orders?: Prisma.dispatch_ordersUncheckedCreateNestedManyWithoutCustomersInput
   documents?: Prisma.documentsUncheckedCreateNestedManyWithoutBusiness_partiesInput
@@ -5439,6 +5746,7 @@ export type business_partiesUpdateWithoutCommercial_operationsInput = {
   created_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   updated_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   deleted_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  creditor_loans?: Prisma.creditor_loansUpdateManyWithoutPartyNestedInput
   delivery_notes?: Prisma.delivery_notesUpdateManyWithoutBusiness_partiesNestedInput
   dispatch_orders?: Prisma.dispatch_ordersUpdateManyWithoutCustomersNestedInput
   documents?: Prisma.documentsUpdateManyWithoutBusiness_partiesNestedInput
@@ -5484,6 +5792,7 @@ export type business_partiesUncheckedUpdateWithoutCommercial_operationsInput = {
   created_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   updated_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   deleted_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  creditor_loans?: Prisma.creditor_loansUncheckedUpdateManyWithoutPartyNestedInput
   delivery_notes?: Prisma.delivery_notesUncheckedUpdateManyWithoutBusiness_partiesNestedInput
   dispatch_orders?: Prisma.dispatch_ordersUncheckedUpdateManyWithoutCustomersNestedInput
   documents?: Prisma.documentsUncheckedUpdateManyWithoutBusiness_partiesNestedInput
@@ -5529,6 +5838,7 @@ export type business_partiesCreateWithoutTask_boardsInput = {
   created_by?: string | null
   updated_by?: string | null
   deleted_by?: string | null
+  creditor_loans?: Prisma.creditor_loansCreateNestedManyWithoutPartyInput
   delivery_notes?: Prisma.delivery_notesCreateNestedManyWithoutBusiness_partiesInput
   dispatch_orders?: Prisma.dispatch_ordersCreateNestedManyWithoutCustomersInput
   documents?: Prisma.documentsCreateNestedManyWithoutBusiness_partiesInput
@@ -5574,6 +5884,7 @@ export type business_partiesUncheckedCreateWithoutTask_boardsInput = {
   created_by?: string | null
   updated_by?: string | null
   deleted_by?: string | null
+  creditor_loans?: Prisma.creditor_loansUncheckedCreateNestedManyWithoutPartyInput
   delivery_notes?: Prisma.delivery_notesUncheckedCreateNestedManyWithoutBusiness_partiesInput
   dispatch_orders?: Prisma.dispatch_ordersUncheckedCreateNestedManyWithoutCustomersInput
   documents?: Prisma.documentsUncheckedCreateNestedManyWithoutBusiness_partiesInput
@@ -5635,6 +5946,7 @@ export type business_partiesUpdateWithoutTask_boardsInput = {
   created_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   updated_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   deleted_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  creditor_loans?: Prisma.creditor_loansUpdateManyWithoutPartyNestedInput
   delivery_notes?: Prisma.delivery_notesUpdateManyWithoutBusiness_partiesNestedInput
   dispatch_orders?: Prisma.dispatch_ordersUpdateManyWithoutCustomersNestedInput
   documents?: Prisma.documentsUpdateManyWithoutBusiness_partiesNestedInput
@@ -5680,6 +5992,7 @@ export type business_partiesUncheckedUpdateWithoutTask_boardsInput = {
   created_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   updated_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   deleted_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  creditor_loans?: Prisma.creditor_loansUncheckedUpdateManyWithoutPartyNestedInput
   delivery_notes?: Prisma.delivery_notesUncheckedUpdateManyWithoutBusiness_partiesNestedInput
   dispatch_orders?: Prisma.dispatch_ordersUncheckedUpdateManyWithoutCustomersNestedInput
   documents?: Prisma.documentsUncheckedUpdateManyWithoutBusiness_partiesNestedInput
@@ -5725,6 +6038,7 @@ export type business_partiesCreateWithoutTasksInput = {
   created_by?: string | null
   updated_by?: string | null
   deleted_by?: string | null
+  creditor_loans?: Prisma.creditor_loansCreateNestedManyWithoutPartyInput
   delivery_notes?: Prisma.delivery_notesCreateNestedManyWithoutBusiness_partiesInput
   dispatch_orders?: Prisma.dispatch_ordersCreateNestedManyWithoutCustomersInput
   documents?: Prisma.documentsCreateNestedManyWithoutBusiness_partiesInput
@@ -5770,6 +6084,7 @@ export type business_partiesUncheckedCreateWithoutTasksInput = {
   created_by?: string | null
   updated_by?: string | null
   deleted_by?: string | null
+  creditor_loans?: Prisma.creditor_loansUncheckedCreateNestedManyWithoutPartyInput
   delivery_notes?: Prisma.delivery_notesUncheckedCreateNestedManyWithoutBusiness_partiesInput
   dispatch_orders?: Prisma.dispatch_ordersUncheckedCreateNestedManyWithoutCustomersInput
   documents?: Prisma.documentsUncheckedCreateNestedManyWithoutBusiness_partiesInput
@@ -5831,6 +6146,7 @@ export type business_partiesUpdateWithoutTasksInput = {
   created_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   updated_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   deleted_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  creditor_loans?: Prisma.creditor_loansUpdateManyWithoutPartyNestedInput
   delivery_notes?: Prisma.delivery_notesUpdateManyWithoutBusiness_partiesNestedInput
   dispatch_orders?: Prisma.dispatch_ordersUpdateManyWithoutCustomersNestedInput
   documents?: Prisma.documentsUpdateManyWithoutBusiness_partiesNestedInput
@@ -5876,6 +6192,7 @@ export type business_partiesUncheckedUpdateWithoutTasksInput = {
   created_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   updated_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   deleted_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  creditor_loans?: Prisma.creditor_loansUncheckedUpdateManyWithoutPartyNestedInput
   delivery_notes?: Prisma.delivery_notesUncheckedUpdateManyWithoutBusiness_partiesNestedInput
   dispatch_orders?: Prisma.dispatch_ordersUncheckedUpdateManyWithoutCustomersNestedInput
   documents?: Prisma.documentsUncheckedUpdateManyWithoutBusiness_partiesNestedInput
@@ -5921,6 +6238,7 @@ export type business_partiesCreateWithoutPaymentsInput = {
   created_by?: string | null
   updated_by?: string | null
   deleted_by?: string | null
+  creditor_loans?: Prisma.creditor_loansCreateNestedManyWithoutPartyInput
   delivery_notes?: Prisma.delivery_notesCreateNestedManyWithoutBusiness_partiesInput
   dispatch_orders?: Prisma.dispatch_ordersCreateNestedManyWithoutCustomersInput
   documents?: Prisma.documentsCreateNestedManyWithoutBusiness_partiesInput
@@ -5966,6 +6284,7 @@ export type business_partiesUncheckedCreateWithoutPaymentsInput = {
   created_by?: string | null
   updated_by?: string | null
   deleted_by?: string | null
+  creditor_loans?: Prisma.creditor_loansUncheckedCreateNestedManyWithoutPartyInput
   delivery_notes?: Prisma.delivery_notesUncheckedCreateNestedManyWithoutBusiness_partiesInput
   dispatch_orders?: Prisma.dispatch_ordersUncheckedCreateNestedManyWithoutCustomersInput
   documents?: Prisma.documentsUncheckedCreateNestedManyWithoutBusiness_partiesInput
@@ -6027,6 +6346,7 @@ export type business_partiesUpdateWithoutPaymentsInput = {
   created_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   updated_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   deleted_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  creditor_loans?: Prisma.creditor_loansUpdateManyWithoutPartyNestedInput
   delivery_notes?: Prisma.delivery_notesUpdateManyWithoutBusiness_partiesNestedInput
   dispatch_orders?: Prisma.dispatch_ordersUpdateManyWithoutCustomersNestedInput
   documents?: Prisma.documentsUpdateManyWithoutBusiness_partiesNestedInput
@@ -6072,6 +6392,7 @@ export type business_partiesUncheckedUpdateWithoutPaymentsInput = {
   created_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   updated_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   deleted_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  creditor_loans?: Prisma.creditor_loansUncheckedUpdateManyWithoutPartyNestedInput
   delivery_notes?: Prisma.delivery_notesUncheckedUpdateManyWithoutBusiness_partiesNestedInput
   dispatch_orders?: Prisma.dispatch_ordersUncheckedUpdateManyWithoutCustomersNestedInput
   documents?: Prisma.documentsUncheckedUpdateManyWithoutBusiness_partiesNestedInput
@@ -6117,6 +6438,7 @@ export type business_partiesCreateWithoutCredit_cardsInput = {
   created_by?: string | null
   updated_by?: string | null
   deleted_by?: string | null
+  creditor_loans?: Prisma.creditor_loansCreateNestedManyWithoutPartyInput
   delivery_notes?: Prisma.delivery_notesCreateNestedManyWithoutBusiness_partiesInput
   dispatch_orders?: Prisma.dispatch_ordersCreateNestedManyWithoutCustomersInput
   documents?: Prisma.documentsCreateNestedManyWithoutBusiness_partiesInput
@@ -6162,6 +6484,7 @@ export type business_partiesUncheckedCreateWithoutCredit_cardsInput = {
   created_by?: string | null
   updated_by?: string | null
   deleted_by?: string | null
+  creditor_loans?: Prisma.creditor_loansUncheckedCreateNestedManyWithoutPartyInput
   delivery_notes?: Prisma.delivery_notesUncheckedCreateNestedManyWithoutBusiness_partiesInput
   dispatch_orders?: Prisma.dispatch_ordersUncheckedCreateNestedManyWithoutCustomersInput
   documents?: Prisma.documentsUncheckedCreateNestedManyWithoutBusiness_partiesInput
@@ -6223,6 +6546,7 @@ export type business_partiesUpdateWithoutCredit_cardsInput = {
   created_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   updated_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   deleted_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  creditor_loans?: Prisma.creditor_loansUpdateManyWithoutPartyNestedInput
   delivery_notes?: Prisma.delivery_notesUpdateManyWithoutBusiness_partiesNestedInput
   dispatch_orders?: Prisma.dispatch_ordersUpdateManyWithoutCustomersNestedInput
   documents?: Prisma.documentsUpdateManyWithoutBusiness_partiesNestedInput
@@ -6268,6 +6592,7 @@ export type business_partiesUncheckedUpdateWithoutCredit_cardsInput = {
   created_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   updated_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   deleted_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  creditor_loans?: Prisma.creditor_loansUncheckedUpdateManyWithoutPartyNestedInput
   delivery_notes?: Prisma.delivery_notesUncheckedUpdateManyWithoutBusiness_partiesNestedInput
   dispatch_orders?: Prisma.dispatch_ordersUncheckedUpdateManyWithoutCustomersNestedInput
   documents?: Prisma.documentsUncheckedUpdateManyWithoutBusiness_partiesNestedInput
@@ -6313,6 +6638,7 @@ export type business_partiesCreateWithoutCurrent_accountsInput = {
   created_by?: string | null
   updated_by?: string | null
   deleted_by?: string | null
+  creditor_loans?: Prisma.creditor_loansCreateNestedManyWithoutPartyInput
   delivery_notes?: Prisma.delivery_notesCreateNestedManyWithoutBusiness_partiesInput
   dispatch_orders?: Prisma.dispatch_ordersCreateNestedManyWithoutCustomersInput
   documents?: Prisma.documentsCreateNestedManyWithoutBusiness_partiesInput
@@ -6358,6 +6684,7 @@ export type business_partiesUncheckedCreateWithoutCurrent_accountsInput = {
   created_by?: string | null
   updated_by?: string | null
   deleted_by?: string | null
+  creditor_loans?: Prisma.creditor_loansUncheckedCreateNestedManyWithoutPartyInput
   delivery_notes?: Prisma.delivery_notesUncheckedCreateNestedManyWithoutBusiness_partiesInput
   dispatch_orders?: Prisma.dispatch_ordersUncheckedCreateNestedManyWithoutCustomersInput
   documents?: Prisma.documentsUncheckedCreateNestedManyWithoutBusiness_partiesInput
@@ -6419,6 +6746,7 @@ export type business_partiesUpdateWithoutCurrent_accountsInput = {
   created_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   updated_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   deleted_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  creditor_loans?: Prisma.creditor_loansUpdateManyWithoutPartyNestedInput
   delivery_notes?: Prisma.delivery_notesUpdateManyWithoutBusiness_partiesNestedInput
   dispatch_orders?: Prisma.dispatch_ordersUpdateManyWithoutCustomersNestedInput
   documents?: Prisma.documentsUpdateManyWithoutBusiness_partiesNestedInput
@@ -6464,6 +6792,7 @@ export type business_partiesUncheckedUpdateWithoutCurrent_accountsInput = {
   created_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   updated_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   deleted_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  creditor_loans?: Prisma.creditor_loansUncheckedUpdateManyWithoutPartyNestedInput
   delivery_notes?: Prisma.delivery_notesUncheckedUpdateManyWithoutBusiness_partiesNestedInput
   dispatch_orders?: Prisma.dispatch_ordersUncheckedUpdateManyWithoutCustomersNestedInput
   documents?: Prisma.documentsUncheckedUpdateManyWithoutBusiness_partiesNestedInput
@@ -6498,6 +6827,7 @@ export type business_partiesUncheckedUpdateWithoutCurrent_accountsInput = {
  */
 
 export type Business_partiesCountOutputType = {
+  creditor_loans: number
   delivery_notes: number
   dispatch_orders: number
   documents: number
@@ -6528,6 +6858,7 @@ export type Business_partiesCountOutputType = {
 }
 
 export type Business_partiesCountOutputTypeSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  creditor_loans?: boolean | Business_partiesCountOutputTypeCountCreditor_loansArgs
   delivery_notes?: boolean | Business_partiesCountOutputTypeCountDelivery_notesArgs
   dispatch_orders?: boolean | Business_partiesCountOutputTypeCountDispatch_ordersArgs
   documents?: boolean | Business_partiesCountOutputTypeCountDocumentsArgs
@@ -6565,6 +6896,13 @@ export type Business_partiesCountOutputTypeDefaultArgs<ExtArgs extends runtime.T
    * Select specific fields to fetch from the Business_partiesCountOutputType
    */
   select?: Prisma.Business_partiesCountOutputTypeSelect<ExtArgs> | null
+}
+
+/**
+ * Business_partiesCountOutputType without action
+ */
+export type Business_partiesCountOutputTypeCountCreditor_loansArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  where?: Prisma.creditor_loansWhereInput
 }
 
 /**
@@ -6774,6 +7112,7 @@ export type business_partiesSelect<ExtArgs extends runtime.Types.Extensions.Inte
   created_by?: boolean
   updated_by?: boolean
   deleted_by?: boolean
+  creditor_loans?: boolean | Prisma.business_parties$creditor_loansArgs<ExtArgs>
   delivery_notes?: boolean | Prisma.business_parties$delivery_notesArgs<ExtArgs>
   dispatch_orders?: boolean | Prisma.business_parties$dispatch_ordersArgs<ExtArgs>
   documents?: boolean | Prisma.business_parties$documentsArgs<ExtArgs>
@@ -6863,6 +7202,7 @@ export type business_partiesSelectScalar = {
 
 export type business_partiesOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "type" | "name" | "business_names" | "document_type" | "email" | "tax_id" | "vat_condition" | "exemption_rate" | "active" | "created_at" | "updated_at" | "deleted_at" | "created_by" | "updated_by" | "deleted_by", ExtArgs["result"]["business_parties"]>
 export type business_partiesInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  creditor_loans?: boolean | Prisma.business_parties$creditor_loansArgs<ExtArgs>
   delivery_notes?: boolean | Prisma.business_parties$delivery_notesArgs<ExtArgs>
   dispatch_orders?: boolean | Prisma.business_parties$dispatch_ordersArgs<ExtArgs>
   documents?: boolean | Prisma.business_parties$documentsArgs<ExtArgs>
@@ -6898,6 +7238,7 @@ export type business_partiesIncludeUpdateManyAndReturn<ExtArgs extends runtime.T
 export type $business_partiesPayload<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   name: "business_parties"
   objects: {
+    creditor_loans: Prisma.$creditor_loansPayload<ExtArgs>[]
     delivery_notes: Prisma.$delivery_notesPayload<ExtArgs>[]
     dispatch_orders: Prisma.$dispatch_ordersPayload<ExtArgs>[]
     documents: Prisma.$documentsPayload<ExtArgs>[]
@@ -7337,6 +7678,7 @@ readonly fields: business_partiesFieldRefs;
  */
 export interface Prisma__business_partiesClient<T, Null = never, ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs, GlobalOmitOptions = {}> extends Prisma.PrismaPromise<T> {
   readonly [Symbol.toStringTag]: "PrismaPromise"
+  creditor_loans<T extends Prisma.business_parties$creditor_loansArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.business_parties$creditor_loansArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$creditor_loansPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   delivery_notes<T extends Prisma.business_parties$delivery_notesArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.business_parties$delivery_notesArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$delivery_notesPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   dispatch_orders<T extends Prisma.business_parties$dispatch_ordersArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.business_parties$dispatch_ordersArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$dispatch_ordersPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   documents<T extends Prisma.business_parties$documentsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.business_parties$documentsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$documentsPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
@@ -7799,6 +8141,30 @@ export type business_partiesDeleteManyArgs<ExtArgs extends runtime.Types.Extensi
    * Limit how many business_parties to delete.
    */
   limit?: number
+}
+
+/**
+ * business_parties.creditor_loans
+ */
+export type business_parties$creditor_loansArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the creditor_loans
+   */
+  select?: Prisma.creditor_loansSelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the creditor_loans
+   */
+  omit?: Prisma.creditor_loansOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.creditor_loansInclude<ExtArgs> | null
+  where?: Prisma.creditor_loansWhereInput
+  orderBy?: Prisma.creditor_loansOrderByWithRelationInput | Prisma.creditor_loansOrderByWithRelationInput[]
+  cursor?: Prisma.creditor_loansWhereUniqueInput
+  take?: number
+  skip?: number
+  distinct?: Prisma.Creditor_loansScalarFieldEnum | Prisma.Creditor_loansScalarFieldEnum[]
 }
 
 /**
