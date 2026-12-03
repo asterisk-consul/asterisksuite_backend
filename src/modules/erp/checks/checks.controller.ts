@@ -1,6 +1,6 @@
 import { Body, Controller, Delete, Get, Param, Patch, Post, Query, UseGuards } from '@nestjs/common';
 import { JwtAuthGuard } from '@/auth/jwt/jwt-auth.guard';
-import { RequirePermissions } from '@/access-control/decorators/require-permissions.decorator';
+import { RequireAnyPermission, RequirePermissions } from '@/access-control/decorators/require-permissions.decorator';
 import { CurrentUser } from '@/auth/decorators/current-user.decorator';
 import type { AuthUser } from '@/auth/types/auth-user.interface';
 import { ChecksService } from './checks.service';
@@ -61,6 +61,12 @@ export class ChecksController {
   @RequirePermissions('checks.read')
   findAvailable(@Query('is_own') isOwn?: string) {
     return this.checksService.findAvailable(isOwn !== undefined ? isOwn === 'true' : undefined);
+  }
+
+  @Get('issuer')
+  @RequireAnyPermission('checks.read', 'checks.create', 'checks.update')
+  getCurrentCompanyIssuer() {
+    return this.checksService.getCurrentCompanyIssuer();
   }
 
   @Get(':id')

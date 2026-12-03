@@ -10,7 +10,10 @@ export class CreditorAccessGuard implements CanActivate {
   constructor(private db: PrismaService, private modules: PlatformModulesService, private permissions: PermissionContextBuilder) {}
   async canActivate(context: ExecutionContext) {
     const req = context.switchToHttp().getRequest();
-    const paymentRoute = /\/erp\/payments(?:\/|$)/.test(req.originalUrl ?? req.url);
+    // originalUrl incluye la query string; quitársela evita que /erp/payments?party_id=...
+    // se clasifique erróneamente como una operación del módulo Acreedores.
+    const requestPath = (req.originalUrl ?? req.url ?? req.path ?? '').split('?')[0];
+    const paymentRoute = /\/erp\/payments(?:\/|$)/.test(requestPath);
     const isWrite = !['GET', 'HEAD', 'OPTIONS'].includes(req.method);
     let fund: any = null;
     if (paymentRoute) {
