@@ -27,7 +27,7 @@ export class ChecksService {
   }
 
   private normalizeIssuerName(value: string) {
-    return value.trim().replace(/\s+/g, ' ').toLocaleLowerCase('es-AR');
+    return value.trim().toLocaleLowerCase('es-AR').replace(/[\s\p{P}]+/gu, '');
   }
 
   private normalizeIssuerId(value?: string | null) {
@@ -66,7 +66,14 @@ export class ChecksService {
       ...(issuerIdKey ? [`check-number:id:${issuerIdKey}:${numberKey}`] : []),
     ].sort();
     for (const lockKey of lockKeys) {
-      await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${lockKey}, 0))`;
+      // La función de lock devuelve `void`, que Prisma no puede deserializar.
+      // La CTE la ejecuta dentro de la transacción y devuelve un booleano compatible.
+      await tx.$queryRaw`
+        WITH acquired AS (
+          SELECT pg_advisory_xact_lock(hashtextextended(${lockKey}, 0))
+        )
+        SELECT TRUE AS locked FROM acquired
+      `;
     }
 
     const duplicates = await tx.$queryRaw<Array<{ id: string }>>`
@@ -82,11 +89,10 @@ export class ChecksService {
             AND regexp_replace(upper(coalesce(issuer_id, '')), '[^A-Z0-9]', '', 'g') = ${issuerIdKey}
           )
           OR (
-            (
-              ${issuerIdKey} = ''
-              OR regexp_replace(upper(coalesce(issuer_id, '')), '[^A-Z0-9]', '', 'g') = ''
-            )
-            AND lower(regexp_replace(btrim(issuer_name), '[[:space:]]+', ' ', 'g')) = ${issuerNameKey}
+            regexp_replace(
+              regexp_replace(lower(btrim(issuer_name)), '[[:space:]]+', '', 'g'),
+              '[[:punct:]]+', '', 'g'
+            ) = ${issuerNameKey}
           )
         )
       LIMIT 1
