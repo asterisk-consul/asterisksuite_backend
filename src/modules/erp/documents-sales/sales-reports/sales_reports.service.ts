@@ -60,6 +60,13 @@ export class SalesService {
     [DocumentTypeFilter.REMITO]: 'REMITO',
   };
 
+  /**
+   * Estados de OV considerados "confirmadas": desde la confirmación (2, En
+   * preparación) hasta el cierre (7). Excluye borrador (0), aprobada sin
+   * confirmar (1) y cancelada (8). Ver document-statuses.ts.
+   */
+  private static readonly CONFIRMED_OV_STATUSES = [2, 3, 4, 5, 6, 7];
+
   /** Resumen liviano para el dashboard comercial: sólo agrega documentos del período. */
   async getDashboardSummary(daysInput?: number) {
     const days = Number.isFinite(daysInput) ? Math.min(Math.max(Math.trunc(daysInput!), 7), 90) : 30;
@@ -127,7 +134,9 @@ export class SalesService {
   async getSalesSummary(
     query: QuerySalesDto,
   ): Promise<GlobalSalesSummaryResponseDto> {
-    const whereCondition = this.buildWhereCondition(query);
+    const whereCondition = this.buildWhereCondition(query, {
+      confirmedOvOnly: true,
+    });
 
     const documents = await this.prisma.documents.findMany({
       where: {
@@ -320,7 +329,9 @@ export class SalesService {
       throw new NotFoundException(`Producto con ID ${id} no encontrado`);
     }
 
-    const whereCondition = this.buildWhereCondition(query);
+    const whereCondition = this.buildWhereCondition(query, {
+      confirmedOvOnly: true,
+    });
 
     const documents = await this.prisma.documents.findMany({
       where: {
@@ -507,7 +518,9 @@ export class SalesService {
   async getSalesMovements(
     query: QuerySalesDto,
   ): Promise<SalesMovementResponseDto[]> {
-    const whereCondition = this.buildWhereCondition(query);
+    const whereCondition = this.buildWhereCondition(query, {
+      confirmedOvOnly: true,
+    });
 
     const documents = await this.prisma.documents.findMany({
       where: {
@@ -588,7 +601,9 @@ export class SalesService {
     const filters = Object.fromEntries(
       Object.entries(query).filter(([key]) => !['productId', 'page', 'pageSize'].includes(key)),
     ) as QuerySalesDto;
-    const documentWhere = this.buildWhereCondition(filters);
+    const documentWhere = this.buildWhereCondition(filters, {
+      confirmedOvOnly: true,
+    });
     const where = {
       product_id: id,
       deleted_at: null,
@@ -756,13 +771,19 @@ export class SalesService {
   async getAvailableProducts(): Promise<AvailableProductSalesResponseDto[]> {
     const products = await this.prisma.products.findMany({
       where: {
+        deleted_at: null,
         document_items: {
           some: {
+            deleted_at: null,
             documents: {
+              deleted_at: null,
+              // Solo productos presentes en OVs confirmadas (no borradores,
+              // aprobadas sin confirmar ni canceladas)
+              status: { in: SalesService.CONFIRMED_OV_STATUSES },
               document_types: {
-                // Solo productos que aparecen en documentos de venta activos
                 active: true,
                 direction: 1,
+                category: 'ORDER',
               },
             },
           },
@@ -949,11 +970,21 @@ export class SalesService {
    *
    * Siempre filtra por direction: 1 (ventas).
    * Si se pasa un `documentTypeFilter` específico, filtra por category.
+   *
+   * Con `confirmedOvOnly` (reportes de productos) se limita a Órdenes de Venta
+   * confirmadas e ignora `documentTypeFilter`, para que no aparezcan documentos
+   * borradores, aprobados sin confirmar ni cancelados.
    */
-  private buildWhereCondition(query: QuerySalesDto): any {
+  private buildWhereCondition(
+    query: QuerySalesDto,
+    options?: { confirmedOvOnly?: boolean },
+  ): any {
     const where: any = { deleted_at: null };
 
-    if (query.documentTypeFilter) {
+    if (options?.confirmedOvOnly) {
+      where.document_types = { direction: 1, category: 'ORDER' };
+      where.status = { in: SalesService.CONFIRMED_OV_STATUSES };
+    } else if (query.documentTypeFilter) {
       const category = this.categoryMap[query.documentTypeFilter];
       where.document_types = { direction: 1, category };
     } else {
