@@ -8,6 +8,7 @@ import { PermissionsGuard } from '../guards/permissions.guard';
 import { RequirePermissions } from '../decorators/require-permissions.decorator';
 import { CurrentUser } from '@/auth/decorators/current-user.decorator';
 import type { AuthUser } from '@/auth/types/auth-user.interface';
+import { profileIdentitySelection, withAvatar } from '@/auth/profile-avatar-url';
 import { PrismaService } from '@/prisma/prisma.service';
 import { getCurrentCompanyId } from '@/common/context/request-context.helpers';
 import * as bcrypt from 'bcrypt';
@@ -240,11 +241,11 @@ export class UsersController {
 
     const users = await publicPrisma.users.findMany({
       where: { id: { in: memberships.map((membership) => membership.user_id) } },
-      select: { id: true, name: true, email: true },
+      select: { ...profileIdentitySelection, email: true },
       take: 100,
     });
     const roleByUserId = new Map(memberships.map((membership) => [membership.user_id, membership.role]));
-    return users.map((user) => ({ ...user, company_role: roleByUserId.get(user.id) ?? 'USER' }));
+    return users.map((user) => ({ ...withAvatar(user), company_role: roleByUserId.get(user.id) ?? 'USER' }));
   }
 
   @Get(':userId/roles')

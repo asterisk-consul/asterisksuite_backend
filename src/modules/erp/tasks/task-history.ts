@@ -1,5 +1,6 @@
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@/generated/prisma/client';
+import { indexProfileIdentities, profileIdentitySelection } from '@/auth/profile-avatar-url';
 import type { PrismaService } from '@/prisma/prisma.service';
 
 const PAGE_SIZE = 25;
@@ -203,14 +204,15 @@ export async function readTaskHistory(tenant: Client, publicDb: ReturnType<Prism
   const categoryIds = refIds('category_id');
   const partyIds = refIds('party_id');
   const [users, lists, categories, parties] = await Promise.all([
-    userIds.length ? publicDb.users.findMany({ where: { id: { in: userIds } }, select: { id: true, name: true } }) : [],
+    userIds.length ? publicDb.users.findMany({ where: { id: { in: userIds } }, select: profileIdentitySelection }) : [],
     columnIds.length ? tenant.task_board_columns.findMany({ where: { id: { in: columnIds } }, select: { id: true, name: true } }) : [],
     categoryIds.length ? tenant.task_categories.findMany({ where: { id: { in: categoryIds } }, select: { id: true, name: true } }) : [],
     partyIds.length ? tenant.business_parties.findMany({ where: { id: { in: partyIds } }, select: { id: true, name: true } }) : [],
   ]);
   const indexById = (values: NamedValue[]) => new Map(values.map(value => [value.id, value]));
-  const names = { assigned_to: indexById(users), column_id: indexById(lists), category_id: indexById(categories), party_id: indexById(parties) };
-  const author = (id: string | null) => id ? names.assigned_to.get(id) ?? null : null;
+  const authors = indexProfileIdentities(users);
+  const names = { assigned_to: authors, column_id: indexById(lists), category_id: indexById(categories), party_id: indexById(parties) };
+  const author = (id: string | null) => id ? authors.get(id) ?? null : null;
   const last = page.at(-1)?.row;
 
   return {

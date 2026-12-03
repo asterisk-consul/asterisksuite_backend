@@ -750,6 +750,11 @@ export type audit_logs_public = Prisma.audit_logs_publicModel
  */
 export type users = Prisma.usersModel
 /**
+ * Model user_profile_avatars
+ *
+ */
+export type user_profile_avatars = Prisma.user_profile_avatarsModel
+/**
  * Model company_users
  *
  */

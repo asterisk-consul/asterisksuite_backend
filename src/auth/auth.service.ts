@@ -1,10 +1,14 @@
-import { Injectable, UnauthorizedException, BadRequestException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { PrismaService } from '../prisma/prisma.service';
 import * as bcrypt from 'bcrypt';
 import * as crypto from 'crypto';
 import { RegisterDto } from './dto/register.dto';
+import type { UpdateProfileDto } from './dto/update-profile.dto';
 import type { AuthUser } from './types/auth-user.interface';
+import { profileAvatarReference, profileAvatarUrl } from './profile-avatar-url';
+import { requestContext } from '@/common/context/request-context';
+import { prepareProfileAvatar, storeProfileAvatar } from './profile-avatar.service';
 
 import { Prisma } from '@/generated/prisma/client';
 
@@ -50,19 +54,10 @@ export class AuthService {
       },
     });
 
-    // 🔎 Sanitizar usuario
-    const safeUser: AuthUser = {
-      id: user.id,
-      name: user.name,
-      email: user.email,
-      role: user.role,
-    };
-
-    // 🔎 Empresas del usuario
-    const companyMemberships = await this.prisma.company_users.findMany({
-      where: { user_id: user.id },
-      include: { company: true },
-    });
+    const [companyMemberships, avatar] = await Promise.all([
+      this.prisma.company_users.findMany({ where: { user_id: user.id }, include: { company: true } }),
+      this.prisma.user_profile_avatars.findUnique({ where: { user_id: user.id }, ...profileAvatarReference }),
+    ]);
 
     const companies = companyMemberships.map((cu) => ({
       id: cu.company.id,
@@ -72,7 +67,7 @@ export class AuthService {
     }));
 
     return {
-      user: safeUser,
+      user: { id: user.id, name: user.name, email: user.email, role: user.role, avatar: profileAvatarUrl(avatar) },
       companies,
       accessToken,
       refreshToken,
@@ -145,9 +140,11 @@ export class AuthService {
   // LOGIN
   // =========================
   async login(email: string, password: string) {
-    const user = await this.prisma.users.findUnique({
-      where: { email },
-    });
+    if (typeof email !== 'string') throw new UnauthorizedException();
+    const normalizedEmail = email.trim().toLowerCase();
+    // Keep exact matches first for accounts created before profile emails were normalized.
+    const user = await this.prisma.users.findUnique({ where: { email } })
+      ?? (normalizedEmail === email ? null : await this.prisma.users.findUnique({ where: { email: normalizedEmail } }));
 
     if (!user || !user.password_hash) {
       throw new UnauthorizedException();
@@ -287,6 +284,88 @@ export class AuthService {
     });
   }
 
+  async updateProfile(userId: string, dto: UpdateProfileDto, file?: Express.Multer.File) {
+    if (file && dto.removeAvatar) throw new BadRequestException('Elegí entre cambiar o quitar la foto.');
+    const activeAccount = { id: userId, deleted_at: null, OR: [{ active: true }, { active: null }] };
+    const identity = { id: true, name: true, email: true } as const;
+    const current = await this.prisma.users.findFirst({
+      where: activeAccount,
+      select: { ...identity, password_hash: true, profile_avatar: profileAvatarReference },
+    });
+    if (!current) throw new UnauthorizedException();
+
+    const changedName = dto.name !== undefined && dto.name !== current.name ? dto.name : undefined;
+    const changedEmail = dto.email !== undefined && dto.email !== current.email ? dto.email : undefined;
+    const identityChanged = changedName !== undefined || changedEmail !== undefined;
+    if (!identityChanged && !file && !dto.removeAvatar) {
+      return { id: current.id, name: current.name, email: current.email, avatar: profileAvatarUrl(current.profile_avatar) };
+    }
+
+    if (changedEmail !== undefined) {
+      if (!dto.currentPassword) throw new BadRequestException('Ingresá tu contraseña actual para cambiar el correo.');
+      if (!current.password_hash || !await bcrypt.compare(dto.currentPassword, current.password_hash)) {
+        throw new ForbiddenException('La contraseña actual es incorrecta.');
+      }
+      const [existing] = await this.prisma.$queryRaw<Array<{ id: string }>>`
+        SELECT id FROM public.users
+        WHERE id <> ${userId}::uuid AND lower(email) = ${changedEmail}
+        LIMIT 1
+      `;
+      if (existing) throw new ConflictException('Ese correo electrónico ya está en uso.');
+    }
+
+    const nextAvatar = file ? await prepareProfileAvatar(file) : null;
+    try {
+      return await this.prisma.$transaction(async tx => {
+        // Read and log only public profile fields, never credentials.
+        const [updated] = await tx.users.updateManyAndReturn({
+          where: {
+            ...activeAccount,
+            name: current.name,
+            email: current.email,
+            ...(changedEmail !== undefined ? { password_hash: current.password_hash } : {}),
+          },
+          data: {
+            updated_at: new Date(),
+            ...(changedName !== undefined ? { name: changedName } : {}),
+            ...(changedEmail !== undefined ? { email: changedEmail } : {}),
+          },
+          select: identity,
+        });
+        if (!updated) throw new ConflictException('Los datos de la cuenta cambiaron. Recargá el perfil antes de volver a guardar.');
+
+        let avatar = profileAvatarUrl(current.profile_avatar);
+        if (nextAvatar) {
+          await storeProfileAvatar(tx, userId, nextAvatar);
+          avatar = profileAvatarUrl(nextAvatar);
+        } else if (dto.removeAvatar) {
+          await tx.user_profile_avatars.deleteMany({ where: { user_id: userId } });
+          avatar = null;
+        }
+
+        if (identityChanged) {
+          await tx.audit_logs_public.create({
+            data: {
+              table_name: 'users',
+              record_id: userId,
+              action: 'UPDATE',
+              changed_by: userId,
+              ip_address: requestContext.getStore()?.ip,
+              old_data: { name: current.name, email: current.email },
+              new_data: { name: updated.name, email: updated.email },
+            },
+          });
+        }
+        return { ...updated, avatar };
+      });
+    } catch (error) {
+      if (changedEmail !== undefined && (error as { code?: string })?.code === 'P2002') {
+        throw new ConflictException('Ese correo electrónico ya está en uso.');
+      }
+      throw error;
+    }
+  }
+
   async getCurrentUser(userId: string) {
     const publicPrisma = this.db.getDefaultClient();
     const user = await publicPrisma.users.findUnique({
@@ -294,6 +373,7 @@ export class AuthService {
         id: userId,
       },
       include: {
+        profile_avatar: profileAvatarReference,
         companyUsers: {
           include: {
             company: true,
@@ -311,6 +391,7 @@ export class AuthService {
       name: user.name,
       email: user.email,
       role: user.role,
+      avatar: profileAvatarUrl(user.profile_avatar),
 
       companies: user.companyUsers.map((cu) => ({
         id: cu.company.id,

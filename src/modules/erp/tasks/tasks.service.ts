@@ -5,6 +5,7 @@ import { TaskPriority } from '@/generated/prisma/client';
 import { NotificationsService } from '@/modules/notifications/notifications.service';
 import { WhatsAppNotificationsService } from '@/modules/notifications/whatsapp-notifications.service';
 import type { AuthUser } from '@/auth/types/auth-user.interface';
+import { indexProfileIdentities, profileIdentitySelection, withAvatar } from '@/auth/profile-avatar-url';
 import { finalizeActiveTaskTimer } from './task-timer.utils';
 import { readTaskHistory, recordTaskHistory } from './task-history';
 import { CreateTaskBoardDto, CreateTaskCategoryDto, CreateTaskChecklistDto, CreateTaskChecklistItemDto, CreateTaskColumnDto, CreateTaskCommentDto, CreateTaskDto, CreateTaskExternalShareDto, CreateTaskLabelDto, CreateTaskManualWorkLogDto, CreateTaskRelationDto, CreateTaskSubtaskDto, FinishTaskTimerDto, MoveAllTasksDto, MoveTaskColumnDto, SetTaskCompletionDto, TaskBoardQueryDto, TaskColumnPreferencesDto, TaskMemberInputDto, TaskPriorityDto, TaskRelationCandidatesQueryDto, TaskWorkLogInputDto, UpdateTaskBoardSettingsDto, UpdateTaskCategoryDto, UpdateTaskChecklistItemDto, UpdateTaskLabelDto, UpdateTaskDto } from './dto/task.dto';
@@ -111,11 +112,11 @@ export class TasksService {
     const { company } = await this.findMatchingRecipientCompany(taskId, recipientCompanyId);
     const users = await this.db.getDefaultClient().company_users.findMany({
       where: { company_id: company.id, user: { active: true, deleted_at: null } },
-      select: { user: { select: { id: true, name: true } } },
+      select: { user: { select: profileIdentitySelection } },
       orderBy: { user: { name: 'asc' } },
       take: 200,
     });
-    return users.map(({ user }) => user);
+    return users.map(({ user }) => withAvatar(user));
   }
 
   async getTaskExternalShares(taskId: string) {
@@ -130,7 +131,7 @@ export class TasksService {
         include_subtasks: true,
         created_at: true,
         recipient_company: { select: { id: true, name: true } },
-        users: { select: { user: { select: { id: true, name: true } } }, orderBy: { user: { name: 'asc' } } },
+        users: { select: { user: { select: profileIdentitySelection } }, orderBy: { user: { name: 'asc' } } },
       },
     });
     return shares.map(share => ({
@@ -138,7 +139,7 @@ export class TasksService {
       include_subtasks: share.include_subtasks,
       created_at: share.created_at,
       company: share.recipient_company,
-      users: share.users.map(({ user }) => user),
+      users: share.users.map(({ user }) => withAvatar(user)),
     }));
   }
 
@@ -187,11 +188,11 @@ export class TasksService {
           include_subtasks: true,
           created_at: true,
           recipient_company: { select: { id: true, name: true } },
-          users: { select: { user: { select: { id: true, name: true } } }, orderBy: { user: { name: 'asc' } } },
+          users: { select: { user: { select: profileIdentitySelection } }, orderBy: { user: { name: 'asc' } } },
         },
       });
     });
-    return { id: share.id, include_subtasks: share.include_subtasks, created_at: share.created_at, company: share.recipient_company, users: share.users.map(({ user: recipient }) => recipient) };
+    return { id: share.id, include_subtasks: share.include_subtasks, created_at: share.created_at, company: share.recipient_company, users: share.users.map(({ user: recipient }) => withAvatar(recipient)) };
   }
 
   async deleteTaskExternalShare(shareId: string) {
@@ -834,10 +835,10 @@ export class TasksService {
     const context = this.context();
     const members = await this.db.getDefaultClient().company_users.findMany({
       where: { company_id: context.companyId, user: { active: true, deleted_at: null } },
-      select: { user: { select: { id: true, name: true } } },
+      select: { user: { select: profileIdentitySelection } },
       take: 500,
     });
-    return members.map(({ user }) => user).sort((a, b) => a.name.localeCompare(b.name, 'es'));
+    return members.map(({ user }) => withAvatar(user)).sort((a, b) => a.name.localeCompare(b.name, 'es'));
   }
 
   async getWorkLogs(taskId: string) {
@@ -851,8 +852,8 @@ export class TasksService {
       select: { id: true, user_id: true, minutes: true, description: true, created_at: true },
     });
     const userIds = [...new Set(logs.map(log => log.user_id))];
-    const users = userIds.length ? await this.db.getDefaultClient().users.findMany({ where: { id: { in: userIds } }, select: { id: true, name: true }, take: userIds.length }) : [];
-    const byId = new Map(users.map(item => [item.id, item.name]));
+    const users = userIds.length ? await this.db.getDefaultClient().users.findMany({ where: { id: { in: userIds } }, select: profileIdentitySelection, take: userIds.length }) : [];
+    const byId = indexProfileIdentities(users);
     const [timeTotals] = await tenant.$queryRaw<Array<{
       direct_minutes: number; subtasks_minutes: number; direct_remaining_minutes: number; subtasks_remaining_minutes: number;
     }>>`
@@ -890,7 +891,10 @@ export class TasksService {
     const directMinutes = timeTotals?.direct_minutes ?? 0;
     const subtasksMinutes = timeTotals?.subtasks_minutes ?? 0;
     return {
-      items: logs.map(log => ({ ...log, user_name: byId.get(log.user_id) ?? 'Usuario' })),
+      items: logs.map(log => {
+        const user = byId.get(log.user_id);
+        return { ...log, user_name: user?.name ?? 'Usuario', user_avatar: user?.avatar ?? null };
+      }),
       direct_minutes: directMinutes,
       subtasks_minutes: subtasksMinutes,
       total_minutes: directMinutes + subtasksMinutes,
@@ -1147,10 +1151,10 @@ export class TasksService {
     });
     const users = await this.db.getDefaultClient().users.findMany({
       where: { id: { in: [...new Set(comments.map(comment => comment.created_by))] } },
-      select: { id: true, name: true },
+      select: profileIdentitySelection,
       take: comments.length,
     });
-    const byId = new Map<string, { id: string; name: string }>(users.map(user => [user.id, user] as const));
+    const byId = indexProfileIdentities(users);
     return comments.map(comment => ({ ...comment, author: byId.get(comment.created_by) ?? null }));
   }
 
@@ -2017,14 +2021,17 @@ export class TasksService {
     if (!userIds.length) return items.map(item => ({ ...item, assignee: null, members: [] }));
     const users = await this.db.getDefaultClient().users.findMany({
       where: { id: { in: userIds } },
-      select: { id: true, name: true },
+      select: profileIdentitySelection,
       take: userIds.length,
     });
-    const byId = new Map<string, { id: string; name: string }>(users.map(user => [user.id, user] as const));
+    const byId = indexProfileIdentities(users);
     return items.map(item => ({
       ...item,
       assignee: item.assigned_to ? byId.get(item.assigned_to) ?? null : null,
-      members: (item.members ?? []).map(member => ({ ...member, name: byId.get(member.user_id)?.name ?? 'Usuario' })),
+      members: (item.members ?? []).map(member => {
+        const user = byId.get(member.user_id);
+        return { ...member, name: user?.name ?? 'Usuario', avatar: user?.avatar ?? null };
+      }),
     }));
   }
 }

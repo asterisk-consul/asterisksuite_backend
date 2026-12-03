@@ -8,6 +8,7 @@ import { AuthService } from './auth.service';
 import { AuthController } from './auth.controller';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { PrismaModule } from '../prisma/prisma.module'; // Add this import
+import { ProfileAvatarService } from './profile-avatar.service';
 
 @Module({
   imports: [
@@ -23,7 +24,7 @@ import { PrismaModule } from '../prisma/prisma.module'; // Add this import
     }),
   ],
   controllers: [AuthController],
-  providers: [AuthService, JwtStrategy, JwtAuthGuard, RolesGuard],
+  providers: [AuthService, ProfileAvatarService, JwtStrategy, JwtAuthGuard, RolesGuard],
   exports: [JwtModule, JwtAuthGuard, RolesGuard],
 })
 export class AuthModule {}
