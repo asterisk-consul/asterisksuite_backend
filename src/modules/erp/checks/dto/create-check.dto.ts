@@ -45,10 +45,10 @@ export class CreateCheckDto {
   @MaxLength(50)
   account_number?: string;
 
-  @IsNotEmpty()
+  @IsOptional()
   @IsString()
   @MaxLength(255)
-  issuer_name!: string;
+  issuer_name?: string;
 
   @IsOptional()
   @IsString()

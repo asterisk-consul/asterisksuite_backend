@@ -22,6 +22,80 @@ export class ChecksService {
     return this.db.getClientForCurrentContext();
   }
 
+  private normalizeCheckNumber(value: string) {
+    return value.trim().replace(/\s+/g, '').toLocaleUpperCase('en-US');
+  }
+
+  private normalizeIssuerName(value: string) {
+    return value.trim().replace(/\s+/g, ' ').toLocaleLowerCase('es-AR');
+  }
+
+  private normalizeIssuerId(value?: string | null) {
+    return (value ?? '').replace(/[^a-z0-9]/gi, '').toLocaleUpperCase('en-US');
+  }
+
+  private async resolveCurrentCompanyIssuer() {
+    const companyId = requestContext.getStore()?.companyId;
+    if (!companyId) throw new BadRequestException('No se pudo resolver la empresa activa');
+
+    const company = await this.db.getDefaultClient().companies.findFirst({
+      where: { id: companyId, deleted_at: null },
+      select: { name: true, tax_id: true },
+    });
+    if (!company?.name?.trim()) throw new NotFoundException('No se encontraron los datos de la empresa activa');
+
+    return { issuer_name: company.name.trim(), issuer_id: company.tax_id?.trim() || null };
+  }
+
+  async getCurrentCompanyIssuer() {
+    return this.resolveCurrentCompanyIssuer();
+  }
+
+  private async assertUniqueCheckNumber(
+    tx: any,
+    input: { checkNumber: string; issuerName: string; issuerId?: string | null; excludeId?: string },
+  ) {
+    const numberKey = this.normalizeCheckNumber(input.checkNumber);
+    const issuerNameKey = this.normalizeIssuerName(input.issuerName);
+    const issuerIdKey = this.normalizeIssuerId(input.issuerId);
+    if (!numberKey) throw new BadRequestException('Ingresá el número del cheque');
+    if (!issuerNameKey) throw new BadRequestException('Ingresá el emisor del cheque');
+
+    const lockKeys = [
+      `check-number:name:${issuerNameKey}:${numberKey}`,
+      ...(issuerIdKey ? [`check-number:id:${issuerIdKey}:${numberKey}`] : []),
+    ].sort();
+    for (const lockKey of lockKeys) {
+      await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${lockKey}, 0))`;
+    }
+
+    const duplicates = await tx.$queryRaw<Array<{ id: string }>>`
+      SELECT id
+      FROM tenant.checks
+      WHERE deleted_at IS NULL
+        AND (${input.excludeId ?? null}::uuid IS NULL OR id <> ${input.excludeId ?? null}::uuid)
+        AND regexp_replace(upper(check_number), '[[:space:]]+', '', 'g') = ${numberKey}
+        AND (
+          (
+            ${issuerIdKey} <> ''
+            AND regexp_replace(upper(coalesce(issuer_id, '')), '[^A-Z0-9]', '', 'g') <> ''
+            AND regexp_replace(upper(coalesce(issuer_id, '')), '[^A-Z0-9]', '', 'g') = ${issuerIdKey}
+          )
+          OR (
+            (
+              ${issuerIdKey} = ''
+              OR regexp_replace(upper(coalesce(issuer_id, '')), '[^A-Z0-9]', '', 'g') = ''
+            )
+            AND lower(regexp_replace(btrim(issuer_name), '[[:space:]]+', ' ', 'g')) = ${issuerNameKey}
+          )
+        )
+      LIMIT 1
+    `;
+    if (duplicates.length) {
+      throw new BadRequestException(`Ya existe un cheque con el número ${input.checkNumber.trim()} para el mismo emisor.`);
+    }
+  }
+
   private argentinaDateStart(value = new Date()) {
     const parts = new Intl.DateTimeFormat('en-CA', {
       timeZone: 'America/Argentina/Buenos_Aires',
@@ -87,6 +161,19 @@ export class ChecksService {
   async create(dto: CreateCheckDto, userId: string) {
     const isOwn = dto.is_own ?? false;
     const checkFormat = dto.check_format ?? 'PAPER';
+    const companyIssuer = isOwn ? await this.resolveCurrentCompanyIssuer() : null;
+    const submittedIssuer = {
+      issuer_name: dto.issuer_name?.trim() ?? '',
+      issuer_id: dto.issuer_id?.trim() || null,
+    };
+    const customOwnIssuer = Boolean(companyIssuer && submittedIssuer.issuer_name && (
+      this.normalizeIssuerName(submittedIssuer.issuer_name) !== this.normalizeIssuerName(companyIssuer.issuer_name)
+      || this.normalizeIssuerId(submittedIssuer.issuer_id) !== this.normalizeIssuerId(companyIssuer.issuer_id)
+    ));
+    const issuer = isOwn
+      ? customOwnIssuer ? submittedIssuer : companyIssuer!
+      : submittedIssuer;
+    if (!issuer.issuer_name) throw new BadRequestException('El nombre del emisor es obligatorio para un cheque de terceros');
     const hasSharedTarget = Boolean(dto.bank_account_company_id || dto.bank_account_external_id);
     const hasCompleteSharedTarget = Boolean(dto.bank_account_company_id && dto.bank_account_external_id);
     if (isOwn && !dto.bank_account_id && !(dto.bank_account_company_id && dto.bank_account_external_id)) {
@@ -123,32 +210,40 @@ export class ChecksService {
       externalId: dto.bank_account_external_id, currencyCode: dto.currency_code,
       use: dto.is_own ? 'PAYMENT' : 'COLLECTION',
     });
-    return this.prisma.checks.create({
-      data: {
-        payment_id: dto.payment_id,
-        bank_account_id: dto.bank_account_id,
-        bank_account_company_id: dto.bank_account_company_id,
-        bank_account_external_id: dto.bank_account_external_id,
-        check_number: dto.check_number,
-        bank_name: dto.bank_name,
-        bank_branch: dto.bank_branch,
-        account_number: dto.account_number,
-        issuer_name: dto.issuer_name,
-        issuer_id: dto.issuer_id,
-        amount: dto.amount,
-        available_amount: dto.amount,
-        currency_code: dto.currency_code,
-        issue_date: new Date(dto.issue_date),
-        due_date: new Date(dto.due_date),
-        is_own: dto.is_own ?? false,
-        notes: dto.notes,
-        payment_date: dto.payment_date ? new Date(dto.payment_date) : null,
-        status: 'PENDING',
-        check_format: checkFormat,
-        bank_concept_id: !isOwn && checkFormat === 'ECHEQ' && !hasSharedTarget ? dto.bank_concept_id ?? null : null,
-        bank_concept_external_id: !isOwn && checkFormat === 'ECHEQ' && hasSharedTarget ? dto.bank_concept_external_id ?? null : null,
-        created_by: userId,
-      },
+    return this.prisma.$transaction(async (tx) => {
+      await this.assertUniqueCheckNumber(tx, {
+        checkNumber: dto.check_number,
+        issuerName: issuer.issuer_name,
+        issuerId: issuer.issuer_id,
+      });
+
+      return tx.checks.create({
+        data: {
+          payment_id: dto.payment_id,
+          bank_account_id: dto.bank_account_id,
+          bank_account_company_id: dto.bank_account_company_id,
+          bank_account_external_id: dto.bank_account_external_id,
+          check_number: dto.check_number.trim(),
+          bank_name: dto.bank_name,
+          bank_branch: dto.bank_branch,
+          account_number: dto.account_number,
+          issuer_name: issuer.issuer_name,
+          issuer_id: issuer.issuer_id,
+          amount: dto.amount,
+          available_amount: dto.amount,
+          currency_code: dto.currency_code,
+          issue_date: new Date(dto.issue_date),
+          due_date: new Date(dto.due_date),
+          is_own: isOwn,
+          notes: dto.notes,
+          payment_date: dto.payment_date ? new Date(dto.payment_date) : null,
+          status: 'PENDING',
+          check_format: checkFormat,
+          bank_concept_id: !isOwn && checkFormat === 'ECHEQ' && !hasSharedTarget ? dto.bank_concept_id ?? null : null,
+          bank_concept_external_id: !isOwn && checkFormat === 'ECHEQ' && hasSharedTarget ? dto.bank_concept_external_id ?? null : null,
+          created_by: userId,
+        },
+      });
     });
   }
 
@@ -587,7 +682,35 @@ export class ChecksService {
       where: { id, deleted_at: null },
       include: {
         payment: {
-          select: { id: true, number: true, type: true, status: true, deleted_at: true, amount: true, party_id: true },
+          select: {
+            id: true,
+            number: true,
+            type: true,
+            status: true,
+            deleted_at: true,
+            amount: true,
+            party_id: true,
+            party_type: true,
+            party: { select: { id: true, name: true, type: true } },
+          },
+        },
+        payment_allocations: {
+          select: {
+            amount_applied: true,
+            payment: {
+              select: {
+                id: true,
+                number: true,
+                type: true,
+                status: true,
+                deleted_at: true,
+                amount: true,
+                party_id: true,
+                party_type: true,
+                party: { select: { id: true, name: true, type: true } },
+              },
+            },
+          },
         },
         bank_account: {
           select: { id: true, name: true, bank_name: true, currency_code: true },
@@ -601,6 +724,15 @@ export class ChecksService {
 
   async update(id: string, dto: UpdateCheckDto, userId: string) {
     const check = await this.findOne(id);
+
+    const isAssociatedToPayment = Boolean(check.payment_id) || (check.payment_allocations?.length ?? 0) > 0;
+    if (isAssociatedToPayment || check.status === 'CLEARED') {
+      throw new BadRequestException(
+        isAssociatedToPayment
+          ? 'No se puede editar un cheque asociado a un pago. Consultá sus datos desde la vista de solo lectura.'
+          : 'No se puede editar un cheque ya cobrado o debitado. Consultá sus datos desde la vista de solo lectura.',
+      );
+    }
 
     if (dto.status !== undefined) {
       throw new BadRequestException('El estado del cheque se actualiza mediante sus acciones de pago, depósito, débito o rechazo');
@@ -656,7 +788,7 @@ export class ChecksService {
       updated_by: userId,
     };
 
-    if (dto.check_number !== undefined) data.check_number = dto.check_number;
+    if (dto.check_number !== undefined) data.check_number = dto.check_number.trim();
     if (dto.check_format !== undefined) data.check_format = nextFormat;
     if (formatChanged || conceptChanged || dto.bank_concept_id !== undefined || dto.bank_concept_external_id !== undefined) {
       data.bank_concept_id = !check.is_own && nextFormat === 'ECHEQ' && !target.companyId ? nextConceptId ?? null : null;
@@ -672,8 +804,27 @@ export class ChecksService {
     }
     if (dto.bank_branch !== undefined) data.bank_branch = dto.bank_branch;
     if (dto.account_number !== undefined) data.account_number = dto.account_number;
-    if (dto.issuer_name !== undefined && dto.issuer_name !== '') data.issuer_name = dto.issuer_name;
-    if (dto.issuer_id !== undefined) data.issuer_id = dto.issuer_id;
+    let issuer: { issuer_name: string; issuer_id: string | null };
+    if (!check.is_own) {
+      issuer = {
+        issuer_name: dto.issuer_name?.trim() || check.issuer_name,
+        issuer_id: dto.issuer_id !== undefined ? dto.issuer_id.trim() || null : check.issuer_id,
+      };
+    } else if (dto.issuer_name === undefined && dto.issuer_id === undefined) {
+      // Una actualización parcial que no modifica el emisor conserva los datos guardados.
+      issuer = { issuer_name: check.issuer_name, issuer_id: check.issuer_id };
+    } else {
+      const companyIssuer = await this.resolveCurrentCompanyIssuer();
+      const submittedIssuer = {
+        issuer_name: dto.issuer_name?.trim() || check.issuer_name,
+        issuer_id: dto.issuer_id !== undefined ? dto.issuer_id.trim() || null : check.issuer_id,
+      };
+      const customOwnIssuer = this.normalizeIssuerName(submittedIssuer.issuer_name) !== this.normalizeIssuerName(companyIssuer.issuer_name)
+        || this.normalizeIssuerId(submittedIssuer.issuer_id) !== this.normalizeIssuerId(companyIssuer.issuer_id);
+      issuer = customOwnIssuer ? submittedIssuer : companyIssuer;
+    }
+    data.issuer_name = issuer.issuer_name;
+    data.issuer_id = issuer.issuer_id;
     if (dto.due_date) {
       data.due_date = new Date(dto.due_date);
       data.notification_sent = false;
@@ -706,9 +857,23 @@ export class ChecksService {
       }
     }
 
-    await this.prisma.checks.update({
-      where: { id },
-      data,
+    await this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM tenant.checks WHERE id = ${id}::uuid FOR UPDATE`;
+      const current = await tx.checks.findFirst({
+        where: { id, deleted_at: null },
+        select: { payment_id: true, status: true, payment_allocations: { select: { check_id: true } } },
+      });
+      if (!current) throw new NotFoundException('Cheque no encontrado');
+      if (current.payment_id || current.payment_allocations.length > 0 || current.status === 'CLEARED') {
+        throw new BadRequestException('El cheque fue asociado a un pago o liquidado mientras se editaba. Volvé a cargarlo para consultar sus datos.');
+      }
+      await this.assertUniqueCheckNumber(tx, {
+        checkNumber: data.check_number ?? check.check_number,
+        issuerName: issuer.issuer_name,
+        issuerId: issuer.issuer_id,
+        excludeId: id,
+      });
+      await tx.checks.update({ where: { id }, data });
     });
 
     return this.findOne(id);
