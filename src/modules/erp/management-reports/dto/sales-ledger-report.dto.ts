@@ -15,6 +15,9 @@ import {
   Min,
 } from 'class-validator';
 
+const DATE_BASES = ['DOCUMENT', 'COLLECTION'] as const;
+export type SalesLedgerDateBasis = (typeof DATE_BASES)[number];
+
 export class SalesLedgerReportDto {
   @IsArray()
   @ArrayMinSize(1)
@@ -27,6 +30,10 @@ export class SalesLedgerReportDto {
 
   @IsDateString()
   date_to!: string;
+
+  @IsOptional()
+  @IsIn(DATE_BASES)
+  date_basis?: SalesLedgerDateBasis;
 
   @IsOptional()
   @IsString()

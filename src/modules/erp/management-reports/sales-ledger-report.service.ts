@@ -1,5 +1,6 @@
 import { BadRequestException, ForbiddenException, Injectable } from '@nestjs/common';
 import { PrismaService } from '@/prisma/prisma.service';
+import type { Prisma } from '@/generated/prisma/client';
 import * as XLSX from 'xlsx';
 import { getStatusLabel, INVOICE_STATUSES, ORDER_STATUSES } from '../documents/types/document-statuses';
 import { getSalesCreditNoteTotalsByInvoice, getSalesCreditNoteTotalsByOperation } from '../documents/utils/credit-note-balance';
@@ -7,6 +8,11 @@ import { ExportSalesLedgerReportDto, SalesLedgerReportDto } from './dto/sales-le
 
 const MAX_REPORT_ROWS = 5_000;
 const METADATA_BATCH_SIZE = 100;
+const activeCollectionApplication = {
+  deleted_at: null,
+  payment: { deleted_at: null, type: 'COLLECTION', status: { in: ['CONFIRMED', 'PAID'] } },
+} satisfies Prisma.payment_documentsWhereInput;
+type DateRange = { from: Date; to: Date };
 type SellerGroup = 'SILLAS_HOTELERAS' | 'DISMO' | 'MERCADO_LIBRE';
 type FilterOptionKey = 'company_name' | 'point_of_sale' | 'document_reference' | 'seller_name' | 'seller_group' | 'customer_name' | 'product_names' | 'status_label';
 
@@ -62,6 +68,8 @@ export class SalesLedgerReportService {
 
   async getReport(dto: SalesLedgerReportDto, userId: string, includeAllRows = false) {
     const range = this.parseRange(dto.date_from, dto.date_to);
+    const dateBasis = dto.date_basis ?? 'DOCUMENT';
+    const collectionPeriod = dateBasis === 'COLLECTION' ? range : undefined;
     const availableMemberships = await this.getMemberships(dto.company_ids, userId);
     const companyNameTerms = this.filterTerms(dto.company_name);
     const memberships = availableMemberships.filter(({ company }) => companyNameTerms.every((term) =>
@@ -165,7 +173,7 @@ export class SalesLedgerReportService {
       if (!companyCandidates?.length) continue;
       await this.db.withTemporaryTenantClient(`${company.subdomain}_db`, async (client) => {
         for (let start = 0; start < companyCandidates.length; start += METADATA_BATCH_SIZE) {
-          const rows = await this.enrichCompanyRows(client, companyCandidates.slice(start, start + METADATA_BATCH_SIZE));
+          const rows = await this.enrichCompanyRows(client, companyCandidates.slice(start, start + METADATA_BATCH_SIZE), collectionPeriod);
           for (const row of rows) {
             if (selectedIds.has(String(row.id))) rowsById.set(String(row.id), row);
             if (!includeMetadata) continue;
@@ -186,13 +194,15 @@ export class SalesLedgerReportService {
 
     return {
       generated_at: new Date().toISOString(),
-      period: { from: dto.date_from, to: dto.date_to },
+      period: { from: dto.date_from, to: dto.date_to, basis: dateBasis },
       criteria: {
         companies: memberships.map(({ company }) => company.name).join(', '),
         grouping: 'Una fila por OV con sus facturas asociadas; las facturas sin OV aparecen como filas independientes.',
-        date: 'El período filtra por fecha de OV; las facturas sin OV, por fecha de factura.',
+        date: collectionPeriod
+          ? 'El período filtra por fecha efectiva de los cobros aplicados a la venta.'
+          : 'El período filtra por fecha de OV; las facturas sin OV, por fecha de factura.',
         payments: 'Sólo cobros confirmados o pagados, por las aplicaciones vigentes al documento u operación.',
-        balance: 'Saldo = total de OV o factura menos cobros aplicados y notas de crédito confirmadas; nunca se muestra negativo.',
+        balance: 'Saldo actual = total de OV o factura menos todos los cobros aplicados y notas de crédito confirmadas; mínimo cero.',
         currencies: 'Venta y saldo se expresan en la moneda de la OV; cada cobro y factura conserva su moneda en el detalle. El cobrado se convierte a la moneda de la OV con la cotización guardada.',
       },
       page,
@@ -219,6 +229,7 @@ export class SalesLedgerReportService {
 
   async export(dto: ExportSalesLedgerReportDto, userId: string) {
     const report = await this.getReport(dto, userId, true);
+    const byCollection = report.period.basis === 'COLLECTION';
     const salesRows = report.items.map((row: any) => ({
       Empresa: row.company_name,
       Fecha: row.date,
@@ -232,15 +243,15 @@ export class SalesLedgerReportService {
       'Estado de cobro': row.payment_state === 'PAID' ? 'Pagado' : row.payment_state === 'PARTIAL' ? 'Parcial' : 'Sin cobrar',
       Moneda: row.currency_code,
       Venta: Number(row.total_amount),
-      Cobrado: Number(row.paid_amount),
+      [byCollection ? 'Cobrado en el período' : 'Cobrado']: Number(row.paid_amount),
       'Notas de crédito': Number(row.credited_amount),
-      Saldo: Number(row.balance),
+      [byCollection ? 'Saldo actual' : 'Saldo']: Number(row.balance),
       Productos: row.products.map((product: any) => `${product.name}${product.variant ? ` (${product.variant})` : ''} × ${product.quantity}`).join(' | '),
       Facturas: row.invoices.map((invoice: any) => `${invoice.reference} · ${invoice.date} · ${invoice.currency_code} ${invoice.total}`).join(' | '),
       Cobros: row.payments.map((payment: any) => `#${payment.number} · ${payment.date} · ${payment.method} · ${payment.currency_code} ${payment.amount_applied}`).join(' | '),
     }));
 
-    const baseName = `comisiones-de-venta-${dto.date_from}-${dto.date_to}`;
+    const baseName = `comisiones-de-venta${byCollection ? '-por-cobro' : ''}-${dto.date_from}-${dto.date_to}`;
     if (dto.format === 'csv') {
       const csv = XLSX.utils.sheet_to_csv(XLSX.utils.json_to_sheet(salesRows), { FS: ';' });
       return {
@@ -296,6 +307,7 @@ export class SalesLedgerReportService {
     appendSheet('Criterios', [{
       Desde: dto.date_from,
       Hasta: dto.date_to,
+      'Filtrar por': byCollection ? 'Fecha de cobro' : 'Fecha del documento',
       Empresas: report.criteria.companies || dto.company_ids.length,
       Vendedor: dto.seller?.join(' · ') || 'Todos',
       'Grupo de vendedor': dto.seller_group ? sellerGroupLabel(dto.seller_group) : 'Todos',
@@ -318,7 +330,7 @@ export class SalesLedgerReportService {
     };
   }
 
-  private buildWhere(range: { from: Date; to: Date }, dto: SalesLedgerReportDto, companyName: string) {
+  private buildWhere(range: DateRange, dto: SalesLedgerReportDto, companyName: string) {
     const search = dto.search?.trim() ?? '';
     const searchMatchesCompany = search && companyName.toLocaleLowerCase('es').includes(search.toLocaleLowerCase('es'));
     const statusTerms = this.filterTerms(dto.status_search).map((term) => term.toLocaleLowerCase('es'));
@@ -335,7 +347,6 @@ export class SalesLedgerReportService {
     };
     const where: any = {
       deleted_at: null,
-      date: { gte: range.from, lt: range.to },
       OR: documentCategories.flatMap((category) => category === 'ORDER'
         ? [{ document_types: { direction: 1, category: 'ORDER' }, status: statusFilter('ORDER', 8) }]
         : [{
@@ -346,6 +357,34 @@ export class SalesLedgerReportService {
         }]),
     };
     const filters: any[] = [];
+    const dates = { gte: range.from, lt: range.to };
+    if (dto.date_basis === 'COLLECTION') {
+      const paymentDocuments = { some: {
+        ...activeCollectionApplication,
+        payment: {
+          ...activeCollectionApplication.payment,
+          OR: [{ payment_date: dates }, { payment_date: null, date: dates }],
+        },
+      } } satisfies Prisma.documentsWhereInput['payment_documents'];
+      const invoiceWithCollection = {
+        deleted_at: null,
+        status: { not: 3 },
+        document_types: { direction: 1, category: 'INVOICE' },
+        payment_documents: paymentDocuments,
+      } satisfies Prisma.documentsWhereInput;
+      filters.push({ OR: [
+        { payment_documents: paymentDocuments },
+        {
+          document_types: { category: 'ORDER' },
+          OR: [
+            { child_documents: { some: invoiceWithCollection } },
+            { commercial_operation: { is: { documents: { some: invoiceWithCollection } } } },
+          ],
+        },
+      ] });
+    } else {
+      where.date = dates;
+    }
     for (const term of this.filterTerms(dto.point_of_sale)) {
       filters.push({ document_sequences: { is: { point_of_sale: { contains: term, mode: 'insensitive' } } } });
     }
@@ -530,7 +569,7 @@ export class SalesLedgerReportService {
     return (values ?? []).map((value) => value.trim()).filter(Boolean);
   }
 
-  private async enrichCompanyRows(client: any, candidates: Candidate[]) {
+  private async enrichCompanyRows(client: any, candidates: Candidate[], collectionPeriod?: DateRange) {
     const orderIds = candidates.filter((row) => row.category === 'ORDER').map((row) => row.document_id);
     const operationIds = [...new Set(candidates
       .filter((row) => row.category === 'ORDER' && row.commercial_operation_id)
@@ -635,8 +674,7 @@ export class SalesLedgerReportService {
       ? await client.payment_documents.findMany({
         where: {
           document_id: { in: groupDocumentIds },
-          deleted_at: null,
-          payment: { deleted_at: null, type: 'COLLECTION', status: { in: ['CONFIRMED', 'PAID'] } },
+          ...activeCollectionApplication,
         },
         orderBy: [{ created_at: 'asc' }, { id: 'asc' }],
         select: {
@@ -662,7 +700,7 @@ export class SalesLedgerReportService {
       : [];
 
     const applicationGroups = new Map<string, Map<string, any>>();
-    const paidByCandidate = new Map<string, number>();
+    const paidByCandidate = new Map<string, { current: number; inPeriod: number }>();
     for (const application of applications as any[]) {
       const candidate = candidateByDocumentId.get(application.document_id);
       if (!candidate) continue;
@@ -673,14 +711,20 @@ export class SalesLedgerReportService {
       const paymentCurrency = application.payment.currency_code || target;
       const exchangeRate = application.payment.exchange_rate ?? application.document.exchange_rate;
       const amountApplied = Number(application.amount_applied);
-      paidByCandidate.set(groupKey, (paidByCandidate.get(groupKey) ?? 0)
-        + this.convertCurrency(amountApplied, paymentCurrency, target, exchangeRate));
+      const convertedAmount = this.convertCurrency(amountApplied, paymentCurrency, target, exchangeRate);
+      const paid = paidByCandidate.get(groupKey) ?? { current: 0, inPeriod: 0 };
+      paid.current += convertedAmount;
+      paidByCandidate.set(groupKey, paid);
+
+      const paymentDate = application.payment.payment_date ?? application.payment.date;
+      if (collectionPeriod && (paymentDate < collectionPeriod.from || paymentDate >= collectionPeriod.to)) continue;
+      paid.inPeriod += convertedAmount;
 
       const byPayment = applicationGroups.get(groupKey) ?? new Map<string, any>();
       const current = byPayment.get(application.payment.id) ?? {
         id: application.payment.id,
         number: application.payment.number,
-        date: (application.payment.payment_date ?? application.payment.date).toISOString().slice(0, 10),
+        date: paymentDate.toISOString().slice(0, 10),
         method: application.payment.payment_method,
         reference: application.payment.reference,
         description: application.payment.description,
@@ -732,14 +776,16 @@ export class SalesLedgerReportService {
         });
       const currencyCode = (operation?.currency_code || root.currency_code || 'ARS').toUpperCase();
       const totalAmount = Number(operation?.ordered_total ?? root.total ?? 0);
-      const paidAmount = Math.max(0, Number((paidByCandidate.get(candidate.id) ?? 0).toFixed(2)));
+      const paid = paidByCandidate.get(candidate.id);
+      const paidAmount = Math.max(0, Number((paid?.inPeriod ?? 0).toFixed(2)));
+      const currentPaidAmount = Math.max(0, Number((paid?.current ?? 0).toFixed(2)));
       const creditedAmount = operation
         ? creditedByOperation.get(operation.id) ?? 0
         : candidate.category === 'INVOICE'
           ? creditedByInvoice.get(root.id) ?? 0
           : documents.reduce((sum: number, document: any) => sum + (creditedByInvoice.get(document.id) ?? 0), creditedByInvoice.get(root.id) ?? 0);
-      const balance = Math.max(0, Number((totalAmount - paidAmount - creditedAmount).toFixed(2)));
-      const paymentState = balance <= 0.01 ? 'PAID' : paidAmount > 0 ? 'PARTIAL' : 'UNPAID';
+      const balance = Math.max(0, Number((totalAmount - currentPaidAmount - creditedAmount).toFixed(2)));
+      const paymentState = balance <= 0.01 ? 'PAID' : currentPaidAmount > 0 ? 'PARTIAL' : 'UNPAID';
       const paymentRows = [...(applicationGroups.get(candidate.id)?.values() ?? [])]
         .map((payment: any) => ({ ...payment, applied_to: [...payment.applied_to] }))
         .sort((left: any, right: any) => left.date.localeCompare(right.date) || left.number - right.number);

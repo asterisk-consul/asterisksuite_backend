@@ -22,6 +22,12 @@ const FIELDS = {
 const MESSAGES = {
   members: 'actualizó los miembros',
   labels: 'cambió las etiquetas',
+  comment_added: 'agregó un comentario',
+  comment_edited: 'editó un comentario',
+  comment_deleted: 'eliminó un comentario',
+  comment_reacted: 'reaccionó a un comentario',
+  comment_reaction_changed: 'cambió su reacción en un comentario',
+  comment_unreacted: 'quitó su reacción de un comentario',
   checklist_added: 'agregó un checklist',
   checklist_removed: 'eliminó un checklist',
   checklist_item_added: 'agregó un elemento al checklist',
@@ -42,7 +48,7 @@ const MESSAGES = {
 const PRIORITIES: Record<string, string> = { LOW: 'Baja', NORMAL: 'Normal', HIGH: 'Alta', URGENT: 'Urgente' };
 const UUID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
 const IS_UUID = new RegExp(`^${UUID}$`, 'i');
-const CURSOR = new RegExp(`^(\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{6})\\|((?:audit|time|attachment_added|attachment_removed|subtask_added|subtask_removed):${UUID})$`, 'i');
+const CURSOR = new RegExp(`^(\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{6})\\|((?:audit|time|attachment_added|attachment_removed|subtask_added|subtask_removed|comment_added):${UUID})$`, 'i');
 const historyDate = new Intl.DateTimeFormat('es-AR', {
   dateStyle: 'short',
   timeStyle: 'short',
@@ -110,6 +116,22 @@ function diffFields({ previous, current, description_changed }: HistoryRow) {
   });
 }
 
+function formatHistoryDetails({ kind, details }: HistoryRow) {
+  if (!details) return null;
+  const commentEvent = kind.startsWith('comment_');
+  if (!commentEvent) return details.slice(0, 500);
+
+  const editPrefix = kind === 'comment_edited' && details.startsWith('Nuevo texto: ')
+    ? 'Nuevo texto: '
+    : '';
+  const preview = (editPrefix ? details.slice(editPrefix.length) : details).replace(/\s+/g, ' ').trim();
+  const maxLength = editPrefix ? 72 : 84;
+  const compact = preview.length > maxLength
+    ? `${preview.slice(0, maxLength - 1).trimEnd()}…`
+    : preview;
+  return `${editPrefix}${compact}`;
+}
+
 function formatValue(field: Field, value: unknown, names: Partial<Record<Field, Map<string, NamedValue>>>) {
   if (field === 'completed_at') return value ? 'Completada' : 'Pendiente';
   if (value == null) return field === 'assigned_to' ? 'Sin responsable' : 'Sin valor';
@@ -166,6 +188,11 @@ export async function readTaskHistory(tenant: Client, publicDb: ReturnType<Prism
       SELECT 'time:' || work.id, 'time', work.created_at, work.user_id, NULL, NULL, false, work.description, work.minutes
       FROM tenant.task_work_logs work
       WHERE work.task_id = ${taskId}::uuid
+      UNION ALL
+      SELECT 'comment_added:' || comment.id, 'comment_added', comment.created_at, comment.created_by,
+             NULL, NULL, false, comment.content, NULL::integer
+      FROM tenant.task_comments comment
+      WHERE comment.task_id = ${taskId}::uuid
       UNION ALL
       SELECT event.kind || ':' || photo.id, event.kind, event.occurred_at, event.actor_id,
              NULL, NULL, false, file.file_name, NULL
@@ -228,7 +255,7 @@ export async function readTaskHistory(tenant: Client, publicDb: ReturnType<Prism
         occurred_at: row.occurred_at,
         author: author(row.actor_id),
         message,
-        details: row.details?.slice(0, 500) ?? null,
+        details: formatHistoryDetails(row),
         minutes: row.minutes,
         changes: changes.map(({ field, before, after }) => ({
           label: FIELDS[field],
