@@ -1,4 +1,4 @@
-import { Controller, Get, Query, Req, Res, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Post, Query, Req, Res, UseGuards } from '@nestjs/common';
 import type { Response } from 'express';
 import { JwtAuthGuard } from '@/auth/jwt/jwt-auth.guard';
 import { RequirePermissions } from '@/access-control/decorators/require-permissions.decorator';
@@ -6,6 +6,7 @@ import { CurrentUser } from '@/auth/decorators/current-user.decorator';
 import type { AuthUser } from '@/auth/types/auth-user.interface';
 import type { Request } from 'express';
 import { TreasuryReportsService } from './treasury-reports.service';
+import { AssignExpenseAccountsDto } from './dto/assign-expense-accounts.dto';
 
 @UseGuards(JwtAuthGuard)
 @Controller('erp/treasury')
@@ -144,6 +145,27 @@ export class TreasuryReportsController {
       'Cache-Control': 'no-store',
     });
     response.send(file.buffer);
+  }
+
+  @Get('expenses-by-account/accounts')
+  @RequirePermissions('treasury.reports.read')
+  expenseAccountCatalog(
+    @Query('company_ids') companyIds: string | undefined,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.reportsService.listAssignmentAccounts(
+      this.parseCompanyIds(companyIds),
+      user.id,
+    );
+  }
+
+  @Post('expenses-by-account/assign')
+  @RequirePermissions('payments.update')
+  assignExpenseAccounts(
+    @Body() dto: AssignExpenseAccountsDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.reportsService.assignExpenseAccounts(dto.items, user.id);
   }
 
   private parseCompanyIds(value?: string): string[] | undefined {

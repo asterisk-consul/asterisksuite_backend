@@ -1055,6 +1055,132 @@ export class TreasuryReportsService {
     return memberships.map((membership) => membership.company);
   }
 
+  /**
+   * Catálogo de cuentas contables por empresa para asignar movimientos
+   * sin cuenta del reporte de gastos consolidado.
+   */
+  async listAssignmentAccounts(companyIds: string[] | undefined, userId: string) {
+    const companies = await this.resolveExpenseCompanies(companyIds, userId);
+    const result: Array<{
+      company_id: string;
+      company_name: string;
+      accounts: Array<{ id: string; code: string; name: string; account_type: string }>;
+    }> = [];
+
+    for (const company of companies) {
+      const tenantDb = this.resolveTenantDbName(company);
+      const accounts = await this.db.withTemporaryTenantClient(tenantDb, async (client) =>
+        await client.accounts.findMany({
+          where: { deleted_at: null, active: true },
+          select: { id: true, code: true, name: true, account_type: true },
+          orderBy: { code: 'asc' },
+        }),
+      );
+      result.push({
+        company_id: company.id,
+        company_name: company.name,
+        accounts: accounts.map((account) => ({
+          id: account.id,
+          code: account.code,
+          name: account.name,
+          account_type: account.account_type,
+        })),
+      });
+    }
+
+    return result;
+  }
+
+  /**
+   * Asigna cuentas contables a movimientos sin cuenta del reporte.
+   * Acepta uno o varios movimientos; cada uno lleva su empresa y su cuenta.
+   * Fallas parciales no detienen el resto: se informan una por una.
+   */
+  async assignExpenseAccounts(
+    items: Array<{ payment_id: string; company_id: string; account_id: string }>,
+    userId: string,
+  ) {
+    if (!items?.length) {
+      throw new BadRequestException('No hay movimientos para asignar');
+    }
+
+    const companyIds = [...new Set(items.map((item) => item.company_id))];
+    const companies = await this.resolveExpenseCompanies(companyIds, userId);
+
+    const assigned: string[] = [];
+    const failed: Array<{ payment_id: string; message: string }> = [];
+
+    for (const company of companies) {
+      const companyItems = items.filter((item) => item.company_id === company.id);
+      if (!companyItems.length) continue;
+
+      const tenantDb = this.resolveTenantDbName(company);
+      await this.db.withTemporaryTenantClient(tenantDb, async (client) => {
+        const accountCache = new Map<string, boolean>();
+
+        const isAccountAvailable = async (accountId: string) => {
+          const cached = accountCache.get(accountId);
+          if (cached !== undefined) return cached;
+          const account = await client.accounts.findFirst({
+            where: { id: accountId, deleted_at: null, active: true },
+            select: { id: true },
+          });
+          const available = Boolean(account);
+          accountCache.set(accountId, available);
+          return available;
+        };
+
+        for (const item of companyItems) {
+          try {
+            const payment = await client.payments.findFirst({
+              where: { id: item.payment_id, deleted_at: null },
+              select: { id: true, account_id: true },
+            });
+            if (!payment) {
+              failed.push({ payment_id: item.payment_id, message: 'El movimiento ya no existe' });
+              continue;
+            }
+            if (payment.account_id) {
+              failed.push({
+                payment_id: item.payment_id,
+                message: 'El movimiento ya tiene cuenta contable asignada',
+              });
+              continue;
+            }
+            if (!(await isAccountAvailable(item.account_id))) {
+              failed.push({
+                payment_id: item.payment_id,
+                message: 'La cuenta contable no está disponible en esta empresa',
+              });
+              continue;
+            }
+
+            await client.payments.update({
+              where: { id: payment.id },
+              data: { account_id: item.account_id, updated_by: userId },
+            });
+            assigned.push(item.payment_id);
+          } catch (error: any) {
+            failed.push({
+              payment_id: item.payment_id,
+              message: error?.message || 'No se pudo asignar la cuenta',
+            });
+          }
+        }
+      });
+    }
+
+    return { assigned_count: assigned.length, failed };
+  }
+
+  private resolveTenantDbName(company: ExpenseCompany): string {
+    const tenantDb = company.schema_name || (company.subdomain ? `${company.subdomain}_db` : null);
+    if (!tenantDb) {
+      throw new BadRequestException(`La empresa ${company.name} no tiene un tenant configurado`);
+    }
+    return tenantDb;
+  }
+
   async exportConsolidatedExpensesByAccount(
     filters: ExpenseFilters,
     userId: string,
