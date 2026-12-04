@@ -21,6 +21,13 @@ type ExpenseCompany = {
   schema_name: string | null;
 };
 
+type ExpenseDocumentRef = {
+  id: string;
+  number: number;
+  type: string;
+  ref: string | null;
+};
+
 type ExpensePaymentItem = {
   id: string;
   company_id: string;
@@ -35,6 +42,9 @@ type ExpensePaymentItem = {
   converted_amount: number | null;
   base: number;
   net: number;
+  description: string | null;
+  reference: string | null;
+  documents: ExpenseDocumentRef[];
 };
 
 type ExpenseAccountGroup = {
@@ -817,7 +827,17 @@ export class TreasuryReportsService {
             documents: {
               select: {
                 amount_applied: true,
-                document: { select: { subtotal: true, total: true, total_taxes: true } },
+                document: {
+                  select: {
+                    id: true,
+                    number: true,
+                    ref: true,
+                    subtotal: true,
+                    total: true,
+                    total_taxes: true,
+                    document_types: { select: { code: true, description: true } },
+                  },
+                },
               },
             },
           },
@@ -939,6 +959,16 @@ export class TreasuryReportsService {
             converted_amount: p.converted_amount ? Number(p.converted_amount) : null,
             base,
             net,
+            description: p.description ?? null,
+            reference: p.reference ?? null,
+            documents: links.map((link) => ({
+              id: link.document.id,
+              number: link.document.number,
+              type: link.document.document_types?.description
+                || link.document.document_types?.code
+                || 'Documento',
+              ref: link.document.ref ?? null,
+            })),
           };
 
           processExpense(item, p.account);
@@ -969,6 +999,9 @@ export class TreasuryReportsService {
             converted_amount: v.currency_code === 'ARS' ? null : base,
             base,
             net,
+            description: v.description ?? null,
+            reference: null,
+            documents: [],
           };
           // Cuenta sintética: los vales no traen account_id en tesorería.
           processExpense(item, {
