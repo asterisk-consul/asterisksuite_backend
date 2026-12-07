@@ -5,6 +5,7 @@ import { CurrencyConversionService } from '../currencies/currency-conversion.ser
 import * as XLSX from 'xlsx';
 import pdfMake from 'pdfmake';
 import { join } from 'node:path';
+import { expenseValePeriod } from './expense-vale-period';
 
 type ExpenseFilters = {
   date_from?: string;
@@ -844,13 +845,12 @@ export class TreasuryReportsService {
         });
 
         // Vales de RRHH: todos los pagos a personas excepto retiros de socios
-        // (RETIRO) y aportes de capital (APORTE, ingreso). Mes del pago.
+        // (RETIRO) y aportes de capital (APORTE, ingreso).
+        // Mes del pago: se filtra con la misma fecha efectiva que se muestra
+        // y se agrupa (paid_at ?? date), para no incluir vales pagados en el
+        // mes siguiente dentro del período solicitado.
         const valeDateWhere: Record<string, any> = { deleted_at: null, status: { in: ['CONFIRMED', 'PAID'] }, type: { notIn: ['RETIRO', 'APORTE'] } };
-        if (filters?.date_from || filters?.date_to) {
-          valeDateWhere.date = {};
-          if (filters.date_from) valeDateWhere.date.gte = new Date(filters.date_from);
-          if (filters.date_to) valeDateWhere.date.lte = new Date(filters.date_to);
-        }
+        Object.assign(valeDateWhere, expenseValePeriod(filters));
         const hrVales = await client.hr_vales.findMany({
           where: valeDateWhere,
           include: { party: { select: { name: true } } },
@@ -1092,9 +1092,9 @@ export class TreasuryReportsService {
   }
 
   /**
-   * Asigna cuentas contables a movimientos sin cuenta del reporte.
-   * Acepta uno o varios movimientos; cada uno lleva su empresa y su cuenta.
-   * Fallas parciales no detienen el resto: se informan una por una.
+    * Asigna o reasigna cuentas contables a movimientos del reporte.
+    * Acepta uno o varios movimientos; cada uno lleva su empresa y su cuenta.
+    * Fallas parciales no detienen el resto: se informan una por una.
    */
   async assignExpenseAccounts(
     items: Array<{ payment_id: string; company_id: string; account_id: string }>,
@@ -1140,11 +1140,8 @@ export class TreasuryReportsService {
               failed.push({ payment_id: item.payment_id, message: 'El movimiento ya no existe' });
               continue;
             }
-            if (payment.account_id) {
-              failed.push({
-                payment_id: item.payment_id,
-                message: 'El movimiento ya tiene cuenta contable asignada',
-              });
+            if (payment.account_id && payment.account_id === item.account_id) {
+              assigned.push(item.payment_id);
               continue;
             }
             if (!(await isAccountAvailable(item.account_id))) {
