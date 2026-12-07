@@ -4,6 +4,19 @@ export const money = (value: number) => Math.round((value + Number.EPSILON) * 10
 export const ACTIVE_PAYMENT = ['CONFIRMED', 'PAID'];
 export type Allocation = { installment_id: string; capital: number; interest: number };
 
+export function convertCreditorAmount(amount: number, fromCurrency: string, toCurrency: string, exchangeRate?: number | null) {
+  const from = fromCurrency.toUpperCase();
+  const to = toCurrency.toUpperCase();
+  if (from === to) return money(amount);
+  if (![from, to].every(currency => ['ARS', 'USD'].includes(currency))) {
+    throw new BadRequestException(`No hay conversión configurada entre ${from} y ${to}`);
+  }
+  const rate = Number(exchangeRate);
+  if (!Number.isFinite(rate) || rate <= 0) throw new BadRequestException('Ingresá una cotización ARS por USD válida para la fecha del movimiento');
+  if (from === 'USD' && to === 'ARS') return money(amount * rate);
+  return money(amount / rate);
+}
+
 export function dateOnly(value: string | Date): Date {
   const date = new Date(`${typeof value === 'string' ? value.slice(0, 10) : value.toISOString().slice(0, 10)}T00:00:00Z`);
   if (!Number.isFinite(date.getTime())) throw new BadRequestException('Fecha inválida');
@@ -37,6 +50,11 @@ export function schedule(input: { capital_amount: number; installments: number; 
 export function loanBalance(loan: any, excludedPaymentId?: string) {
   if (loan.payment_links?.length > 1000) throw new BadRequestException('El préstamo superó el límite de movimientos');
   const paid = new Map<string, { capital: number; interest: number }>();
+  const openingSettlements = loan.simulation_settings?.opening_settlements ?? [];
+  for (const settlement of openingSettlements) for (const allocation of (settlement.allocations ?? []) as Allocation[]) {
+    const current = paid.get(allocation.installment_id) ?? { capital: 0, interest: 0 };
+    paid.set(allocation.installment_id, { capital: money(current.capital + Number(allocation.capital)), interest: money(current.interest + Number(allocation.interest)) });
+  }
   for (const link of loan.payment_links ?? []) {
     if (link.purpose !== 'REPAYMENT' || link.payment_id === excludedPaymentId || link.payment.deleted_at || !ACTIVE_PAYMENT.includes(link.payment.status)) continue;
     for (const allocation of link.allocations as Allocation[]) {
@@ -86,15 +104,34 @@ export async function assertCreditorPaymentConfirmation(tx: any, payment: any) {
   const loan = await tx.creditor_loans.findUnique({ where: { id: link.loan_id }, include: loanInclude });
   if (!loan || loan.status !== 'ACTIVE') throw new BadRequestException('El préstamo no está activo');
   const state = loanBalance(loan, payment.id);
-  if (payment.currency_code !== loan.currency_code || payment.party_id || payment.payment_mode !== 'NORMAL') throw new BadRequestException('Los datos del movimiento no coinciden con el préstamo');
+  if ((payment.party_id && payment.party_id !== loan.party_id)
+    || (payment.party_type && payment.party_type !== 'CREDITOR')
+    || payment.payment_mode !== 'NORMAL') {
+    throw new BadRequestException('El tercero o el modo del movimiento no coinciden con el préstamo');
+  }
+  // Vincula el acreedor al pago sin generar un saldo de cuenta corriente comercial.
+  if (!payment.party_id || payment.party_type !== 'CREDITOR') {
+    await tx.payments.update({
+      where: { id: payment.id },
+      data: { party_id: loan.party_id, party_type: 'CREDITOR' },
+    });
+    payment.party_id = loan.party_id;
+    payment.party_type = 'CREDITOR';
+  }
+  const allocations = link.allocations as Allocation[];
+  const amountInLoanCurrency = link.purpose === 'REPAYMENT'
+    ? money(allocations.reduce((sum, row) => sum + Number(row.capital) + Number(row.interest), 0))
+    : money(Number(loan.capital_amount));
+  const expectedPaymentAmount = convertCreditorAmount(amountInLoanCurrency, loan.currency_code, payment.currency_code, payment.exchange_rate);
+  if (Math.abs(expectedPaymentAmount - Number(payment.amount)) > 0.01) throw new BadRequestException('El importe del movimiento no coincide con la aplicación al préstamo y su cotización');
   if (link.purpose === 'REPAYMENT') {
     if (!state.funded || payment.type !== 'PAYMENT') throw new BadRequestException('Primero registrá el ingreso del préstamo');
-    validateAllocations(state, link.allocations as Allocation[], Number(payment.amount));
-  } else if (loan.origin !== 'NEW_FUNDS' || state.funded || payment.type !== 'COLLECTION' || Number(payment.amount) !== Number(loan.capital_amount)) {
+    validateAllocations(state, allocations, amountInLoanCurrency);
+  } else if (link.purpose !== 'DISBURSEMENT' || loan.origin !== 'NEW_FUNDS' || state.funded || payment.type !== 'COLLECTION') {
     throw new BadRequestException('El ingreso ya fue registrado o no coincide con el capital del préstamo');
   }
   const fund = payment.payment_method === 'BANK_TRANSFER'
     ? await tx.bank_accounts.findFirst({ where: { id: payment.bank_account_id ?? '', active: true, deleted_at: null } })
     : await tx.cash_boxes.findFirst({ where: { id: payment.cash_box_id ?? '', active: true, deleted_at: null } });
-  if (!fund || fund.currency_code !== loan.currency_code) throw new BadRequestException('El fondo del préstamo dejó de estar disponible o cambió de moneda');
+  if (!fund || fund.currency_code !== payment.currency_code) throw new BadRequestException('El fondo seleccionado dejó de estar disponible o cambió de moneda');
 }
