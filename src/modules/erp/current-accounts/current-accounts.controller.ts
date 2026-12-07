@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, ForbiddenException, Get, Param, Post, Query, Req, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, ForbiddenException, Get, Param, ParseUUIDPipe, Post, Query, Req, UseGuards } from '@nestjs/common';
 import { JwtAuthGuard } from '@/auth/jwt/jwt-auth.guard';
 import { RequirePermissions } from '@/access-control/decorators/require-permissions.decorator';
 import { CurrentUser } from '@/auth/decorators/current-user.decorator';
@@ -70,6 +70,18 @@ export class CurrentAccountsController {
   @RequirePermissions('treasury.current_accounts.read')
   getBalance(@Param('partyId') partyId: string) {
     return this.currentAccountsService.getBalance(partyId);
+  }
+
+  @Get('party/:partyId/statement-usd')
+  @RequirePermissions('treasury.current_accounts.read')
+  getUsdStatement(@Param('partyId', ParseUUIDPipe) partyId: string) {
+    return this.currentAccountsService.getUsdStatement(partyId);
+  }
+
+  @Get('usd-balances')
+  @RequirePermissions('treasury.current_accounts.read')
+  getUsdBalances() {
+    return this.currentAccountsService.getUsdBalances();
   }
 
   @Get('active')

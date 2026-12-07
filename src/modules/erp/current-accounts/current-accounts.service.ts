@@ -6,6 +6,7 @@ import { CurrencyConversionService } from '../currencies/currency-conversion.ser
 import { parseLocalDateTime } from '@/common/utils/dates';
 import { getCurrentCompanyId } from '@/common/context/request-context.helpers';
 import { recalculateCurrentAccountLedger, removeDocumentAccountEffects } from './current-account-ledger';
+import { readUsdAccountStatement, usdAccountBalancesQuery, usdAccountStatementQuery, type UsdAccountBalance, type UsdAccountStatementRow } from './current-account-usd-view';
 
 const STATUS_CANCELLED = 3;
 
@@ -696,10 +697,13 @@ export class CurrentAccountsService {
     }));
 
     const entriesWithPayments = await this.enrichEntriesWithPayments(entriesWithUser);
-    const enrichedEntries = await this.enrichEntriesWithDocumentChain(entriesWithPayments);
+    const [enrichedEntries, currencyCode] = await Promise.all([
+      this.enrichEntriesWithDocumentChain(entriesWithPayments),
+      this.getDisplayBaseCurrency(),
+    ]);
 
     return {
-      account,
+      account: { ...account, currency_code: currencyCode },
       balance: account.balance,
       entries: enrichedEntries,
     };
@@ -717,6 +721,25 @@ export class CurrentAccountsService {
       currency_code: baseCurrency.code,
       balance: account?.balance ?? 0,
     };
+  }
+
+  async getUsdStatement(partyId: string) {
+    const rows: UsdAccountStatementRow[] = await this.prisma.$queryRaw(usdAccountStatementQuery(partyId));
+    const statement = readUsdAccountStatement(rows);
+    if (!statement) throw new NotFoundException('Cuenta corriente no encontrada');
+    return statement;
+  }
+
+  getUsdBalances(): Promise<UsdAccountBalance[]> {
+    return this.prisma.$queryRaw(usdAccountBalancesQuery());
+  }
+
+  private async getDisplayBaseCurrency() {
+    const currency = await this.prisma.currencies.findFirst({
+      where: { is_base: true, active: true, deleted_at: null },
+      select: { code: true },
+    });
+    return currency?.code ?? 'ARS';
   }
 
   async findActive() {
@@ -737,8 +760,10 @@ export class CurrentAccountsService {
       orderBy: { balance: 'asc' },
     });
 
+    const currencyCode = await this.getDisplayBaseCurrency();
     return accounts.map((a) => ({
       ...a,
+      currency_code: currencyCode,
       last_entry: a.entries[0] ?? null,
       entries: undefined,
     }));
@@ -770,8 +795,10 @@ export class CurrentAccountsService {
       orderBy: { balance: 'desc' },
     });
 
+    const currencyCode = await this.getDisplayBaseCurrency();
     return accounts.map((a) => ({
       ...a,
+      currency_code: currencyCode,
       last_entry: a.entries[0] ?? null,
       entries: undefined,
     }));

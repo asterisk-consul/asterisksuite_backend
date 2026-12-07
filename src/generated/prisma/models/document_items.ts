@@ -33,6 +33,7 @@ export type Document_itemsAvgAggregateOutputType = {
   price: runtime.Decimal | null
   unit_price: runtime.Decimal | null
   discount_percentage: runtime.Decimal | null
+  commission_base_amount: runtime.Decimal | null
   exchange_rate: runtime.Decimal | null
   original_unit_price: runtime.Decimal | null
   converted_unit_price: runtime.Decimal | null
@@ -48,6 +49,7 @@ export type Document_itemsSumAggregateOutputType = {
   price: runtime.Decimal | null
   unit_price: runtime.Decimal | null
   discount_percentage: runtime.Decimal | null
+  commission_base_amount: runtime.Decimal | null
   exchange_rate: runtime.Decimal | null
   original_unit_price: runtime.Decimal | null
   converted_unit_price: runtime.Decimal | null
@@ -69,6 +71,8 @@ export type Document_itemsMinAggregateOutputType = {
   price: runtime.Decimal | null
   unit_price: runtime.Decimal | null
   discount_percentage: runtime.Decimal | null
+  commissionable_snapshot: boolean | null
+  commission_base_amount: runtime.Decimal | null
   exchange_rate: runtime.Decimal | null
   currency_code: string | null
   rate_type: $Enums.CurrencyRateType | null
@@ -99,6 +103,8 @@ export type Document_itemsMaxAggregateOutputType = {
   price: runtime.Decimal | null
   unit_price: runtime.Decimal | null
   discount_percentage: runtime.Decimal | null
+  commissionable_snapshot: boolean | null
+  commission_base_amount: runtime.Decimal | null
   exchange_rate: runtime.Decimal | null
   currency_code: string | null
   rate_type: $Enums.CurrencyRateType | null
@@ -129,6 +135,8 @@ export type Document_itemsCountAggregateOutputType = {
   price: number
   unit_price: number
   discount_percentage: number
+  commissionable_snapshot: number
+  commission_base_amount: number
   exchange_rate: number
   currency_code: number
   rate_type: number
@@ -155,6 +163,7 @@ export type Document_itemsAvgAggregateInputType = {
   price?: true
   unit_price?: true
   discount_percentage?: true
+  commission_base_amount?: true
   exchange_rate?: true
   original_unit_price?: true
   converted_unit_price?: true
@@ -170,6 +179,7 @@ export type Document_itemsSumAggregateInputType = {
   price?: true
   unit_price?: true
   discount_percentage?: true
+  commission_base_amount?: true
   exchange_rate?: true
   original_unit_price?: true
   converted_unit_price?: true
@@ -191,6 +201,8 @@ export type Document_itemsMinAggregateInputType = {
   price?: true
   unit_price?: true
   discount_percentage?: true
+  commissionable_snapshot?: true
+  commission_base_amount?: true
   exchange_rate?: true
   currency_code?: true
   rate_type?: true
@@ -221,6 +233,8 @@ export type Document_itemsMaxAggregateInputType = {
   price?: true
   unit_price?: true
   discount_percentage?: true
+  commissionable_snapshot?: true
+  commission_base_amount?: true
   exchange_rate?: true
   currency_code?: true
   rate_type?: true
@@ -251,6 +265,8 @@ export type Document_itemsCountAggregateInputType = {
   price?: true
   unit_price?: true
   discount_percentage?: true
+  commissionable_snapshot?: true
+  commission_base_amount?: true
   exchange_rate?: true
   currency_code?: true
   rate_type?: true
@@ -368,6 +384,8 @@ export type Document_itemsGroupByOutputType = {
   price: runtime.Decimal
   unit_price: runtime.Decimal
   discount_percentage: runtime.Decimal
+  commissionable_snapshot: boolean | null
+  commission_base_amount: runtime.Decimal | null
   exchange_rate: runtime.Decimal | null
   currency_code: string | null
   rate_type: $Enums.CurrencyRateType | null
@@ -421,6 +439,8 @@ export type document_itemsWhereInput = {
   price?: Prisma.DecimalFilter<"document_items"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   unit_price?: Prisma.DecimalFilter<"document_items"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   discount_percentage?: Prisma.DecimalFilter<"document_items"> | runtime.Decimal | runtime.DecimalJsLike | number | string
+  commissionable_snapshot?: Prisma.BoolNullableFilter<"document_items"> | boolean | null
+  commission_base_amount?: Prisma.DecimalNullableFilter<"document_items"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   exchange_rate?: Prisma.DecimalNullableFilter<"document_items"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   currency_code?: Prisma.StringNullableFilter<"document_items"> | string | null
   rate_type?: Prisma.EnumCurrencyRateTypeNullableFilter<"document_items"> | $Enums.CurrencyRateType | null
@@ -456,6 +476,8 @@ export type document_itemsOrderByWithRelationInput = {
   price?: Prisma.SortOrder
   unit_price?: Prisma.SortOrder
   discount_percentage?: Prisma.SortOrder
+  commissionable_snapshot?: Prisma.SortOrderInput | Prisma.SortOrder
+  commission_base_amount?: Prisma.SortOrderInput | Prisma.SortOrder
   exchange_rate?: Prisma.SortOrderInput | Prisma.SortOrder
   currency_code?: Prisma.SortOrderInput | Prisma.SortOrder
   rate_type?: Prisma.SortOrderInput | Prisma.SortOrder
@@ -494,6 +516,8 @@ export type document_itemsWhereUniqueInput = Prisma.AtLeast<{
   price?: Prisma.DecimalFilter<"document_items"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   unit_price?: Prisma.DecimalFilter<"document_items"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   discount_percentage?: Prisma.DecimalFilter<"document_items"> | runtime.Decimal | runtime.DecimalJsLike | number | string
+  commissionable_snapshot?: Prisma.BoolNullableFilter<"document_items"> | boolean | null
+  commission_base_amount?: Prisma.DecimalNullableFilter<"document_items"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   exchange_rate?: Prisma.DecimalNullableFilter<"document_items"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   currency_code?: Prisma.StringNullableFilter<"document_items"> | string | null
   rate_type?: Prisma.EnumCurrencyRateTypeNullableFilter<"document_items"> | $Enums.CurrencyRateType | null
@@ -529,6 +553,8 @@ export type document_itemsOrderByWithAggregationInput = {
   price?: Prisma.SortOrder
   unit_price?: Prisma.SortOrder
   discount_percentage?: Prisma.SortOrder
+  commissionable_snapshot?: Prisma.SortOrderInput | Prisma.SortOrder
+  commission_base_amount?: Prisma.SortOrderInput | Prisma.SortOrder
   exchange_rate?: Prisma.SortOrderInput | Prisma.SortOrder
   currency_code?: Prisma.SortOrderInput | Prisma.SortOrder
   rate_type?: Prisma.SortOrderInput | Prisma.SortOrder
@@ -567,6 +593,8 @@ export type document_itemsScalarWhereWithAggregatesInput = {
   price?: Prisma.DecimalWithAggregatesFilter<"document_items"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   unit_price?: Prisma.DecimalWithAggregatesFilter<"document_items"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   discount_percentage?: Prisma.DecimalWithAggregatesFilter<"document_items"> | runtime.Decimal | runtime.DecimalJsLike | number | string
+  commissionable_snapshot?: Prisma.BoolNullableWithAggregatesFilter<"document_items"> | boolean | null
+  commission_base_amount?: Prisma.DecimalNullableWithAggregatesFilter<"document_items"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   exchange_rate?: Prisma.DecimalNullableWithAggregatesFilter<"document_items"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   currency_code?: Prisma.StringNullableWithAggregatesFilter<"document_items"> | string | null
   rate_type?: Prisma.EnumCurrencyRateTypeNullableWithAggregatesFilter<"document_items"> | $Enums.CurrencyRateType | null
@@ -593,6 +621,8 @@ export type document_itemsCreateInput = {
   price: runtime.Decimal | runtime.DecimalJsLike | number | string
   unit_price?: runtime.Decimal | runtime.DecimalJsLike | number | string
   discount_percentage?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  commissionable_snapshot?: boolean | null
+  commission_base_amount?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   exchange_rate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   currency_code?: string | null
   rate_type?: $Enums.CurrencyRateType | null
@@ -628,6 +658,8 @@ export type document_itemsUncheckedCreateInput = {
   price: runtime.Decimal | runtime.DecimalJsLike | number | string
   unit_price?: runtime.Decimal | runtime.DecimalJsLike | number | string
   discount_percentage?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  commissionable_snapshot?: boolean | null
+  commission_base_amount?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   exchange_rate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   currency_code?: string | null
   rate_type?: $Enums.CurrencyRateType | null
@@ -655,6 +687,8 @@ export type document_itemsUpdateInput = {
   price?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   unit_price?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   discount_percentage?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  commissionable_snapshot?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
+  commission_base_amount?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   exchange_rate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   currency_code?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   rate_type?: Prisma.NullableEnumCurrencyRateTypeFieldUpdateOperationsInput | $Enums.CurrencyRateType | null
@@ -690,6 +724,8 @@ export type document_itemsUncheckedUpdateInput = {
   price?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   unit_price?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   discount_percentage?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  commissionable_snapshot?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
+  commission_base_amount?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   exchange_rate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   currency_code?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   rate_type?: Prisma.NullableEnumCurrencyRateTypeFieldUpdateOperationsInput | $Enums.CurrencyRateType | null
@@ -721,6 +757,8 @@ export type document_itemsCreateManyInput = {
   price: runtime.Decimal | runtime.DecimalJsLike | number | string
   unit_price?: runtime.Decimal | runtime.DecimalJsLike | number | string
   discount_percentage?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  commissionable_snapshot?: boolean | null
+  commission_base_amount?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   exchange_rate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   currency_code?: string | null
   rate_type?: $Enums.CurrencyRateType | null
@@ -747,6 +785,8 @@ export type document_itemsUpdateManyMutationInput = {
   price?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   unit_price?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   discount_percentage?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  commissionable_snapshot?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
+  commission_base_amount?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   exchange_rate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   currency_code?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   rate_type?: Prisma.NullableEnumCurrencyRateTypeFieldUpdateOperationsInput | $Enums.CurrencyRateType | null
@@ -777,6 +817,8 @@ export type document_itemsUncheckedUpdateManyInput = {
   price?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   unit_price?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   discount_percentage?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  commissionable_snapshot?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
+  commission_base_amount?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   exchange_rate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   currency_code?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   rate_type?: Prisma.NullableEnumCurrencyRateTypeFieldUpdateOperationsInput | $Enums.CurrencyRateType | null
@@ -812,6 +854,8 @@ export type document_itemsCountOrderByAggregateInput = {
   price?: Prisma.SortOrder
   unit_price?: Prisma.SortOrder
   discount_percentage?: Prisma.SortOrder
+  commissionable_snapshot?: Prisma.SortOrder
+  commission_base_amount?: Prisma.SortOrder
   exchange_rate?: Prisma.SortOrder
   currency_code?: Prisma.SortOrder
   rate_type?: Prisma.SortOrder
@@ -836,6 +880,7 @@ export type document_itemsAvgOrderByAggregateInput = {
   price?: Prisma.SortOrder
   unit_price?: Prisma.SortOrder
   discount_percentage?: Prisma.SortOrder
+  commission_base_amount?: Prisma.SortOrder
   exchange_rate?: Prisma.SortOrder
   original_unit_price?: Prisma.SortOrder
   converted_unit_price?: Prisma.SortOrder
@@ -857,6 +902,8 @@ export type document_itemsMaxOrderByAggregateInput = {
   price?: Prisma.SortOrder
   unit_price?: Prisma.SortOrder
   discount_percentage?: Prisma.SortOrder
+  commissionable_snapshot?: Prisma.SortOrder
+  commission_base_amount?: Prisma.SortOrder
   exchange_rate?: Prisma.SortOrder
   currency_code?: Prisma.SortOrder
   rate_type?: Prisma.SortOrder
@@ -887,6 +934,8 @@ export type document_itemsMinOrderByAggregateInput = {
   price?: Prisma.SortOrder
   unit_price?: Prisma.SortOrder
   discount_percentage?: Prisma.SortOrder
+  commissionable_snapshot?: Prisma.SortOrder
+  commission_base_amount?: Prisma.SortOrder
   exchange_rate?: Prisma.SortOrder
   currency_code?: Prisma.SortOrder
   rate_type?: Prisma.SortOrder
@@ -911,6 +960,7 @@ export type document_itemsSumOrderByAggregateInput = {
   price?: Prisma.SortOrder
   unit_price?: Prisma.SortOrder
   discount_percentage?: Prisma.SortOrder
+  commission_base_amount?: Prisma.SortOrder
   exchange_rate?: Prisma.SortOrder
   original_unit_price?: Prisma.SortOrder
   converted_unit_price?: Prisma.SortOrder
@@ -941,6 +991,10 @@ export type document_itemsUpdateOneRequiredWithoutDocument_item_taxesNestedInput
   upsert?: Prisma.document_itemsUpsertWithoutDocument_item_taxesInput
   connect?: Prisma.document_itemsWhereUniqueInput
   update?: Prisma.XOR<Prisma.XOR<Prisma.document_itemsUpdateToOneWithWhereWithoutDocument_item_taxesInput, Prisma.document_itemsUpdateWithoutDocument_item_taxesInput>, Prisma.document_itemsUncheckedUpdateWithoutDocument_item_taxesInput>
+}
+
+export type NullableBoolFieldUpdateOperationsInput = {
+  set?: boolean | null
 }
 
 export type NullableEnumCurrencyRateTypeFieldUpdateOperationsInput = {
@@ -1124,6 +1178,8 @@ export type document_itemsCreateWithoutDocument_item_taxesInput = {
   price: runtime.Decimal | runtime.DecimalJsLike | number | string
   unit_price?: runtime.Decimal | runtime.DecimalJsLike | number | string
   discount_percentage?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  commissionable_snapshot?: boolean | null
+  commission_base_amount?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   exchange_rate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   currency_code?: string | null
   rate_type?: $Enums.CurrencyRateType | null
@@ -1158,6 +1214,8 @@ export type document_itemsUncheckedCreateWithoutDocument_item_taxesInput = {
   price: runtime.Decimal | runtime.DecimalJsLike | number | string
   unit_price?: runtime.Decimal | runtime.DecimalJsLike | number | string
   discount_percentage?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  commissionable_snapshot?: boolean | null
+  commission_base_amount?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   exchange_rate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   currency_code?: string | null
   rate_type?: $Enums.CurrencyRateType | null
@@ -1200,6 +1258,8 @@ export type document_itemsUpdateWithoutDocument_item_taxesInput = {
   price?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   unit_price?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   discount_percentage?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  commissionable_snapshot?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
+  commission_base_amount?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   exchange_rate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   currency_code?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   rate_type?: Prisma.NullableEnumCurrencyRateTypeFieldUpdateOperationsInput | $Enums.CurrencyRateType | null
@@ -1234,6 +1294,8 @@ export type document_itemsUncheckedUpdateWithoutDocument_item_taxesInput = {
   price?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   unit_price?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   discount_percentage?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  commissionable_snapshot?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
+  commission_base_amount?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   exchange_rate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   currency_code?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   rate_type?: Prisma.NullableEnumCurrencyRateTypeFieldUpdateOperationsInput | $Enums.CurrencyRateType | null
@@ -1260,6 +1322,8 @@ export type document_itemsCreateWithoutDocumentsInput = {
   price: runtime.Decimal | runtime.DecimalJsLike | number | string
   unit_price?: runtime.Decimal | runtime.DecimalJsLike | number | string
   discount_percentage?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  commissionable_snapshot?: boolean | null
+  commission_base_amount?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   exchange_rate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   currency_code?: string | null
   rate_type?: $Enums.CurrencyRateType | null
@@ -1293,6 +1357,8 @@ export type document_itemsUncheckedCreateWithoutDocumentsInput = {
   price: runtime.Decimal | runtime.DecimalJsLike | number | string
   unit_price?: runtime.Decimal | runtime.DecimalJsLike | number | string
   discount_percentage?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  commissionable_snapshot?: boolean | null
+  commission_base_amount?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   exchange_rate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   currency_code?: string | null
   rate_type?: $Enums.CurrencyRateType | null
@@ -1353,6 +1419,8 @@ export type document_itemsScalarWhereInput = {
   price?: Prisma.DecimalFilter<"document_items"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   unit_price?: Prisma.DecimalFilter<"document_items"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   discount_percentage?: Prisma.DecimalFilter<"document_items"> | runtime.Decimal | runtime.DecimalJsLike | number | string
+  commissionable_snapshot?: Prisma.BoolNullableFilter<"document_items"> | boolean | null
+  commission_base_amount?: Prisma.DecimalNullableFilter<"document_items"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   exchange_rate?: Prisma.DecimalNullableFilter<"document_items"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   currency_code?: Prisma.StringNullableFilter<"document_items"> | string | null
   rate_type?: Prisma.EnumCurrencyRateTypeNullableFilter<"document_items"> | $Enums.CurrencyRateType | null
@@ -1379,6 +1447,8 @@ export type document_itemsCreateWithoutProductsInput = {
   price: runtime.Decimal | runtime.DecimalJsLike | number | string
   unit_price?: runtime.Decimal | runtime.DecimalJsLike | number | string
   discount_percentage?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  commissionable_snapshot?: boolean | null
+  commission_base_amount?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   exchange_rate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   currency_code?: string | null
   rate_type?: $Enums.CurrencyRateType | null
@@ -1412,6 +1482,8 @@ export type document_itemsUncheckedCreateWithoutProductsInput = {
   price: runtime.Decimal | runtime.DecimalJsLike | number | string
   unit_price?: runtime.Decimal | runtime.DecimalJsLike | number | string
   discount_percentage?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  commissionable_snapshot?: boolean | null
+  commission_base_amount?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   exchange_rate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   currency_code?: string | null
   rate_type?: $Enums.CurrencyRateType | null
@@ -1465,6 +1537,8 @@ export type document_itemsCreateWithoutProduct_variantsInput = {
   price: runtime.Decimal | runtime.DecimalJsLike | number | string
   unit_price?: runtime.Decimal | runtime.DecimalJsLike | number | string
   discount_percentage?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  commissionable_snapshot?: boolean | null
+  commission_base_amount?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   exchange_rate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   currency_code?: string | null
   rate_type?: $Enums.CurrencyRateType | null
@@ -1498,6 +1572,8 @@ export type document_itemsUncheckedCreateWithoutProduct_variantsInput = {
   price: runtime.Decimal | runtime.DecimalJsLike | number | string
   unit_price?: runtime.Decimal | runtime.DecimalJsLike | number | string
   discount_percentage?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  commissionable_snapshot?: boolean | null
+  commission_base_amount?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   exchange_rate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   currency_code?: string | null
   rate_type?: $Enums.CurrencyRateType | null
@@ -1551,6 +1627,8 @@ export type document_itemsCreateWithoutWarehouseInput = {
   price: runtime.Decimal | runtime.DecimalJsLike | number | string
   unit_price?: runtime.Decimal | runtime.DecimalJsLike | number | string
   discount_percentage?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  commissionable_snapshot?: boolean | null
+  commission_base_amount?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   exchange_rate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   currency_code?: string | null
   rate_type?: $Enums.CurrencyRateType | null
@@ -1584,6 +1662,8 @@ export type document_itemsUncheckedCreateWithoutWarehouseInput = {
   price: runtime.Decimal | runtime.DecimalJsLike | number | string
   unit_price?: runtime.Decimal | runtime.DecimalJsLike | number | string
   discount_percentage?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  commissionable_snapshot?: boolean | null
+  commission_base_amount?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   exchange_rate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   currency_code?: string | null
   rate_type?: $Enums.CurrencyRateType | null
@@ -1640,6 +1720,8 @@ export type document_itemsCreateManyDocumentsInput = {
   price: runtime.Decimal | runtime.DecimalJsLike | number | string
   unit_price?: runtime.Decimal | runtime.DecimalJsLike | number | string
   discount_percentage?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  commissionable_snapshot?: boolean | null
+  commission_base_amount?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   exchange_rate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   currency_code?: string | null
   rate_type?: $Enums.CurrencyRateType | null
@@ -1666,6 +1748,8 @@ export type document_itemsUpdateWithoutDocumentsInput = {
   price?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   unit_price?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   discount_percentage?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  commissionable_snapshot?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
+  commission_base_amount?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   exchange_rate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   currency_code?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   rate_type?: Prisma.NullableEnumCurrencyRateTypeFieldUpdateOperationsInput | $Enums.CurrencyRateType | null
@@ -1699,6 +1783,8 @@ export type document_itemsUncheckedUpdateWithoutDocumentsInput = {
   price?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   unit_price?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   discount_percentage?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  commissionable_snapshot?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
+  commission_base_amount?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   exchange_rate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   currency_code?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   rate_type?: Prisma.NullableEnumCurrencyRateTypeFieldUpdateOperationsInput | $Enums.CurrencyRateType | null
@@ -1729,6 +1815,8 @@ export type document_itemsUncheckedUpdateManyWithoutDocumentsInput = {
   price?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   unit_price?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   discount_percentage?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  commissionable_snapshot?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
+  commission_base_amount?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   exchange_rate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   currency_code?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   rate_type?: Prisma.NullableEnumCurrencyRateTypeFieldUpdateOperationsInput | $Enums.CurrencyRateType | null
@@ -1758,6 +1846,8 @@ export type document_itemsCreateManyProductsInput = {
   price: runtime.Decimal | runtime.DecimalJsLike | number | string
   unit_price?: runtime.Decimal | runtime.DecimalJsLike | number | string
   discount_percentage?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  commissionable_snapshot?: boolean | null
+  commission_base_amount?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   exchange_rate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   currency_code?: string | null
   rate_type?: $Enums.CurrencyRateType | null
@@ -1784,6 +1874,8 @@ export type document_itemsUpdateWithoutProductsInput = {
   price?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   unit_price?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   discount_percentage?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  commissionable_snapshot?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
+  commission_base_amount?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   exchange_rate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   currency_code?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   rate_type?: Prisma.NullableEnumCurrencyRateTypeFieldUpdateOperationsInput | $Enums.CurrencyRateType | null
@@ -1817,6 +1909,8 @@ export type document_itemsUncheckedUpdateWithoutProductsInput = {
   price?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   unit_price?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   discount_percentage?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  commissionable_snapshot?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
+  commission_base_amount?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   exchange_rate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   currency_code?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   rate_type?: Prisma.NullableEnumCurrencyRateTypeFieldUpdateOperationsInput | $Enums.CurrencyRateType | null
@@ -1847,6 +1941,8 @@ export type document_itemsUncheckedUpdateManyWithoutProductsInput = {
   price?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   unit_price?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   discount_percentage?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  commissionable_snapshot?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
+  commission_base_amount?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   exchange_rate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   currency_code?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   rate_type?: Prisma.NullableEnumCurrencyRateTypeFieldUpdateOperationsInput | $Enums.CurrencyRateType | null
@@ -1876,6 +1972,8 @@ export type document_itemsCreateManyProduct_variantsInput = {
   price: runtime.Decimal | runtime.DecimalJsLike | number | string
   unit_price?: runtime.Decimal | runtime.DecimalJsLike | number | string
   discount_percentage?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  commissionable_snapshot?: boolean | null
+  commission_base_amount?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   exchange_rate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   currency_code?: string | null
   rate_type?: $Enums.CurrencyRateType | null
@@ -1902,6 +2000,8 @@ export type document_itemsUpdateWithoutProduct_variantsInput = {
   price?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   unit_price?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   discount_percentage?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  commissionable_snapshot?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
+  commission_base_amount?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   exchange_rate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   currency_code?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   rate_type?: Prisma.NullableEnumCurrencyRateTypeFieldUpdateOperationsInput | $Enums.CurrencyRateType | null
@@ -1935,6 +2035,8 @@ export type document_itemsUncheckedUpdateWithoutProduct_variantsInput = {
   price?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   unit_price?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   discount_percentage?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  commissionable_snapshot?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
+  commission_base_amount?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   exchange_rate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   currency_code?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   rate_type?: Prisma.NullableEnumCurrencyRateTypeFieldUpdateOperationsInput | $Enums.CurrencyRateType | null
@@ -1965,6 +2067,8 @@ export type document_itemsUncheckedUpdateManyWithoutProduct_variantsInput = {
   price?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   unit_price?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   discount_percentage?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  commissionable_snapshot?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
+  commission_base_amount?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   exchange_rate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   currency_code?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   rate_type?: Prisma.NullableEnumCurrencyRateTypeFieldUpdateOperationsInput | $Enums.CurrencyRateType | null
@@ -1994,6 +2098,8 @@ export type document_itemsCreateManyWarehouseInput = {
   price: runtime.Decimal | runtime.DecimalJsLike | number | string
   unit_price?: runtime.Decimal | runtime.DecimalJsLike | number | string
   discount_percentage?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  commissionable_snapshot?: boolean | null
+  commission_base_amount?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   exchange_rate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   currency_code?: string | null
   rate_type?: $Enums.CurrencyRateType | null
@@ -2020,6 +2126,8 @@ export type document_itemsUpdateWithoutWarehouseInput = {
   price?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   unit_price?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   discount_percentage?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  commissionable_snapshot?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
+  commission_base_amount?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   exchange_rate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   currency_code?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   rate_type?: Prisma.NullableEnumCurrencyRateTypeFieldUpdateOperationsInput | $Enums.CurrencyRateType | null
@@ -2053,6 +2161,8 @@ export type document_itemsUncheckedUpdateWithoutWarehouseInput = {
   price?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   unit_price?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   discount_percentage?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  commissionable_snapshot?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
+  commission_base_amount?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   exchange_rate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   currency_code?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   rate_type?: Prisma.NullableEnumCurrencyRateTypeFieldUpdateOperationsInput | $Enums.CurrencyRateType | null
@@ -2083,6 +2193,8 @@ export type document_itemsUncheckedUpdateManyWithoutWarehouseInput = {
   price?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   unit_price?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   discount_percentage?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  commissionable_snapshot?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
+  commission_base_amount?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   exchange_rate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   currency_code?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   rate_type?: Prisma.NullableEnumCurrencyRateTypeFieldUpdateOperationsInput | $Enums.CurrencyRateType | null
@@ -2144,6 +2256,8 @@ export type document_itemsSelect<ExtArgs extends runtime.Types.Extensions.Intern
   price?: boolean
   unit_price?: boolean
   discount_percentage?: boolean
+  commissionable_snapshot?: boolean
+  commission_base_amount?: boolean
   exchange_rate?: boolean
   currency_code?: boolean
   rate_type?: boolean
@@ -2180,6 +2294,8 @@ export type document_itemsSelectCreateManyAndReturn<ExtArgs extends runtime.Type
   price?: boolean
   unit_price?: boolean
   discount_percentage?: boolean
+  commissionable_snapshot?: boolean
+  commission_base_amount?: boolean
   exchange_rate?: boolean
   currency_code?: boolean
   rate_type?: boolean
@@ -2214,6 +2330,8 @@ export type document_itemsSelectUpdateManyAndReturn<ExtArgs extends runtime.Type
   price?: boolean
   unit_price?: boolean
   discount_percentage?: boolean
+  commissionable_snapshot?: boolean
+  commission_base_amount?: boolean
   exchange_rate?: boolean
   currency_code?: boolean
   rate_type?: boolean
@@ -2248,6 +2366,8 @@ export type document_itemsSelectScalar = {
   price?: boolean
   unit_price?: boolean
   discount_percentage?: boolean
+  commissionable_snapshot?: boolean
+  commission_base_amount?: boolean
   exchange_rate?: boolean
   currency_code?: boolean
   rate_type?: boolean
@@ -2265,7 +2385,7 @@ export type document_itemsSelectScalar = {
   deleted_by?: boolean
 }
 
-export type document_itemsOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "document_id" | "product_id" | "variant_id" | "warehouse_id" | "quantity" | "purchase_unit_id" | "unit_conversion_factor" | "stock_quantity" | "price" | "unit_price" | "discount_percentage" | "exchange_rate" | "currency_code" | "rate_type" | "original_unit_price" | "converted_unit_price" | "converted_price" | "quantity_delivered" | "quantity_invoiced" | "item_instructions" | "created_at" | "updated_at" | "deleted_at" | "created_by" | "updated_by" | "deleted_by", ExtArgs["result"]["document_items"]>
+export type document_itemsOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "document_id" | "product_id" | "variant_id" | "warehouse_id" | "quantity" | "purchase_unit_id" | "unit_conversion_factor" | "stock_quantity" | "price" | "unit_price" | "discount_percentage" | "commissionable_snapshot" | "commission_base_amount" | "exchange_rate" | "currency_code" | "rate_type" | "original_unit_price" | "converted_unit_price" | "converted_price" | "quantity_delivered" | "quantity_invoiced" | "item_instructions" | "created_at" | "updated_at" | "deleted_at" | "created_by" | "updated_by" | "deleted_by", ExtArgs["result"]["document_items"]>
 export type document_itemsInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   document_item_taxes?: boolean | Prisma.document_items$document_item_taxesArgs<ExtArgs>
   documents?: boolean | Prisma.documentsDefaultArgs<ExtArgs>
@@ -2309,6 +2429,8 @@ export type $document_itemsPayload<ExtArgs extends runtime.Types.Extensions.Inte
     price: runtime.Decimal
     unit_price: runtime.Decimal
     discount_percentage: runtime.Decimal
+    commissionable_snapshot: boolean | null
+    commission_base_amount: runtime.Decimal | null
     exchange_rate: runtime.Decimal | null
     currency_code: string | null
     rate_type: $Enums.CurrencyRateType | null
@@ -2764,6 +2886,8 @@ export interface document_itemsFieldRefs {
   readonly price: Prisma.FieldRef<"document_items", 'Decimal'>
   readonly unit_price: Prisma.FieldRef<"document_items", 'Decimal'>
   readonly discount_percentage: Prisma.FieldRef<"document_items", 'Decimal'>
+  readonly commissionable_snapshot: Prisma.FieldRef<"document_items", 'Boolean'>
+  readonly commission_base_amount: Prisma.FieldRef<"document_items", 'Decimal'>
   readonly exchange_rate: Prisma.FieldRef<"document_items", 'Decimal'>
   readonly currency_code: Prisma.FieldRef<"document_items", 'String'>
   readonly rate_type: Prisma.FieldRef<"document_items", 'CurrencyRateType'>

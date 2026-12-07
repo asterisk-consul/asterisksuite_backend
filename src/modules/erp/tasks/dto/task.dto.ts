@@ -84,6 +84,41 @@ export class CreateTaskBoardDto {
   task_timer_max_hours?: number;
 }
 
+export class UpdateTaskBoardColumnDto {
+  @IsOptional()
+  @IsUUID()
+  id?: string;
+
+  @IsString()
+  @MinLength(1)
+  @MaxLength(80)
+  name!: string;
+}
+
+export class UpdateTaskBoardDto {
+  @IsString()
+  @MinLength(2)
+  @MaxLength(120)
+  name!: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  description?: string | null;
+
+  @IsOptional()
+  @IsUUID()
+  party_id?: string | null;
+
+  @IsArray()
+  @ArrayMinSize(2)
+  @ArrayMaxSize(50)
+  @ArrayUnique((column: UpdateTaskBoardColumnDto) => column.id ?? column.name.trim().toLocaleLowerCase('es'))
+  @ValidateNested({ each: true })
+  @Type(() => UpdateTaskBoardColumnDto)
+  columns!: UpdateTaskBoardColumnDto[];
+}
+
 export class CreateTaskDto {
   @IsString()
   @MinLength(2)
@@ -310,6 +345,16 @@ export class CreateTaskCommentDto {
   @MinLength(1)
   @MaxLength(5000)
   content!: string;
+}
+
+export class UpdateTaskCommentDto extends CreateTaskCommentDto {}
+
+export const TASK_COMMENT_REACTION_EMOJIS = ['👍', '❤️', '😂', '😮', '😢', '🙏', '🎉', '🔥'] as const;
+
+export class ReactToTaskCommentDto {
+  @IsString()
+  @IsIn([...TASK_COMMENT_REACTION_EMOJIS])
+  emoji!: typeof TASK_COMMENT_REACTION_EMOJIS[number];
 }
 
 export class CreateTaskChecklistDto {

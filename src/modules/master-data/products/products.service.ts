@@ -89,6 +89,7 @@ export class ProductsService {
         case 'active':
         case 'manages_stock':
         case 'needs_cost_recalculation':
+        case 'is_commissionable':
           return [{ [filter.column]: filter.value === true || String(filter.value) === 'true' }];
         case 'created_at':
         case 'updated_at': {
@@ -120,6 +121,7 @@ export class ProductsService {
       sku: true,
       requires_refrigeration: true,
       price_enabled: true,
+      is_commissionable: true,
       active: true,
       product_type: true,
       usage_type: true,

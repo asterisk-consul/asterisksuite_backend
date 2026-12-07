@@ -6,7 +6,7 @@ import { RequirePermissions } from '@/access-control/decorators/require-permissi
 import { PermissionsGuard } from '@/access-control/guards/permissions.guard';
 import { AllowCompanyAdmins } from '@/access-control/decorators/allow-company-admins.decorator';
 import { TasksService } from './tasks.service';
-import { CreateTaskBoardDto, CreateTaskCategoryDto, CreateTaskChecklistDto, CreateTaskChecklistItemDto, CreateTaskColumnDto, CreateTaskCommentDto, CreateTaskDto, CreateTaskExternalShareDto, CreateTaskLabelDto, CreateTaskManualWorkLogDto, CreateTaskRelationDto, CreateTaskSubtaskDto, FinishTaskTimerDto, MoveAllTasksDto, MoveTaskColumnDto, SetTaskCompletionDto, TaskBoardQueryDto, TaskColumnPreferencesDto, TaskNotificationSettingsDto, TaskPartyQueryDto, TaskRelationCandidatesQueryDto, UpdateTaskBoardSettingsDto, UpdateTaskCategoryDto, UpdateTaskChecklistItemDto, UpdateTaskLabelDto, UpdateTaskDto } from './dto/task.dto';
+import { CreateTaskBoardDto, CreateTaskCategoryDto, CreateTaskChecklistDto, CreateTaskChecklistItemDto, CreateTaskColumnDto, CreateTaskCommentDto, CreateTaskDto, CreateTaskExternalShareDto, CreateTaskLabelDto, CreateTaskManualWorkLogDto, CreateTaskRelationDto, CreateTaskSubtaskDto, FinishTaskTimerDto, MoveAllTasksDto, MoveTaskColumnDto, ReactToTaskCommentDto, SetTaskCompletionDto, TaskBoardQueryDto, TaskColumnPreferencesDto, TaskNotificationSettingsDto, TaskPartyQueryDto, TaskRelationCandidatesQueryDto, UpdateTaskBoardDto, UpdateTaskBoardSettingsDto, UpdateTaskCategoryDto, UpdateTaskChecklistItemDto, UpdateTaskCommentDto, UpdateTaskLabelDto, UpdateTaskDto } from './dto/task.dto';
 
 @UseGuards(JwtAuthGuard)
 @Controller('erp/tasks')
@@ -128,6 +128,12 @@ export class TasksController {
     return this.service.createBoard(dto, user);
   }
 
+  @Patch('boards/:boardId')
+  @RequirePermissions('tasks.update')
+  updateBoard(@Param('boardId', ParseUUIDPipe) boardId: string, @Body() dto: UpdateTaskBoardDto, @CurrentUser() user: AuthUser) {
+    return this.service.updateBoard(boardId, dto, user);
+  }
+
   @Patch('boards/:boardId/settings')
   @RequirePermissions('tasks.update')
   updateBoardSettings(@Param('boardId', ParseUUIDPipe) boardId: string, @Body() dto: UpdateTaskBoardSettingsDto, @CurrentUser() user: AuthUser) {
@@ -236,6 +242,12 @@ export class TasksController {
     return this.service.getBoard(boardId, query, user.id);
   }
 
+  @Get('boards/:boardId/time-summary')
+  @RequirePermissions('tasks.read')
+  getBoardTimeSummary(@Param('boardId', ParseUUIDPipe) boardId: string, @Query() query: TaskBoardQueryDto, @CurrentUser() user: AuthUser) {
+    return this.service.getBoardTimeSummary(boardId, query, user.id);
+  }
+
   @Post('boards/:boardId/columns')
   @RequirePermissions('tasks.create')
   createColumn(@Param('boardId', ParseUUIDPipe) boardId: string, @Body() dto: CreateTaskColumnDto, @CurrentUser() user: AuthUser) {
@@ -268,8 +280,18 @@ export class TasksController {
 
   @Get(':taskId/comments')
   @RequirePermissions('tasks.read')
-  getComments(@Param('taskId', ParseUUIDPipe) taskId: string) {
-    return this.service.getComments(taskId);
+  getComments(@Param('taskId', ParseUUIDPipe) taskId: string, @CurrentUser() user: AuthUser) {
+    return this.service.getComments(taskId, user.id);
+  }
+
+  @Get(':taskId/comments/:commentId/reactions/users')
+  @RequirePermissions('tasks.read')
+  getCommentReactionUsers(
+    @Param('taskId', ParseUUIDPipe) taskId: string,
+    @Param('commentId', ParseUUIDPipe) commentId: string,
+    @Query('emoji') emoji: string,
+  ) {
+    return this.service.getCommentReactionUsers(taskId, commentId, emoji);
   }
 
   @Get(':taskId/history')
@@ -282,6 +304,48 @@ export class TasksController {
   @RequirePermissions('tasks.comment')
   createComment(@Param('taskId', ParseUUIDPipe) taskId: string, @Body() dto: CreateTaskCommentDto, @CurrentUser() user: AuthUser) {
     return this.service.createComment(taskId, dto, user);
+  }
+
+  @Patch(':taskId/comments/:commentId')
+  @RequirePermissions('tasks.comment')
+  updateComment(
+    @Param('taskId', ParseUUIDPipe) taskId: string,
+    @Param('commentId', ParseUUIDPipe) commentId: string,
+    @Body() dto: UpdateTaskCommentDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.service.updateComment(taskId, commentId, dto, user);
+  }
+
+  @Delete(':taskId/comments/:commentId')
+  @RequirePermissions('tasks.comment')
+  deleteComment(
+    @Param('taskId', ParseUUIDPipe) taskId: string,
+    @Param('commentId', ParseUUIDPipe) commentId: string,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.service.deleteComment(taskId, commentId, user);
+  }
+
+  @Post(':taskId/comments/:commentId/reactions')
+  @RequirePermissions('tasks.comment')
+  setCommentReaction(
+    @Param('taskId', ParseUUIDPipe) taskId: string,
+    @Param('commentId', ParseUUIDPipe) commentId: string,
+    @Body() dto: ReactToTaskCommentDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.service.setCommentReaction(taskId, commentId, dto, user);
+  }
+
+  @Delete(':taskId/comments/:commentId/reactions')
+  @RequirePermissions('tasks.comment')
+  removeCommentReaction(
+    @Param('taskId', ParseUUIDPipe) taskId: string,
+    @Param('commentId', ParseUUIDPipe) commentId: string,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.service.removeCommentReaction(taskId, commentId, user);
   }
 
   @Get(':taskId')

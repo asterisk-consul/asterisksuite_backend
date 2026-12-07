@@ -28,6 +28,7 @@ model products {
   sku                      String?           @db.VarChar(100)
   requires_refrigeration   Boolean?          @default(false)
   price_enabled            Boolean           @default(false)
+  is_commissionable        Boolean           @default(true)
   is_rate_type             Boolean           @default(false)
   rate_id                  String?           @db.Uuid
   taxId                    String?           @db.Uuid

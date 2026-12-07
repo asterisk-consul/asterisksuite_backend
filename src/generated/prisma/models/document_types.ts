@@ -940,10 +940,6 @@ export type document_typesUpdateOneRequiredWithoutDocument_type_sequencesNestedI
   update?: Prisma.XOR<Prisma.XOR<Prisma.document_typesUpdateToOneWithWhereWithoutDocument_type_sequencesInput, Prisma.document_typesUpdateWithoutDocument_type_sequencesInput>, Prisma.document_typesUncheckedUpdateWithoutDocument_type_sequencesInput>
 }
 
-export type NullableBoolFieldUpdateOperationsInput = {
-  set?: boolean | null
-}
-
 export type document_typesCreateNestedOneWithoutDocument_type_taxesInput = {
   create?: Prisma.XOR<Prisma.document_typesCreateWithoutDocument_type_taxesInput, Prisma.document_typesUncheckedCreateWithoutDocument_type_taxesInput>
   connectOrCreate?: Prisma.document_typesCreateOrConnectWithoutDocument_type_taxesInput

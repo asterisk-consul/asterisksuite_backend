@@ -17,6 +17,16 @@ export class CreateLoanDto extends SimulationDto {
   @IsIn(['EXISTING_DEBT', 'NEW_FUNDS']) origin!: string;
   @IsOptional() @IsString() @MaxLength(2000) notes?: string;
 }
+export class OpeningLoanPaymentDto {
+  @IsIn(['INSTALLMENTS', 'AMOUNT']) mode!: string;
+  @IsDateString() date!: string;
+  @IsOptional() @IsArray() @ArrayMaxSize(360) @IsUUID(undefined, { each: true }) installment_ids?: string[];
+  @IsOptional() @IsNumber({ maxDecimalPlaces: 2 }) @Min(0.01) @Max(999999999999) amount?: number;
+  @IsOptional() @IsNumber({ maxDecimalPlaces: 6 }) @Min(0.000001) @Max(999999999999) exchange_rate?: number;
+}
+export class ActivateLoanDto {
+  @IsOptional() @IsArray() @ArrayMaxSize(360) @ValidateNested({ each: true }) @Type(() => OpeningLoanPaymentDto) opening_payments?: OpeningLoanPaymentDto[];
+}
 export class InterestDto {
   @IsOptional() @IsDateString() new_due_date?: string;
   @IsOptional() @IsNumber() expected_before?: number;
@@ -39,8 +49,10 @@ export class LoanPaymentDto {
   @IsIn(['DISBURSEMENT', 'REPAYMENT']) purpose!: string;
   @IsDateString() date!: string;
   @IsIn(['CASH', 'BANK_TRANSFER']) payment_method!: string;
+  @IsOptional() @IsString() @MaxLength(10) currency_code?: string;
   @IsOptional() @IsUUID() cash_box_id?: string;
   @IsOptional() @IsUUID() bank_account_id?: string;
+  @IsOptional() @IsUUID() account_id?: string;
   @IsOptional() @IsNumber() @Min(0.000001) exchange_rate?: number;
   @IsArray() @ArrayMaxSize(360) @ValidateNested({ each: true }) @Type(() => AllocationDto) allocations!: AllocationDto[];
 }

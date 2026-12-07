@@ -44,6 +44,7 @@ export type ProductsMinAggregateOutputType = {
   sku: string | null
   requires_refrigeration: boolean | null
   price_enabled: boolean | null
+  is_commissionable: boolean | null
   is_rate_type: boolean | null
   rate_id: string | null
   taxId: string | null
@@ -83,6 +84,7 @@ export type ProductsMaxAggregateOutputType = {
   sku: string | null
   requires_refrigeration: boolean | null
   price_enabled: boolean | null
+  is_commissionable: boolean | null
   is_rate_type: boolean | null
   rate_id: string | null
   taxId: string | null
@@ -122,6 +124,7 @@ export type ProductsCountAggregateOutputType = {
   sku: number
   requires_refrigeration: number
   price_enabled: number
+  is_commissionable: number
   is_rate_type: number
   rate_id: number
   taxId: number
@@ -175,6 +178,7 @@ export type ProductsMinAggregateInputType = {
   sku?: true
   requires_refrigeration?: true
   price_enabled?: true
+  is_commissionable?: true
   is_rate_type?: true
   rate_id?: true
   taxId?: true
@@ -214,6 +218,7 @@ export type ProductsMaxAggregateInputType = {
   sku?: true
   requires_refrigeration?: true
   price_enabled?: true
+  is_commissionable?: true
   is_rate_type?: true
   rate_id?: true
   taxId?: true
@@ -253,6 +258,7 @@ export type ProductsCountAggregateInputType = {
   sku?: true
   requires_refrigeration?: true
   price_enabled?: true
+  is_commissionable?: true
   is_rate_type?: true
   rate_id?: true
   taxId?: true
@@ -379,6 +385,7 @@ export type ProductsGroupByOutputType = {
   sku: string | null
   requires_refrigeration: boolean | null
   price_enabled: boolean
+  is_commissionable: boolean
   is_rate_type: boolean
   rate_id: string | null
   taxId: string | null
@@ -441,6 +448,7 @@ export type productsWhereInput = {
   sku?: Prisma.StringNullableFilter<"products"> | string | null
   requires_refrigeration?: Prisma.BoolNullableFilter<"products"> | boolean | null
   price_enabled?: Prisma.BoolFilter<"products"> | boolean
+  is_commissionable?: Prisma.BoolFilter<"products"> | boolean
   is_rate_type?: Prisma.BoolFilter<"products"> | boolean
   rate_id?: Prisma.UuidNullableFilter<"products"> | string | null
   taxId?: Prisma.UuidNullableFilter<"products"> | string | null
@@ -513,6 +521,7 @@ export type productsOrderByWithRelationInput = {
   sku?: Prisma.SortOrderInput | Prisma.SortOrder
   requires_refrigeration?: Prisma.SortOrderInput | Prisma.SortOrder
   price_enabled?: Prisma.SortOrder
+  is_commissionable?: Prisma.SortOrder
   is_rate_type?: Prisma.SortOrder
   rate_id?: Prisma.SortOrderInput | Prisma.SortOrder
   taxId?: Prisma.SortOrderInput | Prisma.SortOrder
@@ -588,6 +597,7 @@ export type productsWhereUniqueInput = Prisma.AtLeast<{
   sku?: Prisma.StringNullableFilter<"products"> | string | null
   requires_refrigeration?: Prisma.BoolNullableFilter<"products"> | boolean | null
   price_enabled?: Prisma.BoolFilter<"products"> | boolean
+  is_commissionable?: Prisma.BoolFilter<"products"> | boolean
   is_rate_type?: Prisma.BoolFilter<"products"> | boolean
   rate_id?: Prisma.UuidNullableFilter<"products"> | string | null
   taxId?: Prisma.UuidNullableFilter<"products"> | string | null
@@ -660,6 +670,7 @@ export type productsOrderByWithAggregationInput = {
   sku?: Prisma.SortOrderInput | Prisma.SortOrder
   requires_refrigeration?: Prisma.SortOrderInput | Prisma.SortOrder
   price_enabled?: Prisma.SortOrder
+  is_commissionable?: Prisma.SortOrder
   is_rate_type?: Prisma.SortOrder
   rate_id?: Prisma.SortOrderInput | Prisma.SortOrder
   taxId?: Prisma.SortOrderInput | Prisma.SortOrder
@@ -707,6 +718,7 @@ export type productsScalarWhereWithAggregatesInput = {
   sku?: Prisma.StringNullableWithAggregatesFilter<"products"> | string | null
   requires_refrigeration?: Prisma.BoolNullableWithAggregatesFilter<"products"> | boolean | null
   price_enabled?: Prisma.BoolWithAggregatesFilter<"products"> | boolean
+  is_commissionable?: Prisma.BoolWithAggregatesFilter<"products"> | boolean
   is_rate_type?: Prisma.BoolWithAggregatesFilter<"products"> | boolean
   rate_id?: Prisma.UuidNullableWithAggregatesFilter<"products"> | string | null
   taxId?: Prisma.UuidNullableWithAggregatesFilter<"products"> | string | null
@@ -746,6 +758,7 @@ export type productsCreateInput = {
   sku?: string | null
   requires_refrigeration?: boolean | null
   price_enabled?: boolean
+  is_commissionable?: boolean
   is_rate_type?: boolean
   taxId?: string | null
   active?: boolean | null
@@ -810,6 +823,7 @@ export type productsUncheckedCreateInput = {
   sku?: string | null
   requires_refrigeration?: boolean | null
   price_enabled?: boolean
+  is_commissionable?: boolean
   is_rate_type?: boolean
   rate_id?: string | null
   taxId?: string | null
@@ -874,6 +888,7 @@ export type productsUpdateInput = {
   sku?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   requires_refrigeration?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
   price_enabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  is_commissionable?: Prisma.BoolFieldUpdateOperationsInput | boolean
   is_rate_type?: Prisma.BoolFieldUpdateOperationsInput | boolean
   taxId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   active?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
@@ -938,6 +953,7 @@ export type productsUncheckedUpdateInput = {
   sku?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   requires_refrigeration?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
   price_enabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  is_commissionable?: Prisma.BoolFieldUpdateOperationsInput | boolean
   is_rate_type?: Prisma.BoolFieldUpdateOperationsInput | boolean
   rate_id?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   taxId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1002,6 +1018,7 @@ export type productsCreateManyInput = {
   sku?: string | null
   requires_refrigeration?: boolean | null
   price_enabled?: boolean
+  is_commissionable?: boolean
   is_rate_type?: boolean
   rate_id?: string | null
   taxId?: string | null
@@ -1041,6 +1058,7 @@ export type productsUpdateManyMutationInput = {
   sku?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   requires_refrigeration?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
   price_enabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  is_commissionable?: Prisma.BoolFieldUpdateOperationsInput | boolean
   is_rate_type?: Prisma.BoolFieldUpdateOperationsInput | boolean
   taxId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   active?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
@@ -1072,6 +1090,7 @@ export type productsUncheckedUpdateManyInput = {
   sku?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   requires_refrigeration?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
   price_enabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  is_commissionable?: Prisma.BoolFieldUpdateOperationsInput | boolean
   is_rate_type?: Prisma.BoolFieldUpdateOperationsInput | boolean
   rate_id?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   taxId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1131,6 +1150,7 @@ export type productsCountOrderByAggregateInput = {
   sku?: Prisma.SortOrder
   requires_refrigeration?: Prisma.SortOrder
   price_enabled?: Prisma.SortOrder
+  is_commissionable?: Prisma.SortOrder
   is_rate_type?: Prisma.SortOrder
   rate_id?: Prisma.SortOrder
   taxId?: Prisma.SortOrder
@@ -1176,6 +1196,7 @@ export type productsMaxOrderByAggregateInput = {
   sku?: Prisma.SortOrder
   requires_refrigeration?: Prisma.SortOrder
   price_enabled?: Prisma.SortOrder
+  is_commissionable?: Prisma.SortOrder
   is_rate_type?: Prisma.SortOrder
   rate_id?: Prisma.SortOrder
   taxId?: Prisma.SortOrder
@@ -1215,6 +1236,7 @@ export type productsMinOrderByAggregateInput = {
   sku?: Prisma.SortOrder
   requires_refrigeration?: Prisma.SortOrder
   price_enabled?: Prisma.SortOrder
+  is_commissionable?: Prisma.SortOrder
   is_rate_type?: Prisma.SortOrder
   rate_id?: Prisma.SortOrder
   taxId?: Prisma.SortOrder
@@ -1964,6 +1986,7 @@ export type productsCreateWithoutIncome_accountInput = {
   sku?: string | null
   requires_refrigeration?: boolean | null
   price_enabled?: boolean
+  is_commissionable?: boolean
   is_rate_type?: boolean
   taxId?: string | null
   active?: boolean | null
@@ -2027,6 +2050,7 @@ export type productsUncheckedCreateWithoutIncome_accountInput = {
   sku?: string | null
   requires_refrigeration?: boolean | null
   price_enabled?: boolean
+  is_commissionable?: boolean
   is_rate_type?: boolean
   rate_id?: string | null
   taxId?: string | null
@@ -2100,6 +2124,7 @@ export type productsCreateWithoutExpense_accountInput = {
   sku?: string | null
   requires_refrigeration?: boolean | null
   price_enabled?: boolean
+  is_commissionable?: boolean
   is_rate_type?: boolean
   taxId?: string | null
   active?: boolean | null
@@ -2163,6 +2188,7 @@ export type productsUncheckedCreateWithoutExpense_accountInput = {
   sku?: string | null
   requires_refrigeration?: boolean | null
   price_enabled?: boolean
+  is_commissionable?: boolean
   is_rate_type?: boolean
   rate_id?: string | null
   taxId?: string | null
@@ -2236,6 +2262,7 @@ export type productsCreateWithoutInventory_accountInput = {
   sku?: string | null
   requires_refrigeration?: boolean | null
   price_enabled?: boolean
+  is_commissionable?: boolean
   is_rate_type?: boolean
   taxId?: string | null
   active?: boolean | null
@@ -2299,6 +2326,7 @@ export type productsUncheckedCreateWithoutInventory_accountInput = {
   sku?: string | null
   requires_refrigeration?: boolean | null
   price_enabled?: boolean
+  is_commissionable?: boolean
   is_rate_type?: boolean
   rate_id?: string | null
   taxId?: string | null
@@ -2391,6 +2419,7 @@ export type productsScalarWhereInput = {
   sku?: Prisma.StringNullableFilter<"products"> | string | null
   requires_refrigeration?: Prisma.BoolNullableFilter<"products"> | boolean | null
   price_enabled?: Prisma.BoolFilter<"products"> | boolean
+  is_commissionable?: Prisma.BoolFilter<"products"> | boolean
   is_rate_type?: Prisma.BoolFilter<"products"> | boolean
   rate_id?: Prisma.UuidNullableFilter<"products"> | string | null
   taxId?: Prisma.UuidNullableFilter<"products"> | string | null
@@ -2462,6 +2491,7 @@ export type productsCreateWithoutProduct_costsInput = {
   sku?: string | null
   requires_refrigeration?: boolean | null
   price_enabled?: boolean
+  is_commissionable?: boolean
   is_rate_type?: boolean
   taxId?: string | null
   active?: boolean | null
@@ -2525,6 +2555,7 @@ export type productsUncheckedCreateWithoutProduct_costsInput = {
   sku?: string | null
   requires_refrigeration?: boolean | null
   price_enabled?: boolean
+  is_commissionable?: boolean
   is_rate_type?: boolean
   rate_id?: string | null
   taxId?: string | null
@@ -2604,6 +2635,7 @@ export type productsUpdateWithoutProduct_costsInput = {
   sku?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   requires_refrigeration?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
   price_enabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  is_commissionable?: Prisma.BoolFieldUpdateOperationsInput | boolean
   is_rate_type?: Prisma.BoolFieldUpdateOperationsInput | boolean
   taxId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   active?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
@@ -2667,6 +2699,7 @@ export type productsUncheckedUpdateWithoutProduct_costsInput = {
   sku?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   requires_refrigeration?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
   price_enabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  is_commissionable?: Prisma.BoolFieldUpdateOperationsInput | boolean
   is_rate_type?: Prisma.BoolFieldUpdateOperationsInput | boolean
   rate_id?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   taxId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -2730,6 +2763,7 @@ export type productsCreateWithoutProductCostBreakdownsInput = {
   sku?: string | null
   requires_refrigeration?: boolean | null
   price_enabled?: boolean
+  is_commissionable?: boolean
   is_rate_type?: boolean
   taxId?: string | null
   active?: boolean | null
@@ -2793,6 +2827,7 @@ export type productsUncheckedCreateWithoutProductCostBreakdownsInput = {
   sku?: string | null
   requires_refrigeration?: boolean | null
   price_enabled?: boolean
+  is_commissionable?: boolean
   is_rate_type?: boolean
   rate_id?: string | null
   taxId?: string | null
@@ -2872,6 +2907,7 @@ export type productsUpdateWithoutProductCostBreakdownsInput = {
   sku?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   requires_refrigeration?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
   price_enabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  is_commissionable?: Prisma.BoolFieldUpdateOperationsInput | boolean
   is_rate_type?: Prisma.BoolFieldUpdateOperationsInput | boolean
   taxId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   active?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
@@ -2935,6 +2971,7 @@ export type productsUncheckedUpdateWithoutProductCostBreakdownsInput = {
   sku?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   requires_refrigeration?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
   price_enabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  is_commissionable?: Prisma.BoolFieldUpdateOperationsInput | boolean
   is_rate_type?: Prisma.BoolFieldUpdateOperationsInput | boolean
   rate_id?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   taxId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -2998,6 +3035,7 @@ export type productsCreateWithoutCost_templateInput = {
   sku?: string | null
   requires_refrigeration?: boolean | null
   price_enabled?: boolean
+  is_commissionable?: boolean
   is_rate_type?: boolean
   taxId?: string | null
   active?: boolean | null
@@ -3061,6 +3099,7 @@ export type productsUncheckedCreateWithoutCost_templateInput = {
   sku?: string | null
   requires_refrigeration?: boolean | null
   price_enabled?: boolean
+  is_commissionable?: boolean
   is_rate_type?: boolean
   rate_id?: string | null
   taxId?: string | null
@@ -3150,6 +3189,7 @@ export type productsCreateWithoutCurrent_cost_currencyInput = {
   sku?: string | null
   requires_refrigeration?: boolean | null
   price_enabled?: boolean
+  is_commissionable?: boolean
   is_rate_type?: boolean
   taxId?: string | null
   active?: boolean | null
@@ -3213,6 +3253,7 @@ export type productsUncheckedCreateWithoutCurrent_cost_currencyInput = {
   sku?: string | null
   requires_refrigeration?: boolean | null
   price_enabled?: boolean
+  is_commissionable?: boolean
   is_rate_type?: boolean
   rate_id?: string | null
   taxId?: string | null
@@ -3302,6 +3343,7 @@ export type productsCreateWithoutDocument_itemsInput = {
   sku?: string | null
   requires_refrigeration?: boolean | null
   price_enabled?: boolean
+  is_commissionable?: boolean
   is_rate_type?: boolean
   taxId?: string | null
   active?: boolean | null
@@ -3365,6 +3407,7 @@ export type productsUncheckedCreateWithoutDocument_itemsInput = {
   sku?: string | null
   requires_refrigeration?: boolean | null
   price_enabled?: boolean
+  is_commissionable?: boolean
   is_rate_type?: boolean
   rate_id?: string | null
   taxId?: string | null
@@ -3444,6 +3487,7 @@ export type productsUpdateWithoutDocument_itemsInput = {
   sku?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   requires_refrigeration?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
   price_enabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  is_commissionable?: Prisma.BoolFieldUpdateOperationsInput | boolean
   is_rate_type?: Prisma.BoolFieldUpdateOperationsInput | boolean
   taxId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   active?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
@@ -3507,6 +3551,7 @@ export type productsUncheckedUpdateWithoutDocument_itemsInput = {
   sku?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   requires_refrigeration?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
   price_enabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  is_commissionable?: Prisma.BoolFieldUpdateOperationsInput | boolean
   is_rate_type?: Prisma.BoolFieldUpdateOperationsInput | boolean
   rate_id?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   taxId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -3570,6 +3615,7 @@ export type productsCreateWithoutProductStructureVersionsInput = {
   sku?: string | null
   requires_refrigeration?: boolean | null
   price_enabled?: boolean
+  is_commissionable?: boolean
   is_rate_type?: boolean
   taxId?: string | null
   active?: boolean | null
@@ -3633,6 +3679,7 @@ export type productsUncheckedCreateWithoutProductStructureVersionsInput = {
   sku?: string | null
   requires_refrigeration?: boolean | null
   price_enabled?: boolean
+  is_commissionable?: boolean
   is_rate_type?: boolean
   rate_id?: string | null
   taxId?: string | null
@@ -3712,6 +3759,7 @@ export type productsUpdateWithoutProductStructureVersionsInput = {
   sku?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   requires_refrigeration?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
   price_enabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  is_commissionable?: Prisma.BoolFieldUpdateOperationsInput | boolean
   is_rate_type?: Prisma.BoolFieldUpdateOperationsInput | boolean
   taxId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   active?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
@@ -3775,6 +3823,7 @@ export type productsUncheckedUpdateWithoutProductStructureVersionsInput = {
   sku?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   requires_refrigeration?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
   price_enabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  is_commissionable?: Prisma.BoolFieldUpdateOperationsInput | boolean
   is_rate_type?: Prisma.BoolFieldUpdateOperationsInput | boolean
   rate_id?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   taxId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -3838,6 +3887,7 @@ export type productsCreateWithoutPicking_itemsInput = {
   sku?: string | null
   requires_refrigeration?: boolean | null
   price_enabled?: boolean
+  is_commissionable?: boolean
   is_rate_type?: boolean
   taxId?: string | null
   active?: boolean | null
@@ -3901,6 +3951,7 @@ export type productsUncheckedCreateWithoutPicking_itemsInput = {
   sku?: string | null
   requires_refrigeration?: boolean | null
   price_enabled?: boolean
+  is_commissionable?: boolean
   is_rate_type?: boolean
   rate_id?: string | null
   taxId?: string | null
@@ -3980,6 +4031,7 @@ export type productsUpdateWithoutPicking_itemsInput = {
   sku?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   requires_refrigeration?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
   price_enabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  is_commissionable?: Prisma.BoolFieldUpdateOperationsInput | boolean
   is_rate_type?: Prisma.BoolFieldUpdateOperationsInput | boolean
   taxId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   active?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
@@ -4043,6 +4095,7 @@ export type productsUncheckedUpdateWithoutPicking_itemsInput = {
   sku?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   requires_refrigeration?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
   price_enabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  is_commissionable?: Prisma.BoolFieldUpdateOperationsInput | boolean
   is_rate_type?: Prisma.BoolFieldUpdateOperationsInput | boolean
   rate_id?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   taxId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -4106,6 +4159,7 @@ export type productsCreateWithoutDispatch_order_itemsInput = {
   sku?: string | null
   requires_refrigeration?: boolean | null
   price_enabled?: boolean
+  is_commissionable?: boolean
   is_rate_type?: boolean
   taxId?: string | null
   active?: boolean | null
@@ -4169,6 +4223,7 @@ export type productsUncheckedCreateWithoutDispatch_order_itemsInput = {
   sku?: string | null
   requires_refrigeration?: boolean | null
   price_enabled?: boolean
+  is_commissionable?: boolean
   is_rate_type?: boolean
   rate_id?: string | null
   taxId?: string | null
@@ -4248,6 +4303,7 @@ export type productsUpdateWithoutDispatch_order_itemsInput = {
   sku?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   requires_refrigeration?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
   price_enabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  is_commissionable?: Prisma.BoolFieldUpdateOperationsInput | boolean
   is_rate_type?: Prisma.BoolFieldUpdateOperationsInput | boolean
   taxId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   active?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
@@ -4311,6 +4367,7 @@ export type productsUncheckedUpdateWithoutDispatch_order_itemsInput = {
   sku?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   requires_refrigeration?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
   price_enabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  is_commissionable?: Prisma.BoolFieldUpdateOperationsInput | boolean
   is_rate_type?: Prisma.BoolFieldUpdateOperationsInput | boolean
   rate_id?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   taxId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -4374,6 +4431,7 @@ export type productsCreateWithoutTransfer_rateInput = {
   sku?: string | null
   requires_refrigeration?: boolean | null
   price_enabled?: boolean
+  is_commissionable?: boolean
   is_rate_type?: boolean
   taxId?: string | null
   active?: boolean | null
@@ -4437,6 +4495,7 @@ export type productsUncheckedCreateWithoutTransfer_rateInput = {
   sku?: string | null
   requires_refrigeration?: boolean | null
   price_enabled?: boolean
+  is_commissionable?: boolean
   is_rate_type?: boolean
   taxId?: string | null
   tax_category_id?: string | null
@@ -4526,6 +4585,7 @@ export type productsCreateWithoutMaintenance_partsInput = {
   sku?: string | null
   requires_refrigeration?: boolean | null
   price_enabled?: boolean
+  is_commissionable?: boolean
   is_rate_type?: boolean
   taxId?: string | null
   active?: boolean | null
@@ -4589,6 +4649,7 @@ export type productsUncheckedCreateWithoutMaintenance_partsInput = {
   sku?: string | null
   requires_refrigeration?: boolean | null
   price_enabled?: boolean
+  is_commissionable?: boolean
   is_rate_type?: boolean
   rate_id?: string | null
   taxId?: string | null
@@ -4668,6 +4729,7 @@ export type productsUpdateWithoutMaintenance_partsInput = {
   sku?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   requires_refrigeration?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
   price_enabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  is_commissionable?: Prisma.BoolFieldUpdateOperationsInput | boolean
   is_rate_type?: Prisma.BoolFieldUpdateOperationsInput | boolean
   taxId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   active?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
@@ -4731,6 +4793,7 @@ export type productsUncheckedUpdateWithoutMaintenance_partsInput = {
   sku?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   requires_refrigeration?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
   price_enabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  is_commissionable?: Prisma.BoolFieldUpdateOperationsInput | boolean
   is_rate_type?: Prisma.BoolFieldUpdateOperationsInput | boolean
   rate_id?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   taxId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -4794,6 +4857,7 @@ export type productsCreateWithoutTiresInput = {
   sku?: string | null
   requires_refrigeration?: boolean | null
   price_enabled?: boolean
+  is_commissionable?: boolean
   is_rate_type?: boolean
   taxId?: string | null
   active?: boolean | null
@@ -4857,6 +4921,7 @@ export type productsUncheckedCreateWithoutTiresInput = {
   sku?: string | null
   requires_refrigeration?: boolean | null
   price_enabled?: boolean
+  is_commissionable?: boolean
   is_rate_type?: boolean
   rate_id?: string | null
   taxId?: string | null
@@ -4936,6 +5001,7 @@ export type productsUpdateWithoutTiresInput = {
   sku?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   requires_refrigeration?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
   price_enabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  is_commissionable?: Prisma.BoolFieldUpdateOperationsInput | boolean
   is_rate_type?: Prisma.BoolFieldUpdateOperationsInput | boolean
   taxId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   active?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
@@ -4999,6 +5065,7 @@ export type productsUncheckedUpdateWithoutTiresInput = {
   sku?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   requires_refrigeration?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
   price_enabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  is_commissionable?: Prisma.BoolFieldUpdateOperationsInput | boolean
   is_rate_type?: Prisma.BoolFieldUpdateOperationsInput | boolean
   rate_id?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   taxId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -5062,6 +5129,7 @@ export type productsCreateWithoutPallet_itemsInput = {
   sku?: string | null
   requires_refrigeration?: boolean | null
   price_enabled?: boolean
+  is_commissionable?: boolean
   is_rate_type?: boolean
   taxId?: string | null
   active?: boolean | null
@@ -5125,6 +5193,7 @@ export type productsUncheckedCreateWithoutPallet_itemsInput = {
   sku?: string | null
   requires_refrigeration?: boolean | null
   price_enabled?: boolean
+  is_commissionable?: boolean
   is_rate_type?: boolean
   rate_id?: string | null
   taxId?: string | null
@@ -5204,6 +5273,7 @@ export type productsUpdateWithoutPallet_itemsInput = {
   sku?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   requires_refrigeration?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
   price_enabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  is_commissionable?: Prisma.BoolFieldUpdateOperationsInput | boolean
   is_rate_type?: Prisma.BoolFieldUpdateOperationsInput | boolean
   taxId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   active?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
@@ -5267,6 +5337,7 @@ export type productsUncheckedUpdateWithoutPallet_itemsInput = {
   sku?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   requires_refrigeration?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
   price_enabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  is_commissionable?: Prisma.BoolFieldUpdateOperationsInput | boolean
   is_rate_type?: Prisma.BoolFieldUpdateOperationsInput | boolean
   rate_id?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   taxId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -5330,6 +5401,7 @@ export type productsCreateWithoutProduct_priceInput = {
   sku?: string | null
   requires_refrigeration?: boolean | null
   price_enabled?: boolean
+  is_commissionable?: boolean
   is_rate_type?: boolean
   taxId?: string | null
   active?: boolean | null
@@ -5393,6 +5465,7 @@ export type productsUncheckedCreateWithoutProduct_priceInput = {
   sku?: string | null
   requires_refrigeration?: boolean | null
   price_enabled?: boolean
+  is_commissionable?: boolean
   is_rate_type?: boolean
   rate_id?: string | null
   taxId?: string | null
@@ -5472,6 +5545,7 @@ export type productsUpdateWithoutProduct_priceInput = {
   sku?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   requires_refrigeration?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
   price_enabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  is_commissionable?: Prisma.BoolFieldUpdateOperationsInput | boolean
   is_rate_type?: Prisma.BoolFieldUpdateOperationsInput | boolean
   taxId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   active?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
@@ -5535,6 +5609,7 @@ export type productsUncheckedUpdateWithoutProduct_priceInput = {
   sku?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   requires_refrigeration?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
   price_enabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  is_commissionable?: Prisma.BoolFieldUpdateOperationsInput | boolean
   is_rate_type?: Prisma.BoolFieldUpdateOperationsInput | boolean
   rate_id?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   taxId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -5598,6 +5673,7 @@ export type productsCreateWithoutUnitInput = {
   sku?: string | null
   requires_refrigeration?: boolean | null
   price_enabled?: boolean
+  is_commissionable?: boolean
   is_rate_type?: boolean
   taxId?: string | null
   active?: boolean | null
@@ -5661,6 +5737,7 @@ export type productsUncheckedCreateWithoutUnitInput = {
   sku?: string | null
   requires_refrigeration?: boolean | null
   price_enabled?: boolean
+  is_commissionable?: boolean
   is_rate_type?: boolean
   rate_id?: string | null
   taxId?: string | null
@@ -5750,6 +5827,7 @@ export type productsCreateWithoutProduct_variantsInput = {
   sku?: string | null
   requires_refrigeration?: boolean | null
   price_enabled?: boolean
+  is_commissionable?: boolean
   is_rate_type?: boolean
   taxId?: string | null
   active?: boolean | null
@@ -5813,6 +5891,7 @@ export type productsUncheckedCreateWithoutProduct_variantsInput = {
   sku?: string | null
   requires_refrigeration?: boolean | null
   price_enabled?: boolean
+  is_commissionable?: boolean
   is_rate_type?: boolean
   rate_id?: string | null
   taxId?: string | null
@@ -5892,6 +5971,7 @@ export type productsUpdateWithoutProduct_variantsInput = {
   sku?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   requires_refrigeration?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
   price_enabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  is_commissionable?: Prisma.BoolFieldUpdateOperationsInput | boolean
   is_rate_type?: Prisma.BoolFieldUpdateOperationsInput | boolean
   taxId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   active?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
@@ -5955,6 +6035,7 @@ export type productsUncheckedUpdateWithoutProduct_variantsInput = {
   sku?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   requires_refrigeration?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
   price_enabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  is_commissionable?: Prisma.BoolFieldUpdateOperationsInput | boolean
   is_rate_type?: Prisma.BoolFieldUpdateOperationsInput | boolean
   rate_id?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   taxId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -6018,6 +6099,7 @@ export type productsCreateWithoutParent_componentsInput = {
   sku?: string | null
   requires_refrigeration?: boolean | null
   price_enabled?: boolean
+  is_commissionable?: boolean
   is_rate_type?: boolean
   taxId?: string | null
   active?: boolean | null
@@ -6081,6 +6163,7 @@ export type productsUncheckedCreateWithoutParent_componentsInput = {
   sku?: string | null
   requires_refrigeration?: boolean | null
   price_enabled?: boolean
+  is_commissionable?: boolean
   is_rate_type?: boolean
   rate_id?: string | null
   taxId?: string | null
@@ -6149,6 +6232,7 @@ export type productsCreateWithoutChild_componentsInput = {
   sku?: string | null
   requires_refrigeration?: boolean | null
   price_enabled?: boolean
+  is_commissionable?: boolean
   is_rate_type?: boolean
   taxId?: string | null
   active?: boolean | null
@@ -6212,6 +6296,7 @@ export type productsUncheckedCreateWithoutChild_componentsInput = {
   sku?: string | null
   requires_refrigeration?: boolean | null
   price_enabled?: boolean
+  is_commissionable?: boolean
   is_rate_type?: boolean
   rate_id?: string | null
   taxId?: string | null
@@ -6291,6 +6376,7 @@ export type productsUpdateWithoutParent_componentsInput = {
   sku?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   requires_refrigeration?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
   price_enabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  is_commissionable?: Prisma.BoolFieldUpdateOperationsInput | boolean
   is_rate_type?: Prisma.BoolFieldUpdateOperationsInput | boolean
   taxId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   active?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
@@ -6354,6 +6440,7 @@ export type productsUncheckedUpdateWithoutParent_componentsInput = {
   sku?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   requires_refrigeration?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
   price_enabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  is_commissionable?: Prisma.BoolFieldUpdateOperationsInput | boolean
   is_rate_type?: Prisma.BoolFieldUpdateOperationsInput | boolean
   rate_id?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   taxId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -6428,6 +6515,7 @@ export type productsUpdateWithoutChild_componentsInput = {
   sku?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   requires_refrigeration?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
   price_enabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  is_commissionable?: Prisma.BoolFieldUpdateOperationsInput | boolean
   is_rate_type?: Prisma.BoolFieldUpdateOperationsInput | boolean
   taxId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   active?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
@@ -6491,6 +6579,7 @@ export type productsUncheckedUpdateWithoutChild_componentsInput = {
   sku?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   requires_refrigeration?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
   price_enabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  is_commissionable?: Prisma.BoolFieldUpdateOperationsInput | boolean
   is_rate_type?: Prisma.BoolFieldUpdateOperationsInput | boolean
   rate_id?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   taxId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -6554,6 +6643,7 @@ export type productsCreateWithoutProduct_categoriesInput = {
   sku?: string | null
   requires_refrigeration?: boolean | null
   price_enabled?: boolean
+  is_commissionable?: boolean
   is_rate_type?: boolean
   taxId?: string | null
   active?: boolean | null
@@ -6617,6 +6707,7 @@ export type productsUncheckedCreateWithoutProduct_categoriesInput = {
   sku?: string | null
   requires_refrigeration?: boolean | null
   price_enabled?: boolean
+  is_commissionable?: boolean
   is_rate_type?: boolean
   rate_id?: string | null
   taxId?: string | null
@@ -6696,6 +6787,7 @@ export type productsUpdateWithoutProduct_categoriesInput = {
   sku?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   requires_refrigeration?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
   price_enabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  is_commissionable?: Prisma.BoolFieldUpdateOperationsInput | boolean
   is_rate_type?: Prisma.BoolFieldUpdateOperationsInput | boolean
   taxId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   active?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
@@ -6759,6 +6851,7 @@ export type productsUncheckedUpdateWithoutProduct_categoriesInput = {
   sku?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   requires_refrigeration?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
   price_enabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  is_commissionable?: Prisma.BoolFieldUpdateOperationsInput | boolean
   is_rate_type?: Prisma.BoolFieldUpdateOperationsInput | boolean
   rate_id?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   taxId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -6822,6 +6915,7 @@ export type productsCreateWithoutProduct_tagsInput = {
   sku?: string | null
   requires_refrigeration?: boolean | null
   price_enabled?: boolean
+  is_commissionable?: boolean
   is_rate_type?: boolean
   taxId?: string | null
   active?: boolean | null
@@ -6885,6 +6979,7 @@ export type productsUncheckedCreateWithoutProduct_tagsInput = {
   sku?: string | null
   requires_refrigeration?: boolean | null
   price_enabled?: boolean
+  is_commissionable?: boolean
   is_rate_type?: boolean
   rate_id?: string | null
   taxId?: string | null
@@ -6964,6 +7059,7 @@ export type productsUpdateWithoutProduct_tagsInput = {
   sku?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   requires_refrigeration?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
   price_enabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  is_commissionable?: Prisma.BoolFieldUpdateOperationsInput | boolean
   is_rate_type?: Prisma.BoolFieldUpdateOperationsInput | boolean
   taxId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   active?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
@@ -7027,6 +7123,7 @@ export type productsUncheckedUpdateWithoutProduct_tagsInput = {
   sku?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   requires_refrigeration?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
   price_enabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  is_commissionable?: Prisma.BoolFieldUpdateOperationsInput | boolean
   is_rate_type?: Prisma.BoolFieldUpdateOperationsInput | boolean
   rate_id?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   taxId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -7090,6 +7187,7 @@ export type productsCreateWithoutProduct_attribute_valuesInput = {
   sku?: string | null
   requires_refrigeration?: boolean | null
   price_enabled?: boolean
+  is_commissionable?: boolean
   is_rate_type?: boolean
   taxId?: string | null
   active?: boolean | null
@@ -7153,6 +7251,7 @@ export type productsUncheckedCreateWithoutProduct_attribute_valuesInput = {
   sku?: string | null
   requires_refrigeration?: boolean | null
   price_enabled?: boolean
+  is_commissionable?: boolean
   is_rate_type?: boolean
   rate_id?: string | null
   taxId?: string | null
@@ -7232,6 +7331,7 @@ export type productsUpdateWithoutProduct_attribute_valuesInput = {
   sku?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   requires_refrigeration?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
   price_enabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  is_commissionable?: Prisma.BoolFieldUpdateOperationsInput | boolean
   is_rate_type?: Prisma.BoolFieldUpdateOperationsInput | boolean
   taxId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   active?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
@@ -7295,6 +7395,7 @@ export type productsUncheckedUpdateWithoutProduct_attribute_valuesInput = {
   sku?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   requires_refrigeration?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
   price_enabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  is_commissionable?: Prisma.BoolFieldUpdateOperationsInput | boolean
   is_rate_type?: Prisma.BoolFieldUpdateOperationsInput | boolean
   rate_id?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   taxId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -7358,6 +7459,7 @@ export type productsCreateWithoutProduct_suppliersInput = {
   sku?: string | null
   requires_refrigeration?: boolean | null
   price_enabled?: boolean
+  is_commissionable?: boolean
   is_rate_type?: boolean
   taxId?: string | null
   active?: boolean | null
@@ -7421,6 +7523,7 @@ export type productsUncheckedCreateWithoutProduct_suppliersInput = {
   sku?: string | null
   requires_refrigeration?: boolean | null
   price_enabled?: boolean
+  is_commissionable?: boolean
   is_rate_type?: boolean
   rate_id?: string | null
   taxId?: string | null
@@ -7500,6 +7603,7 @@ export type productsUpdateWithoutProduct_suppliersInput = {
   sku?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   requires_refrigeration?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
   price_enabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  is_commissionable?: Prisma.BoolFieldUpdateOperationsInput | boolean
   is_rate_type?: Prisma.BoolFieldUpdateOperationsInput | boolean
   taxId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   active?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
@@ -7563,6 +7667,7 @@ export type productsUncheckedUpdateWithoutProduct_suppliersInput = {
   sku?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   requires_refrigeration?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
   price_enabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  is_commissionable?: Prisma.BoolFieldUpdateOperationsInput | boolean
   is_rate_type?: Prisma.BoolFieldUpdateOperationsInput | boolean
   rate_id?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   taxId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -7626,6 +7731,7 @@ export type productsCreateWithoutProduct_party_pricesInput = {
   sku?: string | null
   requires_refrigeration?: boolean | null
   price_enabled?: boolean
+  is_commissionable?: boolean
   is_rate_type?: boolean
   taxId?: string | null
   active?: boolean | null
@@ -7689,6 +7795,7 @@ export type productsUncheckedCreateWithoutProduct_party_pricesInput = {
   sku?: string | null
   requires_refrigeration?: boolean | null
   price_enabled?: boolean
+  is_commissionable?: boolean
   is_rate_type?: boolean
   rate_id?: string | null
   taxId?: string | null
@@ -7768,6 +7875,7 @@ export type productsUpdateWithoutProduct_party_pricesInput = {
   sku?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   requires_refrigeration?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
   price_enabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  is_commissionable?: Prisma.BoolFieldUpdateOperationsInput | boolean
   is_rate_type?: Prisma.BoolFieldUpdateOperationsInput | boolean
   taxId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   active?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
@@ -7831,6 +7939,7 @@ export type productsUncheckedUpdateWithoutProduct_party_pricesInput = {
   sku?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   requires_refrigeration?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
   price_enabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  is_commissionable?: Prisma.BoolFieldUpdateOperationsInput | boolean
   is_rate_type?: Prisma.BoolFieldUpdateOperationsInput | boolean
   rate_id?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   taxId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -7894,6 +8003,7 @@ export type productsCreateWithoutProduct_party_price_historyInput = {
   sku?: string | null
   requires_refrigeration?: boolean | null
   price_enabled?: boolean
+  is_commissionable?: boolean
   is_rate_type?: boolean
   taxId?: string | null
   active?: boolean | null
@@ -7957,6 +8067,7 @@ export type productsUncheckedCreateWithoutProduct_party_price_historyInput = {
   sku?: string | null
   requires_refrigeration?: boolean | null
   price_enabled?: boolean
+  is_commissionable?: boolean
   is_rate_type?: boolean
   rate_id?: string | null
   taxId?: string | null
@@ -8036,6 +8147,7 @@ export type productsUpdateWithoutProduct_party_price_historyInput = {
   sku?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   requires_refrigeration?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
   price_enabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  is_commissionable?: Prisma.BoolFieldUpdateOperationsInput | boolean
   is_rate_type?: Prisma.BoolFieldUpdateOperationsInput | boolean
   taxId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   active?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
@@ -8099,6 +8211,7 @@ export type productsUncheckedUpdateWithoutProduct_party_price_historyInput = {
   sku?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   requires_refrigeration?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
   price_enabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  is_commissionable?: Prisma.BoolFieldUpdateOperationsInput | boolean
   is_rate_type?: Prisma.BoolFieldUpdateOperationsInput | boolean
   rate_id?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   taxId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -8162,6 +8275,7 @@ export type productsCreateWithoutProduct_list_pricesInput = {
   sku?: string | null
   requires_refrigeration?: boolean | null
   price_enabled?: boolean
+  is_commissionable?: boolean
   is_rate_type?: boolean
   taxId?: string | null
   active?: boolean | null
@@ -8225,6 +8339,7 @@ export type productsUncheckedCreateWithoutProduct_list_pricesInput = {
   sku?: string | null
   requires_refrigeration?: boolean | null
   price_enabled?: boolean
+  is_commissionable?: boolean
   is_rate_type?: boolean
   rate_id?: string | null
   taxId?: string | null
@@ -8304,6 +8419,7 @@ export type productsUpdateWithoutProduct_list_pricesInput = {
   sku?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   requires_refrigeration?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
   price_enabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  is_commissionable?: Prisma.BoolFieldUpdateOperationsInput | boolean
   is_rate_type?: Prisma.BoolFieldUpdateOperationsInput | boolean
   taxId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   active?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
@@ -8367,6 +8483,7 @@ export type productsUncheckedUpdateWithoutProduct_list_pricesInput = {
   sku?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   requires_refrigeration?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
   price_enabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  is_commissionable?: Prisma.BoolFieldUpdateOperationsInput | boolean
   is_rate_type?: Prisma.BoolFieldUpdateOperationsInput | boolean
   rate_id?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   taxId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -8430,6 +8547,7 @@ export type productsCreateWithoutTax_categoryInput = {
   sku?: string | null
   requires_refrigeration?: boolean | null
   price_enabled?: boolean
+  is_commissionable?: boolean
   is_rate_type?: boolean
   taxId?: string | null
   active?: boolean | null
@@ -8493,6 +8611,7 @@ export type productsUncheckedCreateWithoutTax_categoryInput = {
   sku?: string | null
   requires_refrigeration?: boolean | null
   price_enabled?: boolean
+  is_commissionable?: boolean
   is_rate_type?: boolean
   rate_id?: string | null
   taxId?: string | null
@@ -8582,6 +8701,7 @@ export type productsCreateWithoutProduct_taxesInput = {
   sku?: string | null
   requires_refrigeration?: boolean | null
   price_enabled?: boolean
+  is_commissionable?: boolean
   is_rate_type?: boolean
   taxId?: string | null
   active?: boolean | null
@@ -8645,6 +8765,7 @@ export type productsUncheckedCreateWithoutProduct_taxesInput = {
   sku?: string | null
   requires_refrigeration?: boolean | null
   price_enabled?: boolean
+  is_commissionable?: boolean
   is_rate_type?: boolean
   rate_id?: string | null
   taxId?: string | null
@@ -8724,6 +8845,7 @@ export type productsUpdateWithoutProduct_taxesInput = {
   sku?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   requires_refrigeration?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
   price_enabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  is_commissionable?: Prisma.BoolFieldUpdateOperationsInput | boolean
   is_rate_type?: Prisma.BoolFieldUpdateOperationsInput | boolean
   taxId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   active?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
@@ -8787,6 +8909,7 @@ export type productsUncheckedUpdateWithoutProduct_taxesInput = {
   sku?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   requires_refrigeration?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
   price_enabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  is_commissionable?: Prisma.BoolFieldUpdateOperationsInput | boolean
   is_rate_type?: Prisma.BoolFieldUpdateOperationsInput | boolean
   rate_id?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   taxId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -8850,6 +8973,7 @@ export type productsCreateWithoutWarehouse_stockInput = {
   sku?: string | null
   requires_refrigeration?: boolean | null
   price_enabled?: boolean
+  is_commissionable?: boolean
   is_rate_type?: boolean
   taxId?: string | null
   active?: boolean | null
@@ -8913,6 +9037,7 @@ export type productsUncheckedCreateWithoutWarehouse_stockInput = {
   sku?: string | null
   requires_refrigeration?: boolean | null
   price_enabled?: boolean
+  is_commissionable?: boolean
   is_rate_type?: boolean
   rate_id?: string | null
   taxId?: string | null
@@ -8992,6 +9117,7 @@ export type productsUpdateWithoutWarehouse_stockInput = {
   sku?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   requires_refrigeration?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
   price_enabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  is_commissionable?: Prisma.BoolFieldUpdateOperationsInput | boolean
   is_rate_type?: Prisma.BoolFieldUpdateOperationsInput | boolean
   taxId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   active?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
@@ -9055,6 +9181,7 @@ export type productsUncheckedUpdateWithoutWarehouse_stockInput = {
   sku?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   requires_refrigeration?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
   price_enabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  is_commissionable?: Prisma.BoolFieldUpdateOperationsInput | boolean
   is_rate_type?: Prisma.BoolFieldUpdateOperationsInput | boolean
   rate_id?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   taxId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -9118,6 +9245,7 @@ export type productsCreateWithoutStock_reservationsInput = {
   sku?: string | null
   requires_refrigeration?: boolean | null
   price_enabled?: boolean
+  is_commissionable?: boolean
   is_rate_type?: boolean
   taxId?: string | null
   active?: boolean | null
@@ -9181,6 +9309,7 @@ export type productsUncheckedCreateWithoutStock_reservationsInput = {
   sku?: string | null
   requires_refrigeration?: boolean | null
   price_enabled?: boolean
+  is_commissionable?: boolean
   is_rate_type?: boolean
   rate_id?: string | null
   taxId?: string | null
@@ -9260,6 +9389,7 @@ export type productsUpdateWithoutStock_reservationsInput = {
   sku?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   requires_refrigeration?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
   price_enabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  is_commissionable?: Prisma.BoolFieldUpdateOperationsInput | boolean
   is_rate_type?: Prisma.BoolFieldUpdateOperationsInput | boolean
   taxId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   active?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
@@ -9323,6 +9453,7 @@ export type productsUncheckedUpdateWithoutStock_reservationsInput = {
   sku?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   requires_refrigeration?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
   price_enabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  is_commissionable?: Prisma.BoolFieldUpdateOperationsInput | boolean
   is_rate_type?: Prisma.BoolFieldUpdateOperationsInput | boolean
   rate_id?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   taxId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -9386,6 +9517,7 @@ export type productsCreateWithoutWarehouse_stock_movementsInput = {
   sku?: string | null
   requires_refrigeration?: boolean | null
   price_enabled?: boolean
+  is_commissionable?: boolean
   is_rate_type?: boolean
   taxId?: string | null
   active?: boolean | null
@@ -9449,6 +9581,7 @@ export type productsUncheckedCreateWithoutWarehouse_stock_movementsInput = {
   sku?: string | null
   requires_refrigeration?: boolean | null
   price_enabled?: boolean
+  is_commissionable?: boolean
   is_rate_type?: boolean
   rate_id?: string | null
   taxId?: string | null
@@ -9528,6 +9661,7 @@ export type productsUpdateWithoutWarehouse_stock_movementsInput = {
   sku?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   requires_refrigeration?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
   price_enabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  is_commissionable?: Prisma.BoolFieldUpdateOperationsInput | boolean
   is_rate_type?: Prisma.BoolFieldUpdateOperationsInput | boolean
   taxId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   active?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
@@ -9591,6 +9725,7 @@ export type productsUncheckedUpdateWithoutWarehouse_stock_movementsInput = {
   sku?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   requires_refrigeration?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
   price_enabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  is_commissionable?: Prisma.BoolFieldUpdateOperationsInput | boolean
   is_rate_type?: Prisma.BoolFieldUpdateOperationsInput | boolean
   rate_id?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   taxId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -9654,6 +9789,7 @@ export type productsCreateWithoutStock_replenishment_policiesInput = {
   sku?: string | null
   requires_refrigeration?: boolean | null
   price_enabled?: boolean
+  is_commissionable?: boolean
   is_rate_type?: boolean
   taxId?: string | null
   active?: boolean | null
@@ -9717,6 +9853,7 @@ export type productsUncheckedCreateWithoutStock_replenishment_policiesInput = {
   sku?: string | null
   requires_refrigeration?: boolean | null
   price_enabled?: boolean
+  is_commissionable?: boolean
   is_rate_type?: boolean
   rate_id?: string | null
   taxId?: string | null
@@ -9796,6 +9933,7 @@ export type productsUpdateWithoutStock_replenishment_policiesInput = {
   sku?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   requires_refrigeration?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
   price_enabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  is_commissionable?: Prisma.BoolFieldUpdateOperationsInput | boolean
   is_rate_type?: Prisma.BoolFieldUpdateOperationsInput | boolean
   taxId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   active?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
@@ -9859,6 +9997,7 @@ export type productsUncheckedUpdateWithoutStock_replenishment_policiesInput = {
   sku?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   requires_refrigeration?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
   price_enabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  is_commissionable?: Prisma.BoolFieldUpdateOperationsInput | boolean
   is_rate_type?: Prisma.BoolFieldUpdateOperationsInput | boolean
   rate_id?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   taxId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -9922,6 +10061,7 @@ export type productsCreateManyIncome_accountInput = {
   sku?: string | null
   requires_refrigeration?: boolean | null
   price_enabled?: boolean
+  is_commissionable?: boolean
   is_rate_type?: boolean
   rate_id?: string | null
   taxId?: string | null
@@ -9960,6 +10100,7 @@ export type productsCreateManyExpense_accountInput = {
   sku?: string | null
   requires_refrigeration?: boolean | null
   price_enabled?: boolean
+  is_commissionable?: boolean
   is_rate_type?: boolean
   rate_id?: string | null
   taxId?: string | null
@@ -9998,6 +10139,7 @@ export type productsCreateManyInventory_accountInput = {
   sku?: string | null
   requires_refrigeration?: boolean | null
   price_enabled?: boolean
+  is_commissionable?: boolean
   is_rate_type?: boolean
   rate_id?: string | null
   taxId?: string | null
@@ -10036,6 +10178,7 @@ export type productsUpdateWithoutIncome_accountInput = {
   sku?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   requires_refrigeration?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
   price_enabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  is_commissionable?: Prisma.BoolFieldUpdateOperationsInput | boolean
   is_rate_type?: Prisma.BoolFieldUpdateOperationsInput | boolean
   taxId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   active?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
@@ -10099,6 +10242,7 @@ export type productsUncheckedUpdateWithoutIncome_accountInput = {
   sku?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   requires_refrigeration?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
   price_enabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  is_commissionable?: Prisma.BoolFieldUpdateOperationsInput | boolean
   is_rate_type?: Prisma.BoolFieldUpdateOperationsInput | boolean
   rate_id?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   taxId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -10162,6 +10306,7 @@ export type productsUncheckedUpdateManyWithoutIncome_accountInput = {
   sku?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   requires_refrigeration?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
   price_enabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  is_commissionable?: Prisma.BoolFieldUpdateOperationsInput | boolean
   is_rate_type?: Prisma.BoolFieldUpdateOperationsInput | boolean
   rate_id?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   taxId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -10200,6 +10345,7 @@ export type productsUpdateWithoutExpense_accountInput = {
   sku?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   requires_refrigeration?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
   price_enabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  is_commissionable?: Prisma.BoolFieldUpdateOperationsInput | boolean
   is_rate_type?: Prisma.BoolFieldUpdateOperationsInput | boolean
   taxId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   active?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
@@ -10263,6 +10409,7 @@ export type productsUncheckedUpdateWithoutExpense_accountInput = {
   sku?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   requires_refrigeration?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
   price_enabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  is_commissionable?: Prisma.BoolFieldUpdateOperationsInput | boolean
   is_rate_type?: Prisma.BoolFieldUpdateOperationsInput | boolean
   rate_id?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   taxId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -10326,6 +10473,7 @@ export type productsUncheckedUpdateManyWithoutExpense_accountInput = {
   sku?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   requires_refrigeration?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
   price_enabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  is_commissionable?: Prisma.BoolFieldUpdateOperationsInput | boolean
   is_rate_type?: Prisma.BoolFieldUpdateOperationsInput | boolean
   rate_id?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   taxId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -10364,6 +10512,7 @@ export type productsUpdateWithoutInventory_accountInput = {
   sku?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   requires_refrigeration?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
   price_enabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  is_commissionable?: Prisma.BoolFieldUpdateOperationsInput | boolean
   is_rate_type?: Prisma.BoolFieldUpdateOperationsInput | boolean
   taxId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   active?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
@@ -10427,6 +10576,7 @@ export type productsUncheckedUpdateWithoutInventory_accountInput = {
   sku?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   requires_refrigeration?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
   price_enabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  is_commissionable?: Prisma.BoolFieldUpdateOperationsInput | boolean
   is_rate_type?: Prisma.BoolFieldUpdateOperationsInput | boolean
   rate_id?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   taxId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -10490,6 +10640,7 @@ export type productsUncheckedUpdateManyWithoutInventory_accountInput = {
   sku?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   requires_refrigeration?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
   price_enabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  is_commissionable?: Prisma.BoolFieldUpdateOperationsInput | boolean
   is_rate_type?: Prisma.BoolFieldUpdateOperationsInput | boolean
   rate_id?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   taxId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -10528,6 +10679,7 @@ export type productsCreateManyCost_templateInput = {
   sku?: string | null
   requires_refrigeration?: boolean | null
   price_enabled?: boolean
+  is_commissionable?: boolean
   is_rate_type?: boolean
   rate_id?: string | null
   taxId?: string | null
@@ -10566,6 +10718,7 @@ export type productsUpdateWithoutCost_templateInput = {
   sku?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   requires_refrigeration?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
   price_enabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  is_commissionable?: Prisma.BoolFieldUpdateOperationsInput | boolean
   is_rate_type?: Prisma.BoolFieldUpdateOperationsInput | boolean
   taxId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   active?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
@@ -10629,6 +10782,7 @@ export type productsUncheckedUpdateWithoutCost_templateInput = {
   sku?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   requires_refrigeration?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
   price_enabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  is_commissionable?: Prisma.BoolFieldUpdateOperationsInput | boolean
   is_rate_type?: Prisma.BoolFieldUpdateOperationsInput | boolean
   rate_id?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   taxId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -10692,6 +10846,7 @@ export type productsUncheckedUpdateManyWithoutCost_templateInput = {
   sku?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   requires_refrigeration?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
   price_enabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  is_commissionable?: Prisma.BoolFieldUpdateOperationsInput | boolean
   is_rate_type?: Prisma.BoolFieldUpdateOperationsInput | boolean
   rate_id?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   taxId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -10730,6 +10885,7 @@ export type productsCreateManyCurrent_cost_currencyInput = {
   sku?: string | null
   requires_refrigeration?: boolean | null
   price_enabled?: boolean
+  is_commissionable?: boolean
   is_rate_type?: boolean
   rate_id?: string | null
   taxId?: string | null
@@ -10768,6 +10924,7 @@ export type productsUpdateWithoutCurrent_cost_currencyInput = {
   sku?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   requires_refrigeration?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
   price_enabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  is_commissionable?: Prisma.BoolFieldUpdateOperationsInput | boolean
   is_rate_type?: Prisma.BoolFieldUpdateOperationsInput | boolean
   taxId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   active?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
@@ -10831,6 +10988,7 @@ export type productsUncheckedUpdateWithoutCurrent_cost_currencyInput = {
   sku?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   requires_refrigeration?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
   price_enabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  is_commissionable?: Prisma.BoolFieldUpdateOperationsInput | boolean
   is_rate_type?: Prisma.BoolFieldUpdateOperationsInput | boolean
   rate_id?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   taxId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -10894,6 +11052,7 @@ export type productsUncheckedUpdateManyWithoutCurrent_cost_currencyInput = {
   sku?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   requires_refrigeration?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
   price_enabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  is_commissionable?: Prisma.BoolFieldUpdateOperationsInput | boolean
   is_rate_type?: Prisma.BoolFieldUpdateOperationsInput | boolean
   rate_id?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   taxId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -10932,6 +11091,7 @@ export type productsCreateManyTransfer_rateInput = {
   sku?: string | null
   requires_refrigeration?: boolean | null
   price_enabled?: boolean
+  is_commissionable?: boolean
   is_rate_type?: boolean
   taxId?: string | null
   tax_category_id?: string | null
@@ -10970,6 +11130,7 @@ export type productsUpdateWithoutTransfer_rateInput = {
   sku?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   requires_refrigeration?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
   price_enabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  is_commissionable?: Prisma.BoolFieldUpdateOperationsInput | boolean
   is_rate_type?: Prisma.BoolFieldUpdateOperationsInput | boolean
   taxId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   active?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
@@ -11033,6 +11194,7 @@ export type productsUncheckedUpdateWithoutTransfer_rateInput = {
   sku?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   requires_refrigeration?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
   price_enabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  is_commissionable?: Prisma.BoolFieldUpdateOperationsInput | boolean
   is_rate_type?: Prisma.BoolFieldUpdateOperationsInput | boolean
   taxId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   tax_category_id?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -11096,6 +11258,7 @@ export type productsUncheckedUpdateManyWithoutTransfer_rateInput = {
   sku?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   requires_refrigeration?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
   price_enabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  is_commissionable?: Prisma.BoolFieldUpdateOperationsInput | boolean
   is_rate_type?: Prisma.BoolFieldUpdateOperationsInput | boolean
   taxId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   tax_category_id?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -11134,6 +11297,7 @@ export type productsCreateManyUnitInput = {
   sku?: string | null
   requires_refrigeration?: boolean | null
   price_enabled?: boolean
+  is_commissionable?: boolean
   is_rate_type?: boolean
   rate_id?: string | null
   taxId?: string | null
@@ -11172,6 +11336,7 @@ export type productsUpdateWithoutUnitInput = {
   sku?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   requires_refrigeration?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
   price_enabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  is_commissionable?: Prisma.BoolFieldUpdateOperationsInput | boolean
   is_rate_type?: Prisma.BoolFieldUpdateOperationsInput | boolean
   taxId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   active?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
@@ -11235,6 +11400,7 @@ export type productsUncheckedUpdateWithoutUnitInput = {
   sku?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   requires_refrigeration?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
   price_enabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  is_commissionable?: Prisma.BoolFieldUpdateOperationsInput | boolean
   is_rate_type?: Prisma.BoolFieldUpdateOperationsInput | boolean
   rate_id?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   taxId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -11298,6 +11464,7 @@ export type productsUncheckedUpdateManyWithoutUnitInput = {
   sku?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   requires_refrigeration?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
   price_enabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  is_commissionable?: Prisma.BoolFieldUpdateOperationsInput | boolean
   is_rate_type?: Prisma.BoolFieldUpdateOperationsInput | boolean
   rate_id?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   taxId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -11336,6 +11503,7 @@ export type productsCreateManyTax_categoryInput = {
   sku?: string | null
   requires_refrigeration?: boolean | null
   price_enabled?: boolean
+  is_commissionable?: boolean
   is_rate_type?: boolean
   rate_id?: string | null
   taxId?: string | null
@@ -11374,6 +11542,7 @@ export type productsUpdateWithoutTax_categoryInput = {
   sku?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   requires_refrigeration?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
   price_enabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  is_commissionable?: Prisma.BoolFieldUpdateOperationsInput | boolean
   is_rate_type?: Prisma.BoolFieldUpdateOperationsInput | boolean
   taxId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   active?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
@@ -11437,6 +11606,7 @@ export type productsUncheckedUpdateWithoutTax_categoryInput = {
   sku?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   requires_refrigeration?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
   price_enabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  is_commissionable?: Prisma.BoolFieldUpdateOperationsInput | boolean
   is_rate_type?: Prisma.BoolFieldUpdateOperationsInput | boolean
   rate_id?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   taxId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -11500,6 +11670,7 @@ export type productsUncheckedUpdateManyWithoutTax_categoryInput = {
   sku?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   requires_refrigeration?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
   price_enabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  is_commissionable?: Prisma.BoolFieldUpdateOperationsInput | boolean
   is_rate_type?: Prisma.BoolFieldUpdateOperationsInput | boolean
   rate_id?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   taxId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -11785,6 +11956,7 @@ export type productsSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs
   sku?: boolean
   requires_refrigeration?: boolean
   price_enabled?: boolean
+  is_commissionable?: boolean
   is_rate_type?: boolean
   rate_id?: boolean
   taxId?: boolean
@@ -11858,6 +12030,7 @@ export type productsSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Exte
   sku?: boolean
   requires_refrigeration?: boolean
   price_enabled?: boolean
+  is_commissionable?: boolean
   is_rate_type?: boolean
   rate_id?: boolean
   taxId?: boolean
@@ -11905,6 +12078,7 @@ export type productsSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Exte
   sku?: boolean
   requires_refrigeration?: boolean
   price_enabled?: boolean
+  is_commissionable?: boolean
   is_rate_type?: boolean
   rate_id?: boolean
   taxId?: boolean
@@ -11952,6 +12126,7 @@ export type productsSelectScalar = {
   sku?: boolean
   requires_refrigeration?: boolean
   price_enabled?: boolean
+  is_commissionable?: boolean
   is_rate_type?: boolean
   rate_id?: boolean
   taxId?: boolean
@@ -11985,7 +12160,7 @@ export type productsSelectScalar = {
   current_cost_currency_id?: boolean
 }
 
-export type productsOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "name" | "sku" | "requires_refrigeration" | "price_enabled" | "is_rate_type" | "rate_id" | "taxId" | "tax_category_id" | "active" | "product_type" | "usage_type" | "is_composed" | "auto_calculate_cost" | "sale_margin_percentage" | "has_engineering" | "manages_stock" | "income_account_id" | "expense_account_id" | "inventory_account_id" | "calculation_type" | "created_at" | "updated_at" | "deleted_at" | "created_by" | "updated_by" | "deleted_by" | "cost_source" | "needs_cost_recalculation" | "last_cost_calculated_at" | "cost_template_id" | "unit_id" | "purchase_unit_id" | "purchase_to_stock_factor" | "current_cost" | "current_cost_currency_id", ExtArgs["result"]["products"]>
+export type productsOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "name" | "sku" | "requires_refrigeration" | "price_enabled" | "is_commissionable" | "is_rate_type" | "rate_id" | "taxId" | "tax_category_id" | "active" | "product_type" | "usage_type" | "is_composed" | "auto_calculate_cost" | "sale_margin_percentage" | "has_engineering" | "manages_stock" | "income_account_id" | "expense_account_id" | "inventory_account_id" | "calculation_type" | "created_at" | "updated_at" | "deleted_at" | "created_by" | "updated_by" | "deleted_by" | "cost_source" | "needs_cost_recalculation" | "last_cost_calculated_at" | "cost_template_id" | "unit_id" | "purchase_unit_id" | "purchase_to_stock_factor" | "current_cost" | "current_cost_currency_id", ExtArgs["result"]["products"]>
 export type productsInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   product_variants?: boolean | Prisma.products$product_variantsArgs<ExtArgs>
   parent_components?: boolean | Prisma.products$parent_componentsArgs<ExtArgs>
@@ -12086,6 +12261,7 @@ export type $productsPayload<ExtArgs extends runtime.Types.Extensions.InternalAr
     sku: string | null
     requires_refrigeration: boolean | null
     price_enabled: boolean
+    is_commissionable: boolean
     is_rate_type: boolean
     rate_id: string | null
     taxId: string | null
@@ -12578,6 +12754,7 @@ export interface productsFieldRefs {
   readonly sku: Prisma.FieldRef<"products", 'String'>
   readonly requires_refrigeration: Prisma.FieldRef<"products", 'Boolean'>
   readonly price_enabled: Prisma.FieldRef<"products", 'Boolean'>
+  readonly is_commissionable: Prisma.FieldRef<"products", 'Boolean'>
   readonly is_rate_type: Prisma.FieldRef<"products", 'Boolean'>
   readonly rate_id: Prisma.FieldRef<"products", 'String'>
   readonly taxId: Prisma.FieldRef<"products", 'String'>

@@ -1,14 +1,14 @@
 import { BadRequestException, ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '@/prisma/prisma.service';
 import { requestContext } from '@/common/context/request-context';
-import { TaskPriority } from '@/generated/prisma/client';
+import { Prisma, TaskPriority } from '@/generated/prisma/client';
 import { NotificationsService } from '@/modules/notifications/notifications.service';
 import { WhatsAppNotificationsService } from '@/modules/notifications/whatsapp-notifications.service';
 import type { AuthUser } from '@/auth/types/auth-user.interface';
 import { indexProfileIdentities, profileIdentitySelection, withAvatar } from '@/auth/profile-avatar-url';
 import { finalizeActiveTaskTimer } from './task-timer.utils';
 import { readTaskHistory, recordTaskHistory } from './task-history';
-import { CreateTaskBoardDto, CreateTaskCategoryDto, CreateTaskChecklistDto, CreateTaskChecklistItemDto, CreateTaskColumnDto, CreateTaskCommentDto, CreateTaskDto, CreateTaskExternalShareDto, CreateTaskLabelDto, CreateTaskManualWorkLogDto, CreateTaskRelationDto, CreateTaskSubtaskDto, FinishTaskTimerDto, MoveAllTasksDto, MoveTaskColumnDto, SetTaskCompletionDto, TaskBoardQueryDto, TaskColumnPreferencesDto, TaskMemberInputDto, TaskPriorityDto, TaskRelationCandidatesQueryDto, TaskWorkLogInputDto, UpdateTaskBoardSettingsDto, UpdateTaskCategoryDto, UpdateTaskChecklistItemDto, UpdateTaskLabelDto, UpdateTaskDto } from './dto/task.dto';
+import { CreateTaskBoardDto, CreateTaskCategoryDto, CreateTaskChecklistDto, CreateTaskChecklistItemDto, CreateTaskColumnDto, CreateTaskCommentDto, CreateTaskDto, CreateTaskExternalShareDto, CreateTaskLabelDto, CreateTaskManualWorkLogDto, CreateTaskRelationDto, CreateTaskSubtaskDto, FinishTaskTimerDto, MoveAllTasksDto, MoveTaskColumnDto, ReactToTaskCommentDto, SetTaskCompletionDto, TASK_COMMENT_REACTION_EMOJIS, TaskBoardQueryDto, TaskColumnPreferencesDto, TaskMemberInputDto, TaskPriorityDto, TaskRelationCandidatesQueryDto, TaskWorkLogInputDto, UpdateTaskBoardDto, UpdateTaskBoardSettingsDto, UpdateTaskCategoryDto, UpdateTaskChecklistItemDto, UpdateTaskCommentDto, UpdateTaskLabelDto, UpdateTaskDto } from './dto/task.dto';
 
 const DEFAULT_COLUMNS = [
   { name: 'Pendiente', color: 'neutral', is_closed: false },
@@ -514,6 +514,93 @@ export class TasksService {
     });
   }
 
+  async updateBoard(boardId: string, dto: UpdateTaskBoardDto, user: AuthUser) {
+    const tenant = this.tenant;
+    const board = await tenant.task_boards.findFirst({
+      where: { id: boardId, active: true, deleted_at: null },
+      select: { id: true },
+    });
+    if (!board) throw new NotFoundException('Tablero no encontrado');
+    await this.validateParty(dto.party_id);
+
+    const desiredColumns = dto.columns.map(column => ({ ...column, name: column.name.trim() }));
+    if (desiredColumns.some(column => !column.name) || new Set(desiredColumns.map(column => column.name.toLocaleLowerCase('es'))).size !== desiredColumns.length) {
+      throw new BadRequestException('Los nombres de las columnas deben ser distintos y no pueden estar vacíos');
+    }
+    const existingColumns = await tenant.task_board_columns.findMany({
+      where: { board_id: boardId, deleted_at: null },
+      orderBy: [{ position: 'asc' }, { created_at: 'asc' }],
+      select: {
+        id: true,
+        name: true,
+        is_closed: true,
+        color: true,
+        _count: { select: { tasks: { where: { deleted_at: null } } } },
+      },
+    });
+    const existingById = new Map(existingColumns.map(column => [column.id, column]));
+    const requestedIds = desiredColumns.flatMap(column => column.id ? [column.id] : []);
+    if (new Set(requestedIds).size !== requestedIds.length || requestedIds.some(id => !existingById.has(id))) {
+      throw new BadRequestException('Una o más listas no pertenecen a este tablero');
+    }
+    const retainedIds = new Set(requestedIds);
+    const removedColumns = existingColumns.filter(column => !retainedIds.has(column.id));
+    const populatedRemovedColumns = removedColumns.filter(column => column._count.tasks > 0);
+    if (populatedRemovedColumns.length) {
+      throw new BadRequestException(`Mové las tareas de estas listas antes de quitarlas: ${populatedRemovedColumns.map(column => column.name).join(', ')}`);
+    }
+
+    return tenant.$transaction(async tx => {
+      await tx.task_boards.update({
+        where: { id: boardId },
+        data: {
+          name: dto.name.trim(),
+          description: dto.description?.trim() || null,
+          party_id: dto.party_id ?? null,
+          updated_by: user.id,
+        },
+      });
+      for (const [position, column] of desiredColumns.entries()) {
+        if (column.id) {
+          await tx.task_board_columns.update({
+            where: { id: column.id },
+            data: { name: column.name, position, updated_by: user.id },
+          });
+        } else {
+          await tx.task_board_columns.create({
+            data: { board_id: boardId, name: column.name, position, color: 'neutral', is_closed: false, created_by: user.id },
+          });
+        }
+      }
+      if (removedColumns.length) {
+        await tx.task_board_columns.updateMany({
+          where: { id: { in: removedColumns.map(column => column.id) }, board_id: boardId, deleted_at: null },
+          data: { deleted_at: new Date(), updated_by: user.id },
+        });
+      }
+      return tx.task_boards.findUnique({
+        where: { id: boardId },
+        select: {
+          id: true,
+          name: true,
+          task_key_prefix: true,
+          description: true,
+          party_id: true,
+          party: { select: { id: true, name: true } },
+          is_default: true,
+          require_work_log_on_transition: true,
+          allow_task_timer: true,
+          task_timer_max_hours: true,
+          columns: {
+            where: { deleted_at: null },
+            orderBy: [{ position: 'asc' }, { created_at: 'asc' }],
+            select: { id: true, name: true, position: true, color: true, is_closed: true },
+          },
+        },
+      });
+    });
+  }
+
   async createColumn(boardId: string, dto: CreateTaskColumnDto, user: AuthUser) {
     const tenant = this.tenant;
     const board = await tenant.task_boards.findFirst({ where: { id: boardId, active: true, deleted_at: null }, select: { id: true } });
@@ -658,7 +745,7 @@ export class TasksService {
     });
   }
 
-  async getBoard(boardId: string, query: TaskBoardQueryDto, userId: string) {
+  private async buildBoardTaskWhere(query: TaskBoardQueryDto, userId: string): Promise<Record<string, any>> {
     const taskWhere: Record<string, any> = {
       deleted_at: null,
       ...(query.party_ids ? { party_id: { in: this.parseFilterIds(query.party_ids) } } : query.party_id ? { party_id: query.party_id } : {}),
@@ -705,6 +792,11 @@ export class TasksService {
         ...(matchingUserIds.length ? [{ assigned_to: { in: matchingUserIds } }, { members: { some: { user_id: { in: matchingUserIds } } } }] : []),
       ] }];
     }
+    return taskWhere;
+  }
+
+  async getBoard(boardId: string, query: TaskBoardQueryDto, userId: string) {
+    const taskWhere = await this.buildBoardTaskWhere(query, userId);
     const board = await this.tenant.task_boards.findFirst({
       where: { id: boardId, active: true, deleted_at: null },
       select: {
@@ -789,6 +881,59 @@ export class TasksService {
         })),
         limited: column._count.tasks > column.tasks.length,
       })),
+    };
+  }
+
+  async getBoardTimeSummary(boardId: string, query: TaskBoardQueryDto, userId: string) {
+    const tenant = this.tenant;
+    const board = await tenant.task_boards.findFirst({
+      where: { id: boardId, active: true, deleted_at: null },
+      select: { id: true },
+    });
+    if (!board) throw new NotFoundException('Tablero no encontrado');
+
+    const periodStart = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
+    const taskWhere = await this.buildBoardTaskWhere(query, userId);
+    const filteredBoardTasks = { ...taskWhere, board_id: boardId };
+    const recentlyActiveWithoutTimeWhere = {
+      ...filteredBoardTasks,
+      AND: [
+        ...(taskWhere.AND ?? []),
+        { OR: [{ created_at: { gte: periodStart } }, { updated_at: { gte: periodStart } }, { completed_at: { gte: periodStart } }] },
+        { work_logs: { none: { created_at: { gte: periodStart } } } },
+      ],
+    };
+
+    const [loggedTime, withoutTimeCount, withoutTimeTasks] = await Promise.all([
+      tenant.task_work_logs.aggregate({
+        where: {
+          created_at: { gte: periodStart },
+          task: { is: filteredBoardTasks as any },
+        },
+        _sum: { minutes: true },
+      }),
+      tenant.tasks.count({ where: recentlyActiveWithoutTimeWhere as any }),
+      tenant.tasks.findMany({
+        where: recentlyActiveWithoutTimeWhere as any,
+        orderBy: [{ updated_at: 'desc' }, { created_at: 'desc' }],
+        take: 100,
+        select: {
+          id: true,
+          task_number: true,
+          title: true,
+          assigned_to: true,
+          completed_at: true,
+          column: { select: { id: true, name: true } },
+        },
+      }),
+    ]);
+
+    return {
+      period_start: periodStart.toISOString(),
+      total_minutes: loggedTime._sum.minutes ?? 0,
+      without_time_count: withoutTimeCount,
+      without_time_limited: withoutTimeCount > withoutTimeTasks.length,
+      without_time_tasks: withoutTimeTasks,
     };
   }
 
@@ -1139,23 +1284,91 @@ export class TasksService {
     });
   }
 
-  async getComments(taskId: string) {
+  private async requireTaskComment(taskId: string, commentId: string) {
     const tenant = this.tenant;
     const task = await tenant.tasks.findFirst({ where: { id: taskId, deleted_at: null }, select: { id: true } });
     if (!task) throw new NotFoundException('Tarea no encontrada');
-    const comments = await tenant.task_comments.findMany({
-      where: { task_id: taskId },
-      orderBy: { created_at: 'asc' },
-      take: 200,
-      select: { id: true, content: true, created_at: true, created_by: true },
+    const comment = await tenant.task_comments.findFirst({
+      where: { id: commentId, task_id: taskId },
+      select: { id: true, created_by: true, content: true },
     });
-    const users = await this.db.getDefaultClient().users.findMany({
-      where: { id: { in: [...new Set(comments.map(comment => comment.created_by))] } },
-      select: profileIdentitySelection,
-      take: comments.length,
-    });
+    if (!comment) throw new NotFoundException('Comentario no encontrado');
+    return comment;
+  }
+
+  async getComments(taskId: string, userId: string) {
+    const tenant = this.tenant;
+    const task = await tenant.tasks.findFirst({ where: { id: taskId, deleted_at: null }, select: { id: true } });
+    if (!task) throw new NotFoundException('Tarea no encontrada');
+    const comments = await tenant.$queryRaw(Prisma.sql`
+      SELECT id, content, created_at, created_by, edited_at
+      FROM "tenant"."task_comments"
+      WHERE task_id = ${taskId}::uuid
+      ORDER BY created_at ASC
+      LIMIT 200
+    `) as Array<{ id: string; content: string; created_at: Date; created_by: string; edited_at: Date | null }>;
+    if (!comments.length) return [];
+    const commentIds = comments.map(comment => comment.id);
+    const commentIdParams = Prisma.join(commentIds.map(id => Prisma.sql`${id}::uuid`));
+    const emojiParams = Prisma.join(TASK_COMMENT_REACTION_EMOJIS.map(emoji => Prisma.sql`${emoji}::varchar`));
+    const [users, reactionCounts, userReactions] = await Promise.all([
+      this.db.getDefaultClient().users.findMany({
+        where: { id: { in: [...new Set(comments.map(comment => comment.created_by))] } },
+        select: profileIdentitySelection,
+        take: comments.length,
+      }),
+      tenant.$queryRaw(Prisma.sql`
+        SELECT comment_id::text AS comment_id, emoji, COUNT(*)::int AS count
+        FROM "tenant"."task_comment_reactions"
+        WHERE comment_id IN (${commentIdParams}) AND emoji IN (${emojiParams})
+        GROUP BY comment_id, emoji
+      `) as Promise<Array<{ comment_id: string; emoji: string; count: number }>>,
+      tenant.$queryRaw(Prisma.sql`
+        SELECT comment_id::text AS comment_id, emoji
+        FROM "tenant"."task_comment_reactions"
+        WHERE comment_id IN (${commentIdParams}) AND user_id = ${userId}::uuid
+      `) as Promise<Array<{ comment_id: string; emoji: string }>>,
+    ]);
     const byId = indexProfileIdentities(users);
-    return comments.map(comment => ({ ...comment, author: byId.get(comment.created_by) ?? null }));
+    const ownReactionKeys = new Set(userReactions.map(reaction => `${reaction.comment_id}:${reaction.emoji}`));
+    const reactionsByComment = new Map<string, Array<{ emoji: string; count: number; reacted_by_me: boolean }>>();
+    for (const reaction of reactionCounts) {
+      const reactions = reactionsByComment.get(reaction.comment_id) ?? [];
+      reactions.push({
+        emoji: reaction.emoji,
+        count: reaction.count,
+        reacted_by_me: ownReactionKeys.has(`${reaction.comment_id}:${reaction.emoji}`),
+      });
+      reactionsByComment.set(reaction.comment_id, reactions);
+    }
+    return comments.map(comment => ({
+      ...comment,
+      author: byId.get(comment.created_by) ?? null,
+      reactions: reactionsByComment.get(comment.id) ?? [],
+    }));
+  }
+
+  async getCommentReactionUsers(taskId: string, commentId: string, emoji: string) {
+    if (!TASK_COMMENT_REACTION_EMOJIS.includes(emoji as typeof TASK_COMMENT_REACTION_EMOJIS[number])) {
+      throw new BadRequestException('La reacción no es válida');
+    }
+    await this.requireTaskComment(taskId, commentId);
+    const rows = await this.tenant.$queryRaw(Prisma.sql`
+      SELECT user_id::text AS user_id
+      FROM "tenant"."task_comment_reactions"
+      WHERE comment_id = ${commentId}::uuid AND emoji = ${emoji}
+      ORDER BY created_at ASC
+    `) as Array<{ user_id: string }>;
+    const userIds = rows.map(row => row.user_id);
+    if (!userIds.length) return { users: [] as string[] };
+
+    const users = await this.db.getDefaultClient().users.findMany({
+      where: { id: { in: userIds } },
+      select: { id: true, name: true },
+      take: userIds.length,
+    });
+    const namesById = new Map(users.map(user => [user.id, user.name]));
+    return { users: userIds.map(id => namesById.get(id) || 'Usuario') };
   }
 
   async createComment(taskId: string, dto: CreateTaskCommentDto, user: AuthUser) {
@@ -1195,6 +1408,76 @@ export class TasksService {
       taskId: task.id, boardId: task.board_id, taskTitle: task.title, detail: content, actorUserId: user.id,
     });
     return comment;
+  }
+
+  async updateComment(taskId: string, commentId: string, dto: UpdateTaskCommentDto, user: AuthUser) {
+    const comment = await this.requireTaskComment(taskId, commentId);
+    if (comment.created_by !== user.id) throw new ForbiddenException('Solo puedes editar tus propios comentarios');
+    const content = dto.content.trim();
+    if (!content) throw new BadRequestException('El comentario no puede estar vacío');
+    return this.tenant.$transaction(async tx => {
+      const rows = await tx.$queryRaw(Prisma.sql`
+        UPDATE "tenant"."task_comments"
+        SET content = ${content}, edited_at = CURRENT_TIMESTAMP
+        WHERE id = ${commentId}::uuid AND task_id = ${taskId}::uuid
+        RETURNING id, task_id, content, created_at, created_by, edited_at
+      `) as Array<{ id: string; task_id: string; content: string; created_at: Date; created_by: string; edited_at: Date }>;
+      const updated = rows[0];
+      if (!updated) throw new NotFoundException('Comentario no encontrado');
+      await recordTaskHistory(tx, taskId, user.id, 'comment_edited', `Nuevo texto: ${content}`);
+      return updated;
+    });
+  }
+
+  async deleteComment(taskId: string, commentId: string, user: AuthUser) {
+    const comment = await this.requireTaskComment(taskId, commentId);
+    if (comment.created_by !== user.id) throw new ForbiddenException('Solo puedes eliminar tus propios comentarios');
+    await this.tenant.$transaction(async tx => {
+      const deleted = await tx.task_comments.deleteMany({ where: { id: commentId, task_id: taskId } });
+      if (!deleted.count) throw new NotFoundException('Comentario no encontrado');
+      await recordTaskHistory(tx, taskId, user.id, 'comment_deleted');
+    });
+    return { success: true };
+  }
+
+  async setCommentReaction(taskId: string, commentId: string, dto: ReactToTaskCommentDto, user: AuthUser) {
+    const comment = await this.requireTaskComment(taskId, commentId);
+    await this.tenant.$transaction(async tx => {
+      const existingRows = await tx.$queryRaw(Prisma.sql`
+        SELECT emoji FROM "tenant"."task_comment_reactions"
+        WHERE comment_id = ${commentId}::uuid AND user_id = ${user.id}::uuid
+      `) as Array<{ emoji: string }>;
+      const previousEmoji = existingRows[0]?.emoji;
+      if (previousEmoji === dto.emoji) return;
+      await tx.$executeRaw(Prisma.sql`
+        INSERT INTO "tenant"."task_comment_reactions" (comment_id, user_id, emoji)
+        VALUES (${commentId}::uuid, ${user.id}::uuid, ${dto.emoji})
+        ON CONFLICT (comment_id, user_id) DO UPDATE SET emoji = EXCLUDED.emoji
+      `);
+      const excerpt = comment.content.trim().replace(/\s+/g, ' ').slice(0, 140);
+      const details = `${previousEmoji ? `${previousEmoji} → ` : ''}${dto.emoji}${excerpt ? ` · “${excerpt}${comment.content.trim().length > 140 ? '…' : ''}”` : ''}`;
+      await recordTaskHistory(tx, taskId, user.id, previousEmoji ? 'comment_reaction_changed' : 'comment_reacted', details);
+    });
+    return { success: true };
+  }
+
+  async removeCommentReaction(taskId: string, commentId: string, user: AuthUser) {
+    const comment = await this.requireTaskComment(taskId, commentId);
+    await this.tenant.$transaction(async tx => {
+      const existingRows = await tx.$queryRaw(Prisma.sql`
+        SELECT emoji FROM "tenant"."task_comment_reactions"
+        WHERE comment_id = ${commentId}::uuid AND user_id = ${user.id}::uuid
+      `) as Array<{ emoji: string }>;
+      const emoji = existingRows[0]?.emoji;
+      if (!emoji) return;
+      await tx.$executeRaw(Prisma.sql`
+        DELETE FROM "tenant"."task_comment_reactions"
+        WHERE comment_id = ${commentId}::uuid AND user_id = ${user.id}::uuid
+      `);
+      const excerpt = comment.content.trim().replace(/\s+/g, ' ').slice(0, 140);
+      await recordTaskHistory(tx, taskId, user.id, 'comment_unreacted', `${emoji}${excerpt ? ` · “${excerpt}${comment.content.trim().length > 140 ? '…' : ''}”` : ''}`);
+    });
+    return { success: true };
   }
 
   async getChecklists(taskId: string) {

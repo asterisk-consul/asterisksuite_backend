@@ -752,6 +752,7 @@ export class DocumentsSalesService {
         discount_percentage: Number(dtoItems[idx]?.discount_percentage ?? 0),
         converted_unit_price: convertedUnitPrice,
         price: item.total,
+        commission_base_amount: item.price,
         total: item.total,
         exempt_amount: item.exemptAmount,
         taxable_base: item.taxableBase,
@@ -1274,6 +1275,7 @@ export class DocumentsSalesService {
           discount_percentage: Number(calculationItems[idx]?.discount_percentage ?? 0),
           converted_unit_price: convertedUnitPrice,
           price: item.total,
+          commission_base_amount: item.price,
           converted_price: convertedPrice,
           total: item.total,
           exempt_amount: item.exemptAmount,
@@ -1606,6 +1608,15 @@ export class DocumentsSalesService {
   ) {
     await this.validateItemVariants(items, tx);
 
+    const productIds = [...new Set(items.map((item) => item.product_id).filter((id): id is string => Boolean(id)))];
+    const products = productIds.length
+      ? await tx.products.findMany({
+        where: { id: { in: productIds } },
+        select: { id: true, is_commissionable: true },
+      })
+      : [];
+    const commissionableByProduct = new Map<string, boolean>(products.map((product: any) => [product.id, product.is_commissionable !== false]));
+
     for (const item of items) {
       const docItem = await tx.document_items.create({
         data: {
@@ -1626,6 +1637,10 @@ export class DocumentsSalesService {
           original_unit_price: item.original_unit_price,
 
           discount_percentage: item.discount_percentage ?? 0,
+
+          commissionable_snapshot: item.commissionable_snapshot ?? (item.product_id ? commissionableByProduct.get(item.product_id) ?? true : true),
+
+          commission_base_amount: item.commission_base_amount ?? null,
 
           currency_code: item.currency,
 
@@ -2587,6 +2602,8 @@ export class DocumentsSalesService {
 
           return {
             product_id: null,
+            commissionable_snapshot: false,
+            commission_base_amount: 0,
             quantity: 1,
             currency: baseCurrency.code,
             exchange_rate: 1,
@@ -2659,6 +2676,10 @@ export class DocumentsSalesService {
             exchange_rate: item.exchange_rate,
 
             price: item.price,
+
+            commissionable_snapshot: item.commissionable_snapshot ?? false,
+
+            commission_base_amount: item.commission_base_amount ?? 0,
           })),
         });
       });
@@ -3358,6 +3379,7 @@ export class DocumentsSalesService {
       const price = Number(item.quantity) * unitPrice * (1 - discountPercentage / 100);
       return {
         product_id: item.product_id,
+        commission_base_amount: price,
         item_instructions: item.item_instructions ?? null,
         variant_id: item.variant_id,
         quantity: Number(item.quantity),
@@ -3473,6 +3495,7 @@ export class DocumentsSalesService {
       const price = Number(item.quantity) * unitPrice * (1 - discountPercentage / 100);
       return {
         product_id: item.product_id,
+        commission_base_amount: price,
         variant_id: item.variant_id,
         quantity: Number(item.quantity),
         currency: item.currency_code ?? doc.currency_code ?? 'ARS',
@@ -3773,6 +3796,7 @@ export class DocumentsSalesService {
         converted_unit_price: isBase ? null : this.conversionService.convertAmount(item.unitPrice, exchangeRate),
         converted_price: isBase ? null : this.conversionService.convertAmount(item.total, exchangeRate),
         price: item.total,
+        commission_base_amount: item.price,
         total: item.total,
         exempt_amount: item.exemptAmount,
         taxable_base: item.taxableBase,

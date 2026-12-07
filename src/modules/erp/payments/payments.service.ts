@@ -531,7 +531,11 @@ export class PaymentsService {
       }
     }
 
-    const paymentPartyType = dto.type === 'COLLECTION' ? 'CUSTOMER' : (party?.type ?? dto.party_type);
+    const paymentPartyType = creditorLink
+      ? 'CREDITOR'
+      : dto.type === 'COLLECTION'
+        ? 'CUSTOMER'
+        : (party?.type ?? dto.party_type);
 
     // Resolver los cheques antes de crear el pago o cobro. El instrumento
     // físico se recibe o entrega por su valor completo: no es fraccionable.
@@ -1078,6 +1082,7 @@ export class PaymentsService {
     // Un anticipo se registra en la cuenta corriente al confirmarse, aunque
     // todavía no tenga documentos asociados. Al aplicarlo, esa disponibilidad
     // se reclasifica para evitar duplicar el efecto sobre el saldo.
+    const isCreditorLoanMovement = Boolean(payment.creditor_loan_payment);
     const isAdvanceNoDocs = payment.payment_mode === 'ADVANCE' && paymentDocs.length === 0;
     const isDirectObligationPayment = paymentObligations.length > 0 && paymentDocs.length === 0;
 
@@ -1231,7 +1236,7 @@ export class PaymentsService {
       // Los anticipos sin comprobantes generan crédito disponible en cuenta
       // corriente desde la confirmación. Los pagos normales conservan el flujo
       // de siempre y los pagos directos de obligaciones no crean CC.
-      if (payment.party_id && !isDirectObligationPayment) {
+      if (payment.party_id && !isDirectObligationPayment && !isCreditorLoanMovement) {
         if (isAdvanceNoDocs) {
           await this.syncAdvanceCurrentAccountEntry(tx, payment, userId, payment.amount.toNumber());
         } else {
@@ -1244,7 +1249,7 @@ export class PaymentsService {
       }
 
       // Retenciones: entrada de cuenta corriente + marcar APPLIED
-      if (withholdings.length > 0 && payment.party_id && !isAdvanceNoDocs) {
+      if (withholdings.length > 0 && payment.party_id && !isAdvanceNoDocs && !isCreditorLoanMovement) {
         for (const wh of withholdings) {
           await this.currentAccountsService.addEntry(
             {
@@ -2107,7 +2112,12 @@ export class PaymentsService {
       where: { payment_id: id, deleted_at: null },
       orderBy: { due_date: 'asc' },
     });
-    return { ...payment, obligations };
+    const creditorParty = payment.creditor_loan_payment?.loan?.party;
+    return {
+      ...payment,
+      ...(payment.party || !creditorParty ? {} : { party: creditorParty }),
+      obligations,
+    };
   }
 
   // ═══════════════════════════════════════════

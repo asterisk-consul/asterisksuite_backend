@@ -228,6 +228,7 @@ export const ModelName = {
   task_categories: 'task_categories',
   task_label_assignments: 'task_label_assignments',
   task_comments: 'task_comments',
+  task_comment_reactions: 'task_comment_reactions',
   task_work_logs: 'task_work_logs',
   task_active_timers: 'task_active_timers',
   task_checklists: 'task_checklists',
@@ -648,6 +649,8 @@ export const Document_itemsScalarFieldEnum = {
   price: 'price',
   unit_price: 'unit_price',
   discount_percentage: 'discount_percentage',
+  commissionable_snapshot: 'commissionable_snapshot',
+  commission_base_amount: 'commission_base_amount',
   exchange_rate: 'exchange_rate',
   currency_code: 'currency_code',
   rate_type: 'rate_type',
@@ -2599,6 +2602,7 @@ export const ProductsScalarFieldEnum = {
   sku: 'sku',
   requires_refrigeration: 'requires_refrigeration',
   price_enabled: 'price_enabled',
+  is_commissionable: 'is_commissionable',
   is_rate_type: 'is_rate_type',
   rate_id: 'rate_id',
   taxId: 'taxId',
@@ -3601,10 +3605,21 @@ export const Task_commentsScalarFieldEnum = {
   task_id: 'task_id',
   content: 'content',
   created_at: 'created_at',
-  created_by: 'created_by'
+  created_by: 'created_by',
+  edited_at: 'edited_at'
 } as const
 
 export type Task_commentsScalarFieldEnum = (typeof Task_commentsScalarFieldEnum)[keyof typeof Task_commentsScalarFieldEnum]
+
+
+export const Task_comment_reactionsScalarFieldEnum = {
+  comment_id: 'comment_id',
+  user_id: 'user_id',
+  emoji: 'emoji',
+  created_at: 'created_at'
+} as const
+
+export type Task_comment_reactionsScalarFieldEnum = (typeof Task_comment_reactionsScalarFieldEnum)[keyof typeof Task_comment_reactionsScalarFieldEnum]
 
 
 export const Task_work_logsScalarFieldEnum = {
