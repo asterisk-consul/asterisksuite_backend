@@ -102,6 +102,10 @@ export class SalesLedgerReportDto {
   include_metadata?: boolean;
 
   @IsOptional()
+  @IsBoolean()
+  apply_commissionable_products?: boolean;
+
+  @IsOptional()
   @Type(() => Number)
   @IsInt()
   @Min(1)

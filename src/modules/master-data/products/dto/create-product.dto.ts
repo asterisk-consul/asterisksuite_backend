@@ -33,6 +33,10 @@ export class CreateProductDto {
 
   @IsOptional()
   @IsBoolean()
+  is_commissionable?: boolean;
+
+  @IsOptional()
+  @IsBoolean()
   is_rate_type?: boolean;
 
   @IsOptional()

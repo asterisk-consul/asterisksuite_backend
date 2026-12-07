@@ -37,6 +37,7 @@
     "migrate:task-remaining-estimate": "tsx src/scripts/apply-task-remaining-estimate-migration.ts",
     "migrate:task-change-notifications": "tsx src/scripts/apply-task-change-notifications-migration.ts",
     "migrate:task-comment-edit-reactions": "tsx src/scripts/apply-task-comment-edit-reactions-migration.ts",
+    "migrate:product-commissionability": "tsx src/scripts/apply-product-commissionability-migration.ts",
     "migrate:price-update-settings": "node dist/src/scripts/apply-price-update-settings-migration.js",
     "migrate:price-update-settings:dev": "tsx src/scripts/apply-price-update-settings-migration.ts",
     "migrate:whatsapp-reports": "node dist/src/scripts/apply-whatsapp-reports-migration.js",

@@ -162,7 +162,7 @@ export class SalesLedgerReportService {
     }
 
     const rowsById = new Map<string, Record<string, unknown>>();
-    const totalsByCurrency = new Map<string, { total_cents: number; paid_cents: number }>();
+    const totalsByCurrency = new Map<string, { total_cents: number; commission_base_cents: number; paid_cents: number }>();
     const filterOptions = Object.fromEntries(
       (['company_name', 'point_of_sale', 'document_reference', 'seller_name', 'seller_group', 'customer_name', 'product_names', 'status_label'] as FilterOptionKey[])
         .map((key) => [key, new Set<string>()]),
@@ -173,13 +173,19 @@ export class SalesLedgerReportService {
       if (!companyCandidates?.length) continue;
       await this.db.withTemporaryTenantClient(`${company.subdomain}_db`, async (client) => {
         for (let start = 0; start < companyCandidates.length; start += METADATA_BATCH_SIZE) {
-          const rows = await this.enrichCompanyRows(client, companyCandidates.slice(start, start + METADATA_BATCH_SIZE), collectionPeriod);
+          const rows = await this.enrichCompanyRows(
+            client,
+            companyCandidates.slice(start, start + METADATA_BATCH_SIZE),
+            collectionPeriod,
+            dto.apply_commissionable_products === true,
+          );
           for (const row of rows) {
             if (selectedIds.has(String(row.id))) rowsById.set(String(row.id), row);
             if (!includeMetadata) continue;
             const currency = String(row.currency_code);
-            const totals = totalsByCurrency.get(currency) ?? { total_cents: 0, paid_cents: 0 };
+            const totals = totalsByCurrency.get(currency) ?? { total_cents: 0, commission_base_cents: 0, paid_cents: 0 };
             totals.total_cents += Math.round(Number(row.total_amount) * 100);
+            totals.commission_base_cents += Math.round(Number(row.commission_base_amount) * 100);
             totals.paid_cents += Math.round(Number(row.paid_amount) * 100);
             totalsByCurrency.set(currency, totals);
             for (const key of ['company_name', 'point_of_sale', 'document_reference', 'seller_name', 'seller_group', 'customer_name'] as const) {
@@ -204,6 +210,9 @@ export class SalesLedgerReportService {
         payments: 'Sólo cobros confirmados o pagados, por las aplicaciones vigentes al documento u operación.',
         balance: 'Saldo actual = total de OV o factura menos todos los cobros aplicados y notas de crédito confirmadas; mínimo cero.',
         currencies: 'Venta y saldo se expresan en la moneda de la OV; cada cobro y factura conserva su moneda en el detalle. El cobrado se convierte a la moneda de la OV con la cotización guardada.',
+        commission_base: dto.apply_commissionable_products === true
+          ? 'Sólo se consideran renglones marcados como comisionables. Documentos sin snapshots conservan su base histórica (total menos IVA registrado).'
+          : 'Se consideran todos los renglones y se excluye el IVA guardado. La marca de producto no modifica esta vista.',
       },
       page,
       page_size: pageSize,
@@ -218,6 +227,10 @@ export class SalesLedgerReportService {
             currency_code,
             total_amount: cents.total_cents / 100,
             paid_amount: cents.paid_cents / 100,
+          })),
+          commission_totals: [...totalsByCurrency].sort(([left], [right]) => left.localeCompare(right)).map(([currency_code, cents]) => ({
+            currency_code,
+            commission_base_amount: cents.commission_base_cents / 100,
           })),
           filter_options: Object.fromEntries(
             Object.entries(filterOptions).map(([key, values]) => [key, [...values].sort((left, right) => left.localeCompare(right, 'es'))]),
@@ -242,7 +255,8 @@ export class SalesLedgerReportService {
       Estado: getStatusLabel(row.category, row.status),
       'Estado de cobro': row.payment_state === 'PAID' ? 'Pagado' : row.payment_state === 'PARTIAL' ? 'Parcial' : 'Sin cobrar',
       Moneda: row.currency_code,
-      Venta: Number(row.total_amount),
+      'Base de comisión sin IVA': Number(row.commission_base_amount),
+      'Total del documento': Number(row.total_amount),
       [byCollection ? 'Cobrado en el período' : 'Cobrado']: Number(row.paid_amount),
       'Notas de crédito': Number(row.credited_amount),
       [byCollection ? 'Saldo actual' : 'Saldo']: Number(row.balance),
@@ -271,6 +285,12 @@ export class SalesLedgerReportService {
       Cantidad: Number(product.quantity),
       'Precio unitario': Number(product.unit_price),
       'Importe de renglón': Number(product.line_amount),
+      Comisionable: product.commissionable_snapshot === null ? 'Histórico' : product.commissionable_snapshot ? 'Sí' : 'No',
+      'Base de comisión': product.commission_base_amount === null
+        ? ''
+        : dto.apply_commissionable_products === true && product.commissionable_snapshot === false
+          ? 0
+          : Number(product.commission_base_amount),
       Moneda: product.currency_code,
     })));
     const invoiceRows = report.items.flatMap((row: any) => row.invoices.map((invoice: any) => ({
@@ -569,7 +589,12 @@ export class SalesLedgerReportService {
     return (values ?? []).map((value) => value.trim()).filter(Boolean);
   }
 
-  private async enrichCompanyRows(client: any, candidates: Candidate[], collectionPeriod?: DateRange) {
+  private async enrichCompanyRows(
+    client: any,
+    candidates: Candidate[],
+    collectionPeriod?: DateRange,
+    applyCommissionableProducts = false,
+  ) {
     const orderIds = candidates.filter((row) => row.category === 'ORDER').map((row) => row.document_id);
     const operationIds = [...new Set(candidates
       .filter((row) => row.category === 'ORDER' && row.commercial_operation_id)
@@ -582,6 +607,10 @@ export class SalesLedgerReportService {
         date: true,
         status: true,
         total: true,
+        document_taxes: {
+          where: { deleted_at: null },
+          select: { tax_amount: true, taxes: { select: { tax_type: true } } },
+        },
         currency_code: true,
         exchange_rate: true,
         ref: true,
@@ -605,7 +634,13 @@ export class SalesLedgerReportService {
             quantity: true,
             unit_price: true,
             price: true,
+            commissionable_snapshot: true,
+            commission_base_amount: true,
             currency_code: true,
+            document_item_taxes: {
+              where: { deleted_at: null },
+              select: { tax_amount: true, taxes: { select: { tax_type: true } } },
+            },
             products: { select: { name: true, sku: true } },
             product_variants: { select: { name: true } },
           },
@@ -776,6 +811,43 @@ export class SalesLedgerReportService {
         });
       const currencyCode = (operation?.currency_code || root.currency_code || 'ARS').toUpperCase();
       const totalAmount = Number(operation?.ordered_total ?? root.total ?? 0);
+      const itemsHaveCommissionSnapshots = root.document_items.length > 0 && root.document_items.every(
+        (item: any) => item.commissionable_snapshot !== null && item.commissionable_snapshot !== undefined
+          && item.commission_base_amount !== null && item.commission_base_amount !== undefined,
+      );
+      let commissionBaseAmount: number;
+      if (itemsHaveCommissionSnapshots) {
+        const netCommissionableItems = root.document_items.reduce(
+          (sum: number, item: any) => (!applyCommissionableProducts || item.commissionable_snapshot)
+            ? sum + Number(item.commission_base_amount)
+            : sum,
+          0,
+        );
+        commissionBaseAmount = this.convertCurrency(
+          netCommissionableItems,
+          (root.currency_code || currencyCode).toUpperCase(),
+          currencyCode,
+          root.exchange_rate,
+        );
+      } else {
+        // Para documentos anteriores a los snapshots, conservamos la base histórica
+        // y restamos el IVA disponible sin inferir impuestos ni cambiar su saldo.
+        const documentTaxes = root.document_taxes ?? [];
+        const ivaSnapshots = documentTaxes.filter((tax: any) => tax.taxes.tax_type?.toUpperCase() === 'IVA');
+        const ivaAmountInDocumentCurrency = ivaSnapshots.length
+          ? ivaSnapshots.reduce((sum: number, tax: any) => sum + Number(tax.tax_amount), 0)
+          : root.document_items.reduce((itemsTotal: number, item: any) => itemsTotal + (item.document_item_taxes ?? []).reduce(
+            (itemTotal: number, tax: any) => tax.taxes.tax_type?.toUpperCase() === 'IVA' ? itemTotal + Number(tax.tax_amount) : itemTotal,
+            0,
+          ), 0);
+        const ivaAmount = this.convertCurrency(
+          ivaAmountInDocumentCurrency,
+          (root.currency_code || currencyCode).toUpperCase(),
+          currencyCode,
+          root.exchange_rate,
+        );
+        commissionBaseAmount = Math.max(0, Number((totalAmount - ivaAmount).toFixed(2)));
+      }
       const paid = paidByCandidate.get(candidate.id);
       const paidAmount = Math.max(0, Number((paid?.inPeriod ?? 0).toFixed(2)));
       const currentPaidAmount = Math.max(0, Number((paid?.current ?? 0).toFixed(2)));
@@ -799,6 +871,12 @@ export class SalesLedgerReportService {
         quantity: Number(item.quantity),
         unit_price: Number(item.unit_price),
         line_amount: Number(item.price),
+        commissionable_snapshot: item.commissionable_snapshot === null || item.commissionable_snapshot === undefined
+          ? null
+          : Boolean(item.commissionable_snapshot),
+        commission_base_amount: item.commission_base_amount === null || item.commission_base_amount === undefined
+          ? null
+          : Number(item.commission_base_amount),
         currency_code: (item.currency_code || root.currency_code || 'ARS').toUpperCase(),
       }));
       const category = candidate.category;
@@ -818,6 +896,7 @@ export class SalesLedgerReportService {
         status: root.status,
         currency_code: currencyCode,
         total_amount: Number(totalAmount.toFixed(2)),
+        commission_base_amount: commissionBaseAmount,
         paid_amount: paidAmount,
         credited_amount: Number(Number(creditedAmount).toFixed(2)),
         balance,

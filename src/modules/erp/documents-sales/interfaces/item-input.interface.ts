@@ -45,6 +45,10 @@ export interface ItemInput {
 
   price: number;
 
+  commission_base_amount?: number | null;
+
+  commissionable_snapshot?: boolean | null;
+
   converted_price?: number | null;
 
   exempt_amount: number;

@@ -927,6 +927,11 @@ export type task_label_assignments = Prisma.task_label_assignmentsModel
  */
 export type task_comments = Prisma.task_commentsModel
 /**
+ * Model task_comment_reactions
+ *
+ */
+export type task_comment_reactions = Prisma.task_comment_reactionsModel
+/**
  * Model task_work_logs
  *
  */
