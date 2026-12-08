@@ -1,6 +1,7 @@
 import { PaymentsService } from './payments.service';
 
 jest.mock('@/prisma/prisma.service', () => ({ PrismaService: class PrismaService {} }));
+jest.mock('@/generated/prisma/client', () => ({ Prisma: { sql: jest.fn(), join: jest.fn() } }));
 jest.mock('../documents-sales/documents_sales.services', () => ({ DocumentsSalesService: class {} }));
 jest.mock('../documents-sales/sales-commercial-flow.service', () => ({ SalesCommercialFlowService: class {} }));
 jest.mock('../current-accounts/current-accounts.service', () => ({ CurrentAccountsService: class {} }));
@@ -44,7 +45,8 @@ describe('confirmación de pagos con cotización propia', () => {
       treasury_obligations: { findMany: jest.fn().mockResolvedValue([]), updateMany: jest.fn().mockResolvedValue({ count: 0 }) },
       withholdings: { findMany: jest.fn().mockResolvedValue([]) },
       current_account_entries: { findFirst: jest.fn().mockResolvedValue({ id: 'invoice-entry' }) },
-      payments: { update: jest.fn().mockResolvedValue({ ...payment, status: 'CONFIRMED' }) },
+      payments: { findUnique: jest.fn().mockResolvedValue(payment), update: jest.fn().mockResolvedValue({ ...payment, status: 'CONFIRMED' }) },
+      $queryRaw: jest.fn().mockResolvedValue([]),
     };
     client.$transaction = jest.fn(callback => callback(client));
     const accountService = { addEntry: jest.fn().mockResolvedValue({}) };

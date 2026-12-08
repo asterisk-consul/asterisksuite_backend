@@ -1,0 +1,25 @@
+/// Seguimiento operativo; no cambia el importe ni la fecha del anticipo.
+model payment_advance_followups {
+  payment_id     String    @id @db.Uuid
+  intent         String    @default("AVAILABLE") @db.VarChar(20)
+  note           String?   @db.VarChar(500)
+  review_date    DateTime? @db.Date
+  eligible_since DateTime? @db.Timestamp(6)
+  updated_at     DateTime  @default(now()) @updatedAt @db.Timestamp(6)
+  updated_by     String?   @db.Uuid
+
+  payment payments @relation(fields: [payment_id], references: [id], onDelete: Cascade)
+
+  @@index([intent, review_date])
+  @@schema("tenant")
+}
+
+model treasury_advance_settings {
+  settings_key      String   @id @default("default") @db.VarChar(20)
+  reminders_enabled Boolean  @default(true)
+  reminder_days     Int      @default(7)
+  updated_at        DateTime @default(now()) @updatedAt @db.Timestamp(6)
+  updated_by        String?  @db.Uuid
+
+  @@schema("tenant")
+}

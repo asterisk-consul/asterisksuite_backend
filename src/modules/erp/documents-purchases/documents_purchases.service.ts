@@ -1791,9 +1791,10 @@ export class DocumentsPurchasesService {
   // ─────────────────────────────────────────────
   // CONFIRM
   // ─────────────────────────────────────────────
-  async confirm(id: string, userId: string, transactionClient?: any) {
+  async confirm(id: string, userId: string, transactionClient?: any, hooks?: import('@/common/types/confirmation-hooks').ConfirmationHooks) {
     let priceUpdateSummary: any = null;
     const confirmDocument = async (tx: any) => {
+      await hooks?.before?.(tx);
       await tx.$queryRaw`SELECT id FROM tenant.documents WHERE id = ${id}::uuid FOR UPDATE`;
       const doc = await this.findOne(id, tx);
 
@@ -1944,11 +1945,12 @@ export class DocumentsPurchasesService {
         };
       }
 
+      await hooks?.after?.(tx);
       return tx.documents.findUnique({ where: { id } });
     };
     const confirmed = transactionClient
       ? await confirmDocument(transactionClient)
-      : await this.prisma.$transaction(confirmDocument);
+      : await this.prisma.$transaction(confirmDocument, { timeout: hooks ? 15_000 : 5_000 });
     return priceUpdateSummary ? { ...confirmed, price_update_summary: priceUpdateSummary } : confirmed;
   }
 

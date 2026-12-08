@@ -10,11 +10,15 @@ import { CreditCardsModule } from '../credit-cards/credit-cards.module';
 import { IntercompanyTreasuryModule } from '../intercompany-treasury/intercompany-treasury.module';
 import { CashBoxesModule } from '@/modules/logistica/cash-boxes/cash-boxes.module';
 import { CreditorAccessGuard } from '../creditors/creditor-access.guard';
+import { DocumentsPurchasesModule } from '../documents-purchases/documents_purchases.module';
+import { AdvanceAssistanceService } from './advance-assistance.service';
+import { AdvanceAssistanceController } from './advance-assistance.controller';
+import { AdvanceRemindersScheduler } from './advance-reminders.scheduler';
 
 @Module({
-  imports: [CurrenciesModule, CurrentAccountsModule, DocumentsSalesModule, AccessControlModule, BankMovementsModule, CreditCardsModule, IntercompanyTreasuryModule, CashBoxesModule],
-  controllers: [PaymentsController],
-  providers: [PaymentsService, CreditorAccessGuard],
+  imports: [CurrenciesModule, CurrentAccountsModule, DocumentsSalesModule, DocumentsPurchasesModule, AccessControlModule, BankMovementsModule, CreditCardsModule, IntercompanyTreasuryModule, CashBoxesModule],
+  controllers: [PaymentsController, AdvanceAssistanceController],
+  providers: [PaymentsService, AdvanceAssistanceService, AdvanceRemindersScheduler, CreditorAccessGuard],
   exports: [PaymentsService],
 })
 export class PaymentsModule {}

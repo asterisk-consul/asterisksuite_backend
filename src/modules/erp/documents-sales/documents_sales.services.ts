@@ -2142,12 +2142,13 @@ export class DocumentsSalesService {
   // ─────────────────────────────────────────────
   // FIND ONE
   // ─────────────────────────────────────────────
-  async findOne(id: string) {
+  async findOne(id: string, transactionClient?: any) {
+    const client = transactionClient ?? this.prisma;
     if (!id || id === 'undefined') {
       throw new BadRequestException('ID inválido');
     }
 
-    const doc: any = await this.prisma.documents.findFirst({
+    const doc: any = await client.documents.findFirst({
       where: { id, deleted_at: null },
 
       include: {
@@ -2244,11 +2245,11 @@ export class DocumentsSalesService {
     }
 
     if (doc.document_types?.category === 'INVOICE' && doc.document_types?.direction === 1) {
-      const invoiceCredits = await getSalesCreditNoteTotalsByInvoice(this.prisma, [doc.id]);
+      const invoiceCredits = await getSalesCreditNoteTotalsByInvoice(client, [doc.id]);
       doc.credited_amount = invoiceCredits.get(doc.id) ?? 0;
     }
     if (doc.commercial_operation_id) {
-      const operationCredits = await getSalesCreditNoteTotalsByOperation(this.prisma, [doc.commercial_operation_id]);
+      const operationCredits = await getSalesCreditNoteTotalsByOperation(client, [doc.commercial_operation_id]);
       doc.commercial_operation = {
         ...doc.commercial_operation,
         credited_total: operationCredits.get(doc.commercial_operation_id) ?? 0,
@@ -2267,7 +2268,7 @@ export class DocumentsSalesService {
         ? doc.parent_document.id
         : null;
     const ordenVentaDoc = sourceOrderId
-      ? await this.prisma.orden_venta_documents.findUnique({
+      ? await client.orden_venta_documents.findUnique({
           where: { document_id: sourceOrderId },
           include: {
             seller: {
@@ -2780,6 +2781,7 @@ export class DocumentsSalesService {
     assignedTo?: string | null,
     confirmEmptyDeliveryData = false,
     canUpdateGeneralPrices = false,
+    hooks?: import('@/common/types/confirmation-hooks').ConfirmationHooks,
   ) {
     const companyId = getCurrentCompanyId();
     let previousOrderAssignee: string | null = null;
@@ -2794,7 +2796,11 @@ export class DocumentsSalesService {
     }
 
     const confirmed = await this.prisma.$transaction(async (tx) => {
-      const doc = await this.findOne(id);
+      await hooks?.before?.(tx);
+      await tx.$queryRaw`SELECT id FROM tenant.documents WHERE id = ${id}::uuid FOR UPDATE`;
+      const locked = await tx.documents.findUnique({ where: { id }, select: { status: true } });
+      if (!locked) throw new NotFoundException('Documento no encontrado');
+      const doc = await this.findOne(id, tx);
 
       const category = doc.document_types?.category;
       const priceSettings = category === 'INVOICE'
@@ -3083,6 +3089,7 @@ export class DocumentsSalesService {
         };
       }
 
+      await hooks?.after?.(tx);
       return tx.documents.findUnique({
         where: { id },
         include: {
@@ -3098,7 +3105,7 @@ export class DocumentsSalesService {
           document_taxes: { include: { taxes: true } },
         },
       });
-    });
+    }, { timeout: hooks ? 15_000 : 5_000 });
 
     if (
       confirmed?.document_types?.category === 'ORDER' &&

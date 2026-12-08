@@ -9,6 +9,8 @@ import { CurrentAccountsService } from '../current-accounts/current-accounts.ser
 import { getCurrentCompanyId } from '@/common/context/request-context.helpers';
 import { SalesCommercialFlowService } from '../documents-sales/sales-commercial-flow.service';
 import { DocumentsSalesService } from '../documents-sales/documents_sales.services';
+import type { ConfirmationHooks } from '@/common/types/confirmation-hooks';
+import { isAdvanceReserved } from './advance-eligibility';
 import { recalculateBankAccountLedger } from '../bank-accounts/bank-account-ledger';
 import { recalculateCurrentAccountLedger } from '../current-accounts/current-account-ledger';
 import { BankMovementsService } from '../bank-movements/bank-movements.service';
@@ -376,6 +378,22 @@ export class PaymentsService {
     const candidates = [payment?.exchange_rate, document?.exchange_rate]
       .map((value) => value == null ? null : Number(value));
     return candidates.find((rate) => rate != null && Number.isFinite(rate) && rate > 0) ?? null;
+  }
+
+  /** Previsualizacion con la misma cotizacion historica que usa applyAdvance. */
+  previewAdvanceForDocument(payment: any, document: any, pending: number) {
+    const paymentCurrency = String(payment.currency_code ?? '').toUpperCase();
+    const documentCurrency = String(document.currency_code ?? '').toUpperCase();
+    const rate = this.paymentExchangeRate(payment, document);
+    const factor = paymentCurrency === documentCurrency ? 1
+      : paymentCurrency === 'ARS' && documentCurrency === 'USD' && rate ? 1 / rate
+        : paymentCurrency === 'USD' && documentCurrency === 'ARS' && rate ? rate : null;
+    if (factor == null) return { compatible: false, factor: null, max_payment_amount: 0 };
+    let max = this.documentAmountInPaymentCurrency(pending, document, payment);
+    // Un centavo de USD puede representar varios pesos. Redondear hacia arriba
+    // no debe sugerir una aplicación que exceda el saldo al volver a convertir.
+    if (this.paymentAmountInDocumentCurrency(max, payment, document) > pending + 0.001) max = Number((max - 0.01).toFixed(2));
+    return { compatible: true, factor, max_payment_amount: Math.max(0, max) };
   }
 
   private paymentAmountInDocumentCurrency(amount: number, payment: any, document: any) {
@@ -874,7 +892,7 @@ export class PaymentsService {
   // CONFIRM (apply side effects)
   // ═══════════════════════════════════════════
 
-  async confirm(id: string, userId: string) {
+  async confirm(id: string, userId: string, hooks?: ConfirmationHooks) {
     const payment = await this.findOne(id);
     if (payment.status !== 'DRAFT') {
       throw new BadRequestException('Solo se pueden confirmar pagos en borrador');
@@ -1135,6 +1153,13 @@ export class PaymentsService {
     let confirmed: any;
     try {
       confirmed = await this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM tenant.payments WHERE id = ${id}::uuid FOR UPDATE`;
+      const locked = await tx.payments.findUnique({ where: { id }, select: { status: true, updated_at: true } });
+      if (locked?.status !== 'DRAFT') throw new BadRequestException('El pago ya fue confirmado o dejo de estar en borrador');
+      if (locked.updated_at && payment.updated_at && new Date(locked.updated_at).getTime() !== new Date(payment.updated_at).getTime()) {
+        throw new BadRequestException('El borrador cambio mientras se confirmaba. Actualiza y revisa los datos');
+      }
+      await hooks?.before?.(tx);
       await assertCreditorPaymentConfirmation(tx, payment);
       // Apply to documents
       for (const pd of paymentDocs) {
@@ -1287,7 +1312,7 @@ export class PaymentsService {
       if (payment.payment_method === 'CREDIT_CARD') {
         await this.creditCardsService.registerConfirmedPurchaseStatements(id, userId, tx);
       }
-      return tx.payments.update({
+      const confirmedPayment = await tx.payments.update({
         where: { id },
         data: {
           status: 'CONFIRMED',
@@ -1301,6 +1326,8 @@ export class PaymentsService {
           updated_by: userId,
         },
       });
+      await hooks?.after?.(tx);
+      return confirmedPayment;
       }, { timeout: 15_000 });
     } catch (error) {
       if (externalUses.length) {
@@ -4101,6 +4128,7 @@ export class PaymentsService {
       applications?: Array<{ document_id: string; amount: number }>;
     },
     userId: string,
+    transactionClient?: any,
   ) {
     if (dto.applications?.length && (dto.document_id || dto.amount != null)) {
       throw new BadRequestException('Enviá aplicaciones múltiples o una aplicación individual, no ambas formas');
@@ -4121,7 +4149,7 @@ export class PaymentsService {
       throw new BadRequestException('No repitas un documento en la misma aplicación');
     }
 
-    return this.prisma.$transaction(async (tx) => {
+    const apply = async (tx: any) => {
       await tx.$queryRaw`SELECT id FROM tenant.payments WHERE id = ${paymentId}::uuid FOR UPDATE`;
       const payment = await tx.payments.findUnique({ where: { id: paymentId } });
       if (!payment || payment.deleted_at) throw new NotFoundException('Pago no encontrado');
@@ -4130,6 +4158,10 @@ export class PaymentsService {
       }
       if (payment.payment_mode !== 'ADVANCE') {
         throw new BadRequestException('Este pago no es un anticipo');
+      }
+      const followup = await tx.payment_advance_followups?.findUnique({ where: { payment_id: paymentId } });
+      if (isAdvanceReserved(followup)) {
+        throw new BadRequestException('El anticipo esta reservado o en revision. Habilitalo como disponible antes de aplicarlo');
       }
       if (payment.source_document_id) {
         await tx.$queryRaw`SELECT id FROM tenant.documents WHERE id = ${payment.source_document_id}::uuid FOR UPDATE`;
@@ -4312,7 +4344,9 @@ export class PaymentsService {
           await tx.payment_documents.update({
             where: { id: existingLink.id },
             data: {
-              amount_applied: { increment: requestedAmount },
+              amount_applied: existingLink.deleted_at ? requestedAmount : { increment: requestedAmount },
+              deleted_at: null,
+              deleted_by: null,
               updated_at: new Date(),
               updated_by: userId,
             },
@@ -4374,6 +4408,10 @@ export class PaymentsService {
       // misma proporción el crédito disponible del anticipo para no duplicar
       // el efecto sobre la cuenta corriente.
       await this.syncAdvanceCurrentAccountEntry(tx, payment, userId, available - requestedTotal);
+      if (available - requestedTotal <= 0.01) {
+        await tx.user_notifications?.deleteMany({ where: { type: 'ADVANCE_REMINDER', target_id: paymentId } });
+        await tx.payment_advance_followups?.updateMany({ where: { payment_id: paymentId }, data: { eligible_since: null } });
+      }
 
       for (const operationId of operationIds) {
         await this.commercialFlow.refresh(operationId, tx);
@@ -4385,13 +4423,15 @@ export class PaymentsService {
         include: {
           party: { select: { id: true, name: true } },
           documents: {
+            where: { deleted_at: null },
             include: {
               document: { select: { id: true, number: true, total: true, paid_amount: true } },
             },
           },
         },
       });
-    });
+    };
+    return transactionClient ? apply(transactionClient) : this.prisma.$transaction(apply);
   }
 
   // ═══════════════════════════════════════════
@@ -4550,7 +4590,7 @@ export class PaymentsService {
   async findAdvanceAvailable(partyId?: string) {
     const where: Record<string, any> = {
       payment_mode: 'ADVANCE',
-      status: 'CONFIRMED',
+      status: { in: ['CONFIRMED', 'PAID'] },
       deleted_at: null,
     };
     if (partyId) where.party_id = partyId;
@@ -4560,6 +4600,7 @@ export class PaymentsService {
       orderBy: { date: 'asc' },
       include: {
         party: { select: { id: true, name: true } },
+        advance_followup: true,
       },
     });
 
@@ -4589,6 +4630,7 @@ export class PaymentsService {
     );
 
     for (const p of payments) {
+      if (isAdvanceReserved((p as any).advance_followup)) continue;
       const totalApplied = appliedMap.get(p.id) ?? 0;
       const available = p.amount.toNumber() - totalApplied;
 

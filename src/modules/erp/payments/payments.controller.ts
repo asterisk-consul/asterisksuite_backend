@@ -17,6 +17,9 @@ import type { Request } from 'express';
 import { ForbiddenException } from '@nestjs/common';
 import { PermissionContextBuilder } from '@/access-control/authorization/permission-context.builder';
 import { CreditorAccessGuard } from '../creditors/creditor-access.guard';
+import { AdvanceAssistanceService } from './advance-assistance.service';
+import { ConfirmAdvancePaymentDto } from './dto/advance-assistance.dto';
+import { DocumentAccessService } from '@/access-control/services/document-access.service';
 
 @UseGuards(JwtAuthGuard, CreditorAccessGuard)
 @Controller('erp/payments')
@@ -24,6 +27,8 @@ export class PaymentsController {
   constructor(
     private readonly paymentsService: PaymentsService,
     private readonly permissionContextBuilder: PermissionContextBuilder,
+    private readonly assistance: AdvanceAssistanceService,
+    private readonly documentAccess: DocumentAccessService,
   ) {}
 
   @Post()
@@ -64,6 +69,12 @@ export class PaymentsController {
     return this.paymentsService.findByDocument(documentId, companyRole === 'USER' ? user.id : undefined);
   }
 
+  @Get('advance-available')
+  @RequirePermissions('payments.read')
+  findAdvanceAvailable(@Query('party_id') partyId?: string) {
+    return this.paymentsService.findAdvanceAvailable(partyId);
+  }
+
   @Get(':id')
   @RequirePermissions('payments.read')
   findOne(@Param('id') id: string) {
@@ -91,10 +102,15 @@ export class PaymentsController {
 
   @Post(':id/confirm')
   @RequirePermissions('payments.confirm')
-  async confirm(@Param('id') id: string, @CurrentUser() user: AuthUser, @Req() req: Request) {
+  async confirm(@Param('id') id: string, @CurrentUser() user: AuthUser, @Req() req: Request, @Body() dto: ConfirmAdvancePaymentDto) {
     const payment = await this.paymentsService.findOne(id);
     await this.assertCardPermission(payment.payment_method, payment.type, user.id, req['companyUserRole'] as string | undefined, 'confirm');
-    return this.paymentsService.confirm(id, user.id);
+    if ((dto?.applications?.length || dto?.followup) && req['companyUserRole'] !== 'OWNER'
+      && !(await this.permissionContextBuilder.build(user.id)).can('payments.update')) {
+      throw new ForbiddenException('Necesitas permiso para actualizar pagos y administrar sus aplicaciones');
+    }
+    for (const row of dto?.applications ?? []) await this.documentAccess.assertAnyDocument(user.id, req['companyUserRole'] as string | undefined, row.document_id, 'read');
+    return this.assistance.confirmPayment(id, dto ?? {}, user.id);
   }
 
   @Post(':id/pay')
@@ -142,12 +158,6 @@ export class PaymentsController {
   // ADVANCE PAYMENTS
   // ═══════════════════════════════════════════
 
-  @Get('advance-available')
-  @RequirePermissions('payments.read')
-  findAdvanceAvailable(@Query('party_id') partyId?: string) {
-    return this.paymentsService.findAdvanceAvailable(partyId);
-  }
-
   @Post('from-opening-balance/:documentId')
   @RequirePermissions('payments.create', 'payments.update')
   createOpeningBalanceAdvance(
@@ -159,11 +169,14 @@ export class PaymentsController {
 
   @Post(':id/apply-advance')
   @RequirePermissions('payments.update')
-  applyAdvance(
+  async applyAdvance(
     @Param('id') id: string,
     @Body() dto: ApplyAdvanceDto,
     @CurrentUser() user: AuthUser,
+    @Req() req: Request,
   ) {
+    const ids = dto.applications?.map(row => row.document_id) ?? (dto.document_id ? [dto.document_id] : []);
+    for (const documentId of ids) await this.documentAccess.assertAnyDocument(user.id, req['companyUserRole'] as string | undefined, documentId, 'read');
     return this.paymentsService.applyAdvance(id, dto, user.id);
   }
 

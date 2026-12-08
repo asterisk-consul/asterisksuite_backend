@@ -1,5 +1,6 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService, type PrismaTransactionClient } from '@/prisma/prisma.service';
+import { findAdvanceDocuments, isAdvanceReserved } from '../erp/payments/advance-eligibility';
 
 export interface CreateAssignmentNotificationInput {
   tx: PrismaTransactionClient;
@@ -217,6 +218,7 @@ export class NotificationsService {
       data: { dismissed_until: null, read_at: null },
     });
     await this.removeResolvedCheckReminders(userId);
+    await this.removeResolvedAdvanceReminders(userId);
 
     const where = { recipient_user_id: userId, dismissed_until: null };
 
@@ -257,6 +259,31 @@ export class NotificationsService {
       unread_count: unreadCount,
       total_count: totalCount,
     };
+  }
+
+  private async removeResolvedAdvanceReminders(userId: string) {
+    const reminders = await this.prisma.user_notifications.findMany({ where: { recipient_user_id: userId, type: 'ADVANCE_REMINDER' },
+      select: { id: true, target_id: true }, take: 50, orderBy: { created_at: 'asc' } });
+    if (!reminders.length) return;
+    const ids = reminders.map(n => n.target_id).filter((id): id is string => Boolean(id));
+    const [payments, applications] = await Promise.all([
+      this.prisma.payments.findMany({ where: { id: { in: ids } }, include: { advance_followup: true } }),
+      this.prisma.payment_documents.groupBy({ by: ['payment_id'], where: { payment_id: { in: ids }, deleted_at: null }, _sum: { amount_applied: true } }),
+    ]);
+    const byId = new Map<string,(typeof payments)[number]>(payments.map(p => [p.id,p] as const));
+    const appliedById = new Map<string,number>(applications.map(a => [a.payment_id,Number(a._sum.amount_applied ?? 0)] as const));
+    const eligibility = new Map<string,boolean>(); // Acotado a los 50 avisos de esta consulta.
+    const remove: string[] = [];
+    for (const n of reminders) {
+      const p = n.target_id ? byId.get(n.target_id) : null;
+      if (!p || p.deleted_at || p.payment_mode !== 'ADVANCE' || !['CONFIRMED','PAID'].includes(p.status)
+        || !p.party_id || isAdvanceReserved(p.advance_followup)) { remove.push(n.id); continue; }
+      if (Number(p.amount) - (appliedById.get(p.id) ?? 0) <= 0.01) { remove.push(n.id); continue; }
+      const key = `${p.party_id}|${p.type}|${p.currency_code}|${p.exchange_rate ?? ''}`;
+      if (!eligibility.has(key)) eligibility.set(key, Boolean((await findAdvanceDocuments(this.prisma, p.party_id, p.type as 'PAYMENT' | 'COLLECTION', { limit: 1, payment: p })).length));
+      if (!eligibility.get(key)) remove.push(n.id);
+    }
+    if (remove.length) await this.prisma.user_notifications.deleteMany({ where: { id: { in: remove }, recipient_user_id: userId } });
   }
 
   private async removeResolvedCheckReminders(userId: string) {
