@@ -3,6 +3,7 @@ const money = (value: number) => Math.round((value + Number.EPSILON) * 100) / 10
 const DOCUMENT_ACCOUNT_ENTRY_REFERENCE_TYPES = [
   'document',
   'document_reversal',
+  'document_balance_adjustment',
   'order_invoice_replacement',
   'order_invoice_replacement_reversal',
 ];

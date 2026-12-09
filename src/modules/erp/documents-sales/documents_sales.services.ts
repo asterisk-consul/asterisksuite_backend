@@ -38,6 +38,7 @@ import {
   getSalesCreditNoteTotalsByInvoice,
   getSalesCreditNoteTotalsByOperation,
 } from '../documents/utils/credit-note-balance';
+import { getDocumentBalanceAdjustmentTotals } from '../current-accounts/document-balance-adjustments';
 
 import { getCurrentCompanyId } from '@/common/context/request-context.helpers';
 
@@ -240,7 +241,9 @@ export class DocumentsSalesService {
       ? await getSalesCreditNoteTotalsByOperation(this.prisma, [invoice.commercial_operation.id])
       : new Map<string, number>();
     const creditedAmount = directCredits.get(invoice.id) ?? 0;
-    const invoicePending = Math.max(0, Number(invoice.total) - Number(invoice.paid_amount) - creditedAmount);
+    const adjustmentTotals = await getDocumentBalanceAdjustmentTotals(this.prisma, [invoice.id]);
+    const adjustedAmount = adjustmentTotals.get(invoice.id) ?? 0;
+    const invoicePending = Math.max(0, Number(invoice.total) - Number(invoice.paid_amount) - creditedAmount - adjustedAmount);
     const operation = invoice.commercial_operation;
     const usesOperationBalance = operation && operation.payment_document_basis !== 'INVOICE';
     const operationPending = usesOperationBalance
@@ -255,6 +258,7 @@ export class DocumentsSalesService {
     return {
       ...invoice,
       credited_amount: creditedAmount,
+      adjusted_amount: adjustedAmount,
       pending_amount: usesOperationBalance ? Math.min(invoicePending, operationPending) : invoicePending,
     };
   }
@@ -2027,11 +2031,17 @@ export class DocumentsSalesService {
       getSalesCreditNoteTotalsByInvoice(this.prisma, invoiceIds),
       getSalesCreditNoteTotalsByOperation(this.prisma, operationIds),
     ]);
+    const adjustmentTotals = await getDocumentBalanceAdjustmentTotals(this.prisma, documents
+      .filter(document => ['INVOICE', 'OPENING_BALANCE', 'ORDER'].includes(document.document_types?.category ?? ''))
+      .map(document => document.id));
     documents = documents.map((document) => ({
       ...document,
       ...(document.document_types?.category === 'INVOICE' && document.document_types?.direction === 1
-        ? { credited_amount: invoiceCredits.get(document.id) ?? 0 }
+        ? {
+            credited_amount: invoiceCredits.get(document.id) ?? 0,
+          }
         : {}),
+      adjusted_amount: adjustmentTotals.get(document.id) ?? 0,
       ...(document.document_types?.category === 'ORDER' && document.commercial_operation
         ? {
             commercial_operation: {
@@ -2089,6 +2099,9 @@ export class DocumentsSalesService {
     });
 
     const invoiceCredits = await getSalesCreditNoteTotalsByInvoice(this.prisma, docs.map((doc: any) => doc.id));
+    const adjustmentTotals = await getDocumentBalanceAdjustmentTotals(this.prisma, docs
+      .filter(doc => ['INVOICE', 'OPENING_BALANCE', 'ORDER'].includes(doc.document_types?.category ?? ''))
+      .map(doc => doc.id));
     const operationIds = docs
       .map((doc: any) => doc.commercial_operation?.id)
       .filter((id: string | undefined): id is string => Boolean(id));
@@ -2098,8 +2111,8 @@ export class DocumentsSalesService {
       .filter((d) => d.status === STATUS_CONFIRMED || (d.document_types?.category === 'ORDER' && d.status === 5))
       .filter((d) => {
         const operation = d.commercial_operation;
-        if (!operation) return true;
         const category = d.document_types?.category;
+        if (!operation || category === 'OPENING_BALANCE') return true;
         if (operation.payment_document_basis === 'ORDER') return category === 'ORDER';
         if (operation.payment_document_basis === 'INVOICE') return category === 'INVOICE';
         // BOTH mantiene una única tarjeta representativa por operación. La OV
@@ -2108,13 +2121,14 @@ export class DocumentsSalesService {
       })
       .map((d) => {
         const operation = d.commercial_operation;
-        const usesOperationBalance = operation && operation.payment_document_basis !== 'INVOICE';
+        const usesOperationBalance = operation && d.document_types?.category === 'ORDER';
         const total = usesOperationBalance ? Number(operation.ordered_total) : Number(d.total);
         const paid = usesOperationBalance ? Number(operation.paid_total) : Number(d.paid_amount);
         const credited = usesOperationBalance
           ? operationCredits.get(operation.id) ?? 0
           : invoiceCredits.get(d.id) ?? 0;
-        const pending = Math.max(0, total - paid - credited);
+        const adjusted = adjustmentTotals.get(d.id) ?? 0;
+        const pending = Math.max(0, total - paid - credited - adjusted);
         return {
           id: d.id,
           number: d.number,
@@ -2122,6 +2136,7 @@ export class DocumentsSalesService {
           total,
           paid_amount: paid,
           credited_amount: credited,
+          adjusted_amount: adjusted,
           pending_amount: pending,
           currency_code: d.currency_code,
           exchange_rate: d.exchange_rate ? Number(d.exchange_rate) : null,
@@ -2248,6 +2263,10 @@ export class DocumentsSalesService {
       const invoiceCredits = await getSalesCreditNoteTotalsByInvoice(client, [doc.id]);
       doc.credited_amount = invoiceCredits.get(doc.id) ?? 0;
     }
+    if (['INVOICE', 'OPENING_BALANCE', 'ORDER'].includes(doc.document_types?.category ?? '')) {
+      const adjustmentTotals = await getDocumentBalanceAdjustmentTotals(client, [doc.id]);
+      doc.adjusted_amount = adjustmentTotals.get(doc.id) ?? 0;
+    }
     if (doc.commercial_operation_id) {
       const operationCredits = await getSalesCreditNoteTotalsByOperation(client, [doc.commercial_operation_id]);
       doc.commercial_operation = {
@@ -2327,6 +2346,7 @@ export class DocumentsSalesService {
         'total',
         'paid_amount',
         'credited_amount',
+        'adjusted_amount',
         'pending_amount',
         'converted_subtotal',
         'converted_tax_amount',

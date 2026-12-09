@@ -33,6 +33,7 @@ import { FiscalAuthorizationsService } from '../fiscal-authorizations/fiscal-aut
 import { getCancelledDocumentStatus, type DocumentStatusExclusion } from '../documents/types/document-statuses';
 import { assertCanTrashCancelledNote } from '../documents/utils/orphan-note-trash';
 import { getPurchaseCreditNoteTotalsByInvoice } from '../documents/utils/credit-note-balance';
+import { getDocumentBalanceAdjustmentTotals } from '../current-accounts/document-balance-adjustments';
 import {
   receiveInternationalRemitoFromTransit,
   registerInternationalPurchaseInTransit,
@@ -196,12 +197,15 @@ export class DocumentsPurchasesService {
     if (!invoice) throw new NotFoundException('Factura confirmada no encontrada');
     const creditsByInvoice = await getPurchaseCreditNoteTotalsByInvoice(this.prisma, [invoice.id]);
     const creditedAmount = creditsByInvoice.get(invoice.id) ?? 0;
-    const pendingAmount = Math.max(0, Number(invoice.total) - Number(invoice.paid_amount) - creditedAmount);
+    const adjustments = await getDocumentBalanceAdjustmentTotals(this.prisma, [invoice.id]);
+    const adjustedAmount = adjustments.get(invoice.id) ?? 0;
+    const pendingAmount = Math.max(0, Number(invoice.total) - Number(invoice.paid_amount) - creditedAmount - adjustedAmount);
 
     return {
       ...invoice,
       paid_amount: Number(invoice.paid_amount),
       credited_amount: creditedAmount,
+      adjusted_amount: adjustedAmount,
       pending_amount: pendingAmount,
     };
   }
@@ -1282,13 +1286,19 @@ export class DocumentsPurchasesService {
       .filter((document: any) => document.document_types?.category === 'INVOICE' && Number(document.document_types?.direction) === -1)
       .map((document: any) => document.id);
     const creditTotals = await getPurchaseCreditNoteTotalsByInvoice(this.prisma, invoiceIds);
+    const adjustmentTotals = await getDocumentBalanceAdjustmentTotals(this.prisma, rawDocuments
+      .filter(document => ['INVOICE', 'OPENING_BALANCE'].includes(document.document_types?.category ?? ''))
+      .map(document => document.id));
     let documents: any[] = rawDocuments.map((document: any) => {
-      if (document.document_types?.category !== 'INVOICE' || Number(document.document_types?.direction) !== -1) return document;
+      if (!['INVOICE', 'OPENING_BALANCE'].includes(document.document_types?.category ?? '')
+        || Number(document.document_types?.direction) !== -1) return document;
       const creditedAmount = creditTotals.get(document.id) ?? 0;
+      const adjustedAmount = adjustmentTotals.get(document.id) ?? 0;
       return {
         ...document,
         credited_amount: creditedAmount,
-        pending_amount: Math.max(0, Number(document.total) - Number(document.paid_amount) - creditedAmount),
+        adjusted_amount: adjustedAmount,
+        pending_amount: Math.max(0, Number(document.total) - Number(document.paid_amount) - creditedAmount - adjustedAmount),
       };
     });
 
@@ -1429,7 +1439,11 @@ export class DocumentsPurchasesService {
     if (doc.document_types?.category === 'INVOICE' && Number(doc.document_types?.direction) === -1) {
       const creditTotals = await getPurchaseCreditNoteTotalsByInvoice(this.prisma, [doc.id]);
       doc.credited_amount = creditTotals.get(doc.id) ?? 0;
-      doc.pending_amount = Math.max(0, Number(doc.total) - Number(doc.paid_amount) - doc.credited_amount);
+    }
+    if (['INVOICE', 'OPENING_BALANCE'].includes(doc.document_types?.category ?? '') && Number(doc.document_types?.direction) === -1) {
+      const adjustments = await getDocumentBalanceAdjustmentTotals(this.prisma, [doc.id]);
+      doc.adjusted_amount = adjustments.get(doc.id) ?? 0;
+      doc.pending_amount = Math.max(0, Number(doc.total) - Number(doc.paid_amount) - (doc.credited_amount ?? 0) - doc.adjusted_amount);
     }
 
     return doc;
@@ -1465,6 +1479,9 @@ export class DocumentsPurchasesService {
       .filter((document: any) => document.document_types?.category === 'INVOICE' && Number(document.document_types?.direction) === -1)
       .map((document: any) => document.id);
     const creditTotals = await getPurchaseCreditNoteTotalsByInvoice(this.prisma, invoiceIds);
+    const adjustmentTotals = await getDocumentBalanceAdjustmentTotals(this.prisma, docs
+      .filter(document => ['INVOICE', 'OPENING_BALANCE'].includes(document.document_types?.category ?? ''))
+      .map(document => document.id));
 
     return docs
       .map((d) => {
@@ -1473,7 +1490,8 @@ export class DocumentsPurchasesService {
         const credited = d.document_types?.category === 'INVOICE'
           ? creditTotals.get(d.id) ?? 0
           : 0;
-        const pending = Math.max(0, total - paid - credited);
+        const adjusted = adjustmentTotals.get(d.id) ?? 0;
+        const pending = Math.max(0, total - paid - credited - adjusted);
         return {
           id: d.id,
           number: d.number,
@@ -1481,6 +1499,7 @@ export class DocumentsPurchasesService {
           total,
           paid_amount: paid,
           credited_amount: credited,
+          adjusted_amount: adjusted,
           pending_amount: pending,
           currency_code: d.currency_code,
           exchange_rate: d.exchange_rate ? Number(d.exchange_rate) : null,

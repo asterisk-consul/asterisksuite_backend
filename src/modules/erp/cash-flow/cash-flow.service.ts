@@ -2,8 +2,9 @@ import { BadRequestException, Injectable } from '@nestjs/common';
 import { PrismaService } from '@/prisma/prisma.service';
 import { getCurrentCompanyId } from '@/common/context/request-context.helpers';
 import { PlatformModulesService } from '@/modules/core/platform-modules/platform-modules.service';
+import { CashFlowCommitmentsService, cashFlowDocumentPath, cashFlowToday } from './cash-flow-commitments.service';
 
-type CashFlowQuery = { from?: string; to?: string; userId?: string; companyRole?: string };
+type CashFlowQuery = { from?: string; to?: string; userId: string; companyRole?: string };
 type CashFlowEvent = {
   id: string; source_type: string; source_id: string | null; title: string; detail: string | null;
   party_name: string | null; date: string | null; direction: 'IN' | 'OUT'; amount: number;
@@ -14,7 +15,11 @@ const cents = (value: number) => Math.round((value + Number.EPSILON) * 100) / 10
 
 @Injectable()
 export class CashFlowService {
-  constructor(private readonly db: PrismaService, private readonly modules: PlatformModulesService) {}
+  constructor(
+    private readonly db: PrismaService,
+    private readonly modules: PlatformModulesService,
+    private readonly commitments: CashFlowCommitmentsService,
+  ) {}
   private get prisma() { return this.db.getClientForCurrentContext(); }
 
   private dateOnly(value: string | undefined, fallback: Date, name: string): Date {
@@ -26,8 +31,7 @@ export class CashFlowService {
   }
 
   async get(query: CashFlowQuery) {
-    const todayParts = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Argentina/Buenos_Aires', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date());
-    const today = `${todayParts.find(part => part.type === 'year')?.value}-${todayParts.find(part => part.type === 'month')?.value}-${todayParts.find(part => part.type === 'day')?.value}`;
+    const today = cashFlowToday();
     const todayDate = this.dateOnly(today, new Date(), 'Hoy');
     const fromDate = this.dateOnly(query.from, todayDate, 'Desde');
     const defaultTo = new Date(fromDate); defaultTo.setUTCDate(defaultTo.getUTCDate() + 89);
@@ -50,17 +54,13 @@ export class CashFlowService {
     if (cashRoles) cashWhere.id = { in: cashRoles.map((row: any) => row.cash_box_id) };
     const dateFilter = { gte: fromDate, lte: toDate };
 
-    const [banks, boxes, obligations, allLinkedObligations, checks, creditorInstallments, documents] = await Promise.all([
+    const [banks, boxes, obligations, checks, creditorInstallments, agendaDocuments] = await Promise.all([
       this.prisma.bank_accounts.findMany({ where: bankWhere, select: { id: true, name: true, bank_name: true, currency_code: true, balance: true }, take: 500 }),
       this.prisma.cash_boxes.findMany({ where: cashWhere, select: { id: true, name: true, balances: { where: { deleted_at: null }, select: { currency_code: true, balance: true }, take: 20 } }, take: 500 }),
       this.prisma.treasury_obligations.findMany({
         where: { deleted_at: null, status: { notIn: ['PAID', 'CANCELLED'] }, due_date: dateFilter },
         select: { id: true, party_id: true, description: true, due_date: true, amount: true, estimated_amount: true, currency_code: true, status: true, document_id: true },
         orderBy: { due_date: 'asc' }, take: 1000,
-      }),
-      this.prisma.treasury_obligations.findMany({
-        where: { deleted_at: null, status: { notIn: ['PAID', 'CANCELLED'] }, document_id: { not: null } },
-        select: { document_id: true }, take: 5000,
       }),
       this.prisma.checks.findMany({
         where: { deleted_at: null, status: { in: ['PENDING', 'CONFIRMED'] }, OR: [
@@ -101,11 +101,7 @@ export class CashFlowService {
           LIMIT 1000
         `
         : Promise.resolve([]),
-      this.prisma.documents.findMany({
-        where: { deleted_at: null, status: { in: [1, 2] }, total: { gt: 0 }, document_types: { direction: { in: [-1, 1] }, category: { in: ['INVOICE', 'OPENING_BALANCE'] } } },
-        select: { id: true, number: true, total: true, paid_amount: true, currency_code: true, document_types: { select: { direction: true, category: true, description: true } }, business_parties: { select: { name: true } } },
-        orderBy: { date: 'asc' }, take: 2000,
-      }),
+      this.commitments.getAgendaDocuments({ userId: query.userId, companyRole: query.companyRole }, from, to),
     ]);
 
     const obligationPartyIds = [...new Set(obligations.map((row: any) => row.party_id))];
@@ -139,21 +135,16 @@ export class CashFlowService {
           certainty: 'COMMITTED', href: `/erp/treasury/creditors/${installment.loan_id}` });
     }
 
-    const obligationDocumentIds = new Set(allLinkedObligations.map((row: any) => row.document_id).filter(Boolean));
-    let undatedCount = 0;
-    for (const doc of documents) {
-      if (obligationDocumentIds.has(doc.id)) continue;
-      const total = Number(doc.total);
-      const paid = Math.max(0, Number(doc.paid_amount ?? 0));
-      const pending = cents(Math.max(0, total - paid));
-      if (pending <= 0) continue;
-      undatedCount++;
-      const isReceivable = doc.document_types.direction === 1;
-      events.push({ id: `document:${doc.id}`, source_type: 'OPEN_DOCUMENT', source_id: doc.id,
-        title: `${doc.document_types.description} #${doc.number}`, detail: 'Saldo pendiente · falta fecha de vencimiento',
-        party_name: doc.business_parties?.name ?? null, date: null, direction: isReceivable ? 'IN' : 'OUT', amount: pending,
-        currency_code: doc.currency_code || 'ARS', certainty: 'UNDATED',
-        href: isReceivable ? `/erp/sales/${doc.id}` : `/erp/purchases/purchases-documents/${doc.id}` });
+    for (const doc of agendaDocuments.documents) {
+      events.push({
+        id: `document:${doc.id}`, source_type: 'OPEN_DOCUMENT', source_id: doc.id,
+        title: `${doc.description} #${doc.number}`,
+        detail: doc.date ? 'Fecha de compromiso de la agenda' : 'Saldo pendiente',
+        party_name: doc.party_name, date: doc.date, direction: doc.direction === 1 ? 'IN' : 'OUT',
+        amount: Number(doc.pending), currency_code: doc.currency_code || 'ARS',
+        certainty: doc.date ? 'ESTIMATED' : 'UNDATED',
+        href: cashFlowDocumentPath(doc.id, doc.direction, doc.category),
+      });
     }
 
     const openingByCurrency: Record<string, number> = {};
@@ -192,6 +183,6 @@ export class CashFlowService {
     }
 
     return { period: { from, to }, accounts, totals, daily, events: events.sort((a, b) => (a.date ?? '9999-12-31').localeCompare(b.date ?? '9999-12-31')),
-      limits: { undated_open_documents: undatedCount, max_period_days: 366, limited_sources: banks.length >= 500 || boxes.length >= 500 || obligations.length >= 1000 || allLinkedObligations.length >= 5000 || checks.length >= 1000 || creditorInstallments.length >= 1000 || documents.length >= 2000 } };
+      limits: { undated_open_documents: agendaDocuments.undatedCount, max_period_days: 366, limited_sources: banks.length >= 500 || boxes.length >= 500 || obligations.length >= 1000 || checks.length >= 1000 || creditorInstallments.length >= 1000 || agendaDocuments.limited } };
   }
 }

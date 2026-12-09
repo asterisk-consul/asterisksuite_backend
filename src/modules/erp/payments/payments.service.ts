@@ -13,6 +13,7 @@ import type { ConfirmationHooks } from '@/common/types/confirmation-hooks';
 import { isAdvanceReserved } from './advance-eligibility';
 import { recalculateBankAccountLedger } from '../bank-accounts/bank-account-ledger';
 import { recalculateCurrentAccountLedger } from '../current-accounts/current-account-ledger';
+import { getDocumentBalanceAdjustmentTotals } from '../current-accounts/document-balance-adjustments';
 import { BankMovementsService } from '../bank-movements/bank-movements.service';
 import { CashBoxesService } from '@/modules/logistica/cash-boxes/cash-boxes.service';
 import { CreditCardsService } from '../credit-cards/credit-cards.service';
@@ -281,6 +282,7 @@ export class PaymentsService {
       getSalesCreditNoteTotalsByInvoice(tx, salesInvoiceIds),
       getPurchaseCreditNoteTotalsByInvoice(tx, purchaseInvoiceIds),
     ]);
+    const documentAdjustments = await getDocumentBalanceAdjustmentTotals(tx, documentIds);
 
     for (const application of applications) {
       const document: any = documentsById.get(application.document_id);
@@ -290,7 +292,8 @@ export class PaymentsService {
       const appliedDelta = Number((nextApplied - oldApplied).toFixed(2));
       const nextPaid = Number((Number(document.paid_amount) + appliedDelta).toFixed(2));
       const creditTotal = salesCredits.get(document.id) ?? purchaseCredits.get(document.id) ?? 0;
-      const maximumPaid = Math.max(0, Number((Number(document.total) - creditTotal).toFixed(2)));
+      const maximumPaid = Math.max(0, Number((Number(document.total) - creditTotal
+        - (documentAdjustments.get(document.id) ?? 0)).toFixed(2)));
       if (nextPaid > maximumPaid + 0.01 && nextPaid > Number(document.paid_amount) + 0.01) {
         throw new BadRequestException(`La nueva cotización haría que el importe aplicado al comprobante #${document.number} supere su total pendiente`);
       }
@@ -953,6 +956,9 @@ export class PaymentsService {
     const documentCredits = payment.type === 'COLLECTION'
       ? await getSalesCreditNoteTotalsByInvoice(this.prisma, documentIds)
       : await getPurchaseCreditNoteTotalsByInvoice(this.prisma, documentIds);
+    const documentAdjustments = await getDocumentBalanceAdjustmentTotals(this.prisma, documentIds);
+    const applicationsByOperation = new Map<string, number>();
+    let operationCredits = new Map<string, number>();
     const confirmationRate = await this.resolvePaymentExchangeRate(
       payment.currency_code,
       paymentDocs.map((document: any) => document.document_id),
@@ -1005,7 +1011,8 @@ export class PaymentsService {
         }
         const pending = document.total.toNumber()
           - document.paid_amount.toNumber()
-          - (documentCredits.get(document.id) ?? 0);
+          - (documentCredits.get(document.id) ?? 0)
+          - (documentAdjustments.get(document.id) ?? 0);
         if (pending <= 0) {
           throw new BadRequestException(`El documento ${document.number} ya está saldado`);
         }
@@ -1036,7 +1043,6 @@ export class PaymentsService {
         : [];
       const operationById = new Map<string, (typeof operations)[number]>(operations.map((operation) => [operation.id, operation]));
       const linkedDocById = new Map<string, (typeof linkedDocs)[number]>(linkedDocs.map((doc) => [doc.id, doc]));
-      const applicationsByOperation = new Map<string, number>();
       for (const pd of paymentDocs) {
         const operationId = linkedDocById.get(pd.document_id)?.commercial_operation_id;
         if (!operationId) continue;
@@ -1053,7 +1059,7 @@ export class PaymentsService {
           (applicationsByOperation.get(operationId) ?? 0) + amountInOperationCurrency,
         );
       }
-      const operationCredits = await getSalesCreditNoteTotalsByOperation(this.prisma, operationIds);
+      operationCredits = await getSalesCreditNoteTotalsByOperation(this.prisma, operationIds);
       for (const [operationId, newAmount] of applicationsByOperation) {
         const operation = await this.commercialFlow.refresh(operationId);
         if (operation
@@ -1161,6 +1167,27 @@ export class PaymentsService {
       }
       await hooks?.before?.(tx);
       await assertCreditorPaymentConfirmation(tx, payment);
+      if (documentIds.length && payment.party_id) {
+        await tx.$queryRaw`SELECT id FROM tenant.current_accounts WHERE party_id = ${payment.party_id}::uuid AND deleted_at IS NULL FOR UPDATE`;
+      }
+      for (const documentId of [...new Set(documentIds)].sort()) {
+        await tx.$queryRaw`SELECT id FROM tenant.documents WHERE id = ${documentId}::uuid FOR UPDATE`;
+      }
+      const activeAdjustments = await getDocumentBalanceAdjustmentTotals(tx, documentIds);
+      if (applicationsByOperation.size) {
+        const operations = await tx.commercial_operations.findMany({
+          where: { id: { in: [...applicationsByOperation.keys()] }, payment_document_basis: { in: ['ORDER', 'BOTH'] } },
+          select: { id: true, root_document_id: true, ordered_total: true, paid_total: true },
+        });
+        const orderAdjustments = await getDocumentBalanceAdjustmentTotals(tx, operations.map(operation => operation.root_document_id));
+        for (const operation of operations) {
+          const adjustment = orderAdjustments.get(operation.root_document_id) ?? 0;
+          if (adjustment > 0 && Number(operation.paid_total) + (operationCredits.get(operation.id) ?? 0)
+            + adjustment + (applicationsByOperation.get(operation.id) ?? 0) > Number(operation.ordered_total) + 0.01) {
+            throw new BadRequestException('El ajuste de la OV cambió el saldo de la operación. Revisá el importe aplicado.');
+          }
+        }
+      }
       // Apply to documents
       for (const pd of paymentDocs) {
         const doc = await tx.documents.findUnique({
@@ -1181,6 +1208,14 @@ export class PaymentsService {
         });
         if (!doc) throw new NotFoundException(`Documento ${pd.document_id} no encontrado`);
         const amountInDocumentCurrency = this.paymentAmountInDocumentCurrency(pd.amount_applied.toNumber(), payment, doc);
+        const adjustment = activeAdjustments.get(doc.id) ?? 0;
+        if (adjustment > 0) {
+          const pending = Number((Number(doc.total) - Number(doc.paid_amount)
+            - (documentCredits.get(doc.id) ?? 0) - adjustment).toFixed(2));
+          if (pending <= 0 || amountInDocumentCurrency > pending) {
+            throw new BadRequestException(`El ajuste del comprobante #${doc.number} cambió su pendiente. Revisá el importe aplicado.`);
+          }
+        }
         const documentExchangeRate = doc.exchange_rate == null ? null : Number(doc.exchange_rate);
         const convertedPaidIncrement = doc.currency_code?.toUpperCase() === 'ARS'
           ? amountInDocumentCurrency
@@ -4154,14 +4189,29 @@ export class PaymentsService {
       const payment = await tx.payments.findUnique({ where: { id: paymentId } });
       if (!payment || payment.deleted_at) throw new NotFoundException('Pago no encontrado');
       if (payment.status !== 'CONFIRMED' && payment.status !== 'PAID') {
-        throw new BadRequestException('Solo se pueden aplicar anticipos a pagos confirmados o pagados');
+        throw new BadRequestException('Solo se pueden asociar documentos a pagos confirmados o pagados');
       }
-      if (payment.payment_mode !== 'ADVANCE') {
-        throw new BadRequestException('Este pago no es un anticipo');
+      const isAdvance = payment.payment_mode === 'ADVANCE';
+      const isUnassignedNormalPayment = payment.payment_mode === 'NORMAL' && !payment.source_document_id;
+      if (!isAdvance && !isUnassignedNormalPayment) {
+        throw new BadRequestException('Este movimiento no tiene un saldo disponible para asociar');
       }
-      const followup = await tx.payment_advance_followups?.findUnique({ where: { payment_id: paymentId } });
-      if (isAdvanceReserved(followup)) {
+      if (isUnassignedNormalPayment) {
+        const existingApplications = await tx.payment_documents.count({ where: { payment_id: paymentId, deleted_at: null } });
+        if (existingApplications > 0) {
+          throw new BadRequestException('Este pago ya tiene documentos asociados; la asociación asistida solo está disponible cuando no tiene ninguno');
+        }
+        const activeWithholdings = await tx.withholdings.count({ where: { payment_id: paymentId, deleted_at: null } });
+        if (activeWithholdings > 0) {
+          throw new BadRequestException('Este pago tiene retenciones y no se puede calcular automáticamente el saldo disponible para asociar');
+        }
+      }
+      const followup = isAdvance ? await tx.payment_advance_followups?.findUnique({ where: { payment_id: paymentId } }) : null;
+      if (isAdvance && isAdvanceReserved(followup)) {
         throw new BadRequestException('El anticipo esta reservado o en revision. Habilitalo como disponible antes de aplicarlo');
+      }
+      if (payment.party_id) {
+        await tx.$queryRaw`SELECT id FROM tenant.current_accounts WHERE party_id = ${payment.party_id}::uuid AND deleted_at IS NULL FOR UPDATE`;
       }
       if (payment.source_document_id) {
         await tx.$queryRaw`SELECT id FROM tenant.documents WHERE id = ${payment.source_document_id}::uuid FOR UPDATE`;
@@ -4233,6 +4283,7 @@ export class PaymentsService {
           ? await getSalesCreditNoteTotalsByInvoice(tx, invoiceIds)
           : await getPurchaseCreditNoteTotalsByInvoice(tx, invoiceIds)
         : new Map<string, number>();
+      const documentAdjustments = await getDocumentBalanceAdjustmentTotals(tx, documents.map(document => document.id));
 
       const paymentCurrency = payment.currency_code?.toUpperCase();
       const plans: Array<{
@@ -4286,7 +4337,8 @@ export class PaymentsService {
         const credited = isOrder
           ? operationCredits.get(operation!.id) ?? 0
           : category === 'INVOICE' ? invoiceCredits.get(document.id) ?? 0 : 0;
-        const documentPending = Math.max(0, total - paid - credited);
+        const adjusted = documentAdjustments.get(document.id) ?? 0;
+        const documentPending = Math.max(0, total - paid - credited - adjusted);
         if (documentPending <= 0.01) throw new BadRequestException('Uno de los documentos seleccionados ya está saldado');
 
         const documentCurrency = (document.currency_code ?? payment.currency_code)?.toUpperCase();
@@ -4331,9 +4383,9 @@ export class PaymentsService {
         );
       }
 
-      // Compatibilidad con anticipos anteriores: si todavía no tienen el
-      // movimiento de saldo disponible, se registra solo la parte no aplicada.
-      await this.syncAdvanceCurrentAccountEntry(tx, payment, userId, available);
+      // Los anticipos mantienen un movimiento por su saldo disponible. Un pago
+      // normal ya impactó la cuenta corriente y los fondos al confirmarse.
+      if (isAdvance) await this.syncAdvanceCurrentAccountEntry(tx, payment, userId, available);
 
       for (const plan of plans) {
         const { document, category, requestedAmount, amountInDocumentCurrency } = plan;
@@ -4376,7 +4428,7 @@ export class PaymentsService {
           },
         });
 
-        if (payment.party_id && !payment.source_document_id) {
+        if (isAdvance && payment.party_id && !payment.source_document_id) {
           const documentLabel = category === 'OPENING_BALANCE'
             ? 'saldo inicial'
             : category === 'ORDER' ? 'orden de venta' : 'factura';
@@ -4407,8 +4459,8 @@ export class PaymentsService {
       // La imputación ya genera su movimiento de cobro/pago. Reducimos en la
       // misma proporción el crédito disponible del anticipo para no duplicar
       // el efecto sobre la cuenta corriente.
-      await this.syncAdvanceCurrentAccountEntry(tx, payment, userId, available - requestedTotal);
-      if (available - requestedTotal <= 0.01) {
+      if (isAdvance) await this.syncAdvanceCurrentAccountEntry(tx, payment, userId, available - requestedTotal);
+      if (isAdvance && available - requestedTotal <= 0.01) {
         await tx.user_notifications?.deleteMany({ where: { type: 'ADVANCE_REMINDER', target_id: paymentId } });
         await tx.payment_advance_followups?.updateMany({ where: { payment_id: paymentId }, data: { eligible_since: null } });
       }
@@ -4446,8 +4498,15 @@ export class PaymentsService {
       if (payment.status !== 'CONFIRMED' && payment.status !== 'PAID') {
         throw new BadRequestException('Solo se pueden modificar aplicaciones de pagos confirmados o pagados');
       }
-      if (payment.payment_mode !== 'ADVANCE') {
-        throw new BadRequestException('Este pago no es un anticipo');
+      const isAdvance = payment.payment_mode === 'ADVANCE';
+      if (!isAdvance && (payment.payment_mode !== 'NORMAL' || payment.source_document_id)) {
+        throw new BadRequestException('Este movimiento no tiene aplicaciones modificables');
+      }
+      if (!isAdvance) {
+        const activeWithholdings = await tx.withholdings.count({ where: { payment_id: paymentId, deleted_at: null } });
+        if (activeWithholdings > 0) {
+          throw new BadRequestException('No se pueden modificar las asociaciones de un pago con retenciones');
+        }
       }
       await tx.$queryRaw`SELECT id FROM tenant.documents WHERE id = ${documentId}::uuid FOR UPDATE`;
       const link = await tx.payment_documents.findFirst({
@@ -4506,7 +4565,7 @@ export class PaymentsService {
         where: { id: link.id },
       });
 
-      let applicationEntries = payment.source_document_id ? [] : await tx.current_account_entries.findMany({
+      let applicationEntries = !isAdvance || payment.source_document_id ? [] : await tx.current_account_entries.findMany({
         where: {
           payment_id: paymentId,
           reference_type: { in: ['payment_advance_application', 'exchange_difference'] },
@@ -4514,13 +4573,13 @@ export class PaymentsService {
           deleted_at: null,
         },
       });
-      if (!payment.source_document_id && !applicationEntries.length && linkedDocumentsCount === 1) {
+      if (isAdvance && !payment.source_document_id && !applicationEntries.length && linkedDocumentsCount === 1) {
         // Compatibilidad con anticipos aplicados antes de registrar cada
         // imputación en una entrada de cuenta corriente identificable.
         applicationEntries = await tx.current_account_entries.findMany({
           where: { payment_id: paymentId, reference_type: 'payment', deleted_at: null },
         });
-      } else if (!payment.source_document_id && !applicationEntries.length && linkedDocumentsCount > 1) {
+      } else if (isAdvance && !payment.source_document_id && !applicationEntries.length && linkedDocumentsCount > 1) {
         const legacyEntries = await tx.current_account_entries.count({
           where: { payment_id: paymentId, reference_type: 'payment', deleted_at: null },
         });
@@ -4561,7 +4620,7 @@ export class PaymentsService {
           0,
           payment.amount.toNumber() - (appliedAfterRemoval._sum.amount_applied?.toNumber() ?? 0),
         );
-        await this.syncAdvanceCurrentAccountEntry(tx, payment, userId, availableAfterRemoval);
+        if (isAdvance) await this.syncAdvanceCurrentAccountEntry(tx, payment, userId, availableAfterRemoval);
       }
 
       if (payment.type === 'COLLECTION' && document.commercial_operation_id) {

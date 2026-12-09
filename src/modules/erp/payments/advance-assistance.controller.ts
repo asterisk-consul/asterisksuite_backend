@@ -14,6 +14,7 @@ class AdvanceContextQuery {
   @IsUUID() party_id!: string;
   @IsIn(['PAYMENT','COLLECTION']) type!: 'PAYMENT' | 'COLLECTION';
   @IsOptional() @IsUUID() document_id?: string;
+  @IsOptional() @IsIn(['true','false']) include_unassigned?: string;
 }
 @UseGuards(JwtAuthGuard)
 @Controller('erp/advance-assistance')
@@ -27,7 +28,7 @@ export class AdvanceAssistanceController {
     const role = req['companyUserRole'] as string | undefined;
     if (query.document_id) await this.access.assertDocument(user.id, role, scope, query.document_id, 'read');
     const categories = await this.access.allowedCategories(user.id, role, scope, 'read');
-    return this.service.context(query.party_id, query.type, query.document_id, categories);
+    return this.service.context(query.party_id, query.type, query.document_id, categories, query.include_unassigned === 'true');
   }
 
   @Patch('payments/:id/followup') @RequirePermissions('payments.update')

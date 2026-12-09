@@ -44,7 +44,10 @@ describe('confirmación de pagos con cotización propia', () => {
       },
       treasury_obligations: { findMany: jest.fn().mockResolvedValue([]), updateMany: jest.fn().mockResolvedValue({ count: 0 }) },
       withholdings: { findMany: jest.fn().mockResolvedValue([]) },
-      current_account_entries: { findFirst: jest.fn().mockResolvedValue({ id: 'invoice-entry' }) },
+      current_account_entries: {
+        findFirst: jest.fn().mockResolvedValue({ id: 'invoice-entry' }),
+        groupBy: jest.fn().mockResolvedValue([]),
+      },
       payments: { findUnique: jest.fn().mockResolvedValue(payment), update: jest.fn().mockResolvedValue({ ...payment, status: 'CONFIRMED' }) },
       $queryRaw: jest.fn().mockResolvedValue([]),
     };

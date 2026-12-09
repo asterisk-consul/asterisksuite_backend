@@ -95,6 +95,11 @@ export class DocumentAccessService {
       .map(([category]) => category);
   }
 
+  async canViewOrderAmounts(userId: string, companyRole?: string) {
+    return companyRole === 'OWNER' || companyRole === 'ADMIN'
+      || (await this.contexts.build(userId)).can('sales.orders.view_amounts');
+  }
+
   async getBusinessPartyAccess(userId: string, companyRole?: string): Promise<BusinessPartyAccess> {
     if (companyRole === 'OWNER' || companyRole === 'ADMIN') {
       return { read: 'all', create: 'all', update: 'all', delete: 'all', canImport: true };

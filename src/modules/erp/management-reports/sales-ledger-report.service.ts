@@ -211,7 +211,7 @@ export class SalesLedgerReportService {
         balance: 'Saldo actual = total de OV o factura menos todos los cobros aplicados y notas de crédito confirmadas; mínimo cero.',
         currencies: 'Venta y saldo se expresan en la moneda de la OV; cada cobro y factura conserva su moneda en el detalle. El cobrado se convierte a la moneda de la OV con la cotización guardada.',
         commission_base: dto.apply_commissionable_products === true
-          ? 'Sólo se consideran renglones marcados como comisionables. Documentos sin snapshots conservan su base histórica (total menos IVA registrado).'
+          ? 'Los renglones con snapshot usan la marca guardada al emitir; los renglones históricos sin snapshot usan la marca actual del producto y su base neta por línea.'
           : 'Se consideran todos los renglones y se excluye el IVA guardado. La marca de producto no modifica esta vista.',
       },
       page,
@@ -285,7 +285,9 @@ export class SalesLedgerReportService {
       Cantidad: Number(product.quantity),
       'Precio unitario': Number(product.unit_price),
       'Importe de renglón': Number(product.line_amount),
-      Comisionable: product.commissionable_snapshot === null ? 'Histórico' : product.commissionable_snapshot ? 'Sí' : 'No',
+      Comisionable: product.commissionable_snapshot === null
+        ? product.commissionable_for_report === null ? 'Histórico' : product.commissionable_for_report ? 'Sí · marca actual' : 'No · marca actual'
+        : product.commissionable_snapshot ? 'Sí · snapshot' : 'No · snapshot',
       'Base de comisión': product.commission_base_amount === null
         ? ''
         : dto.apply_commissionable_products === true && product.commissionable_snapshot === false
@@ -641,7 +643,7 @@ export class SalesLedgerReportService {
               where: { deleted_at: null },
               select: { tax_amount: true, taxes: { select: { tax_type: true } } },
             },
-            products: { select: { name: true, sku: true } },
+            products: { select: { name: true, sku: true, is_commissionable: true } },
             product_variants: { select: { name: true } },
           },
         },
@@ -815,12 +817,28 @@ export class SalesLedgerReportService {
         (item: any) => item.commissionable_snapshot !== null && item.commissionable_snapshot !== undefined
           && item.commission_base_amount !== null && item.commission_base_amount !== undefined,
       );
+      const isCommissionableForReport = (item: any) => item.commissionable_snapshot === null || item.commissionable_snapshot === undefined
+        ? item.products ? item.products.is_commissionable !== false : true
+        : Boolean(item.commissionable_snapshot);
       let commissionBaseAmount: number;
-      if (itemsHaveCommissionSnapshots) {
-        const netCommissionableItems = root.document_items.reduce(
-          (sum: number, item: any) => (!applyCommissionableProducts || item.commissionable_snapshot)
-            ? sum + Number(item.commission_base_amount)
+      if (applyCommissionableProducts && root.document_items.length > 0) {
+        // Los snapshots explícitos preservan el criterio de la operación. En renglones
+        // históricos sin snapshot, usamos la marca actual del producto para poder filtrarlos.
+        const commissionableItemsBase = root.document_items.reduce(
+          (sum: number, item: any) => isCommissionableForReport(item)
+            ? sum + Number(item.commission_base_amount ?? item.price ?? 0)
             : sum,
+          0,
+        );
+        commissionBaseAmount = this.convertCurrency(
+          commissionableItemsBase,
+          (root.currency_code || currencyCode).toUpperCase(),
+          currencyCode,
+          root.exchange_rate,
+        );
+      } else if (itemsHaveCommissionSnapshots) {
+        const netCommissionableItems = root.document_items.reduce(
+          (sum: number, item: any) => sum + Number(item.commission_base_amount),
           0,
         );
         commissionBaseAmount = this.convertCurrency(
@@ -863,7 +881,9 @@ export class SalesLedgerReportService {
         .sort((left: any, right: any) => left.date.localeCompare(right.date) || left.number - right.number);
       const seller = root.orden_venta_doc?.seller_partner ?? root.orden_venta_doc?.seller;
       const sellerName = seller ? `${seller.first_name ?? ''} ${seller.last_name ?? ''}`.trim() : '';
-      const products = root.document_items.map((item: any) => ({
+      const products = root.document_items
+        .filter((item: any) => !applyCommissionableProducts || isCommissionableForReport(item))
+        .map((item: any) => ({
         id: item.id,
         name: item.products?.name ?? 'Artículo sin producto',
         variant: item.product_variants?.name ?? null,
@@ -874,8 +894,11 @@ export class SalesLedgerReportService {
         commissionable_snapshot: item.commissionable_snapshot === null || item.commissionable_snapshot === undefined
           ? null
           : Boolean(item.commissionable_snapshot),
+        commissionable_for_report: item.commissionable_snapshot === null || item.commissionable_snapshot === undefined
+          ? item.products ? item.products.is_commissionable !== false : null
+          : Boolean(item.commissionable_snapshot),
         commission_base_amount: item.commission_base_amount === null || item.commission_base_amount === undefined
-          ? null
+          ? item.price === null || item.price === undefined ? null : Number(item.price)
           : Number(item.commission_base_amount),
         currency_code: (item.currency_code || root.currency_code || 'ARS').toUpperCase(),
       }));

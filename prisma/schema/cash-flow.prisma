@@ -1,0 +1,11 @@
+model cash_flow_document_commitments {
+  document_id     String    @id @db.Uuid
+  commitment_date DateTime? @db.Date
+  remind           Boolean   @default(true)
+  updated_at       DateTime  @default(now()) @db.Timestamp(6)
+  updated_by       String    @db.Uuid
+  document         documents @relation(fields: [document_id], references: [id], onDelete: Cascade)
+
+  @@index([commitment_date])
+  @@schema("tenant")
+}

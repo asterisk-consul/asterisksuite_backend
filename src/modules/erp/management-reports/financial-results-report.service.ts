@@ -8,12 +8,13 @@ import type {
   FinancialResultsMetric,
   FinancialResultsSummaryDto,
 } from './dto/financial-results-report.dto';
+import { getDocumentBalanceAdjustmentTotals } from '../current-accounts/document-balance-adjustments';
 
 type MoneyByCurrency = Record<string, string>;
 type CountByCurrency = Record<string, number>;
 type FinancialResultsMetricKey = FinancialResultsMetric | 'sales_order_paid';
 type Metrics = Record<FinancialResultsMetricKey, MoneyByCurrency>;
-type CountKey = FinancialResultsMetric | 'orders_paid_full' | 'orders_paid_partial' | 'orders_unpaid' | 'purchase_invoices_paid_full' | 'purchase_invoices_paid_partial' | 'purchase_invoices_unpaid';
+type CountKey = FinancialResultsMetric | 'orders_paid_full' | 'orders_paid_partial' | 'orders_unpaid' | 'purchase_invoices_paid_full' | 'purchase_invoices_paid_partial' | 'purchase_invoices_unpaid' | 'purchase_invoices_settled_by_adjustment';
 type Counts = Record<CountKey, CountByCurrency>;
 
 type CompanyMembership = {
@@ -78,8 +79,9 @@ type DetailEntry = {
   amount: string;
   document_total_amount: string;
   paid_amount: string | null;
+  adjusted_amount: string | null;
   pending_amount: string | null;
-  payment_state: 'UNPAID' | 'PARTIAL' | 'PAID' | null;
+  payment_state: 'UNPAID' | 'PARTIAL' | 'PAID' | 'SETTLED_BY_ADJUSTMENT' | null;
   item_count: number;
   expandable: boolean;
 };
@@ -128,11 +130,11 @@ const DOCUMENT_DETAIL_SELECT = {
 type DocumentDetailRecord = Prisma.documentsGetPayload<{ select: typeof DOCUMENT_DETAIL_SELECT }>;
 
 const EMPTY_COUNTS = () => Object.fromEntries(
-  ['sales_confirmed', 'purchase_invoices', 'purchase_invoices_paid', 'purchase_invoice_payments', 'purchase_invoices_pending', 'payments', 'invoice_payment_outflows', 'non_invoice_payments', 'expenses', 'other_outflows', 'non_invoice_outflows', 'outflows', 'collections', 'pending_orders', 'opening_balance_receivable', 'orders_paid_full', 'orders_paid_partial', 'orders_unpaid', 'purchase_invoices_paid_full', 'purchase_invoices_paid_partial', 'purchase_invoices_unpaid']
+  ['sales_confirmed', 'purchase_invoices', 'purchase_invoices_paid', 'purchase_invoices_adjusted', 'purchase_invoice_payments', 'purchase_invoices_pending', 'payments', 'invoice_payment_outflows', 'non_invoice_payments', 'expenses', 'other_outflows', 'non_invoice_outflows', 'outflows', 'collections', 'pending_orders', 'opening_balance_receivable', 'orders_paid_full', 'orders_paid_partial', 'orders_unpaid', 'purchase_invoices_paid_full', 'purchase_invoices_paid_partial', 'purchase_invoices_unpaid', 'purchase_invoices_settled_by_adjustment']
     .map(key => [key, {}]),
 ) as Counts;
 const EMPTY_METRICS = () => Object.fromEntries(
-  ['sales_confirmed', 'sales_order_paid', 'purchase_invoices', 'purchase_invoice_payments', 'purchase_invoices_paid', 'purchase_invoices_pending', 'payments', 'invoice_payment_outflows', 'non_invoice_payments', 'expenses', 'other_outflows', 'non_invoice_outflows', 'outflows', 'collections', 'pending_orders', 'opening_balance_receivable']
+  ['sales_confirmed', 'sales_order_paid', 'purchase_invoices', 'purchase_invoice_payments', 'purchase_invoices_paid', 'purchase_invoices_adjusted', 'purchase_invoices_pending', 'payments', 'invoice_payment_outflows', 'non_invoice_payments', 'expenses', 'other_outflows', 'non_invoice_outflows', 'outflows', 'collections', 'pending_orders', 'opening_balance_receivable']
     .map(key => [key, {}]),
 ) as Metrics;
 
@@ -165,8 +167,9 @@ export class FinancialResultsReportService {
         sales_confirmed: `Solo OV en los estados seleccionados (${(dto.ov_statuses ?? [1, 2, 3, 4, 5, 6, 7]).join(', ')}), por fecha de la orden. Las facturas asociadas no se suman ni se descuentan de este importe; cobrado y saldo reflejan el acumulado actual.`,
         purchase_invoices: 'Total de facturas de compra confirmadas (estado 2), por fecha del comprobante. El importe facturado se desglosa entre paid_amount acumulado actual y saldo pendiente actual, ambos en moneda de factura.',
         purchase_invoices_paid: 'Importe pagado aplicado actualmente a facturas de compra confirmadas cuya fecha está en el período. Incluye facturas con pago parcial y se expresa en moneda de factura; no es un movimiento de caja del período.',
+        purchase_invoices_adjusted: 'Diferencias residuales cerradas mediante ajustes vinculados a facturas de compra del período. No son pagos ni egresos de caja.',
         purchase_invoice_payments: 'Aplicaciones de pagos PAID a facturas de compra confirmadas, por fecha efectiva del pago. El importe se expresa en la moneda del pago y no se convierte ni se mezcla.',
-        purchase_invoices_pending: 'Saldo pendiente actual de las facturas de compra confirmadas del período: total menos paid_amount, sin permitir saldos negativos.',
+        purchase_invoices_pending: 'Saldo pendiente actual de las facturas de compra confirmadas del período: total menos pagos aplicados y ajustes de diferencia, sin permitir saldos negativos.',
         payments: 'Movimientos pagados de tipo PAYMENT, por fecha efectiva del movimiento; incluye los pagos vinculados a facturas.',
         invoice_payment_outflows: 'Movimientos PAYMENT completos asociados a una factura de compra confirmada. Se expresan en la moneda del movimiento.',
         non_invoice_payments: 'Movimientos PAYMENT que no están asociados a una factura de compra confirmada.',
@@ -175,8 +178,8 @@ export class FinancialResultsReportService {
         non_invoice_outflows: 'Pagos sin factura asociada, gastos directos y vales u obligaciones sin movimiento PAYMENT. No incluye movimientos PAYMENT aplicados a facturas.',
         outflows: 'Salidas efectivas del período: todos los PAYMENT, EXPENSE, vales de empleados y obligaciones pagadas sin PAYMENT asociado. Los pagos de facturas son parte de este total.',
         collections: 'Cobros pagados (COLLECTION), presentados en una sección independiente.',
-        pending_orders: 'Saldo positivo de las OV aprobadas y posteriores: total menos importe cobrado aplicado.',
-        opening_balance_receivable: 'Saldos iniciales positivos de clientes, cargados hasta la fecha Hasta y aún pendientes al momento de consultar; se muestran por separado de las OV.',
+        pending_orders: 'Saldo positivo de las OV aprobadas y posteriores, después de descontar cobros aplicados y ajustes vinculados.',
+        opening_balance_receivable: 'Saldos iniciales positivos de clientes cargados hasta la fecha Hasta, netos de cobros y ajustes vinculados. Se muestran por separado de las OV.',
       },
       companies,
       totals,
@@ -221,7 +224,9 @@ export class FinancialResultsReportService {
 
       const total = new Prisma.Decimal(document.total ?? 0);
       const paid = this.appliedAmount(total, document.paid_amount);
-      const pending = Prisma.Decimal.max(total.minus(paid), new Prisma.Decimal(0));
+      const adjustmentTotals = await getDocumentBalanceAdjustmentTotals(client, [document.id]);
+      const adjusted = Prisma.Decimal.min(total.minus(paid), new Prisma.Decimal(adjustmentTotals.get(document.id) ?? 0));
+      const pending = Prisma.Decimal.max(total.minus(paid).minus(adjusted), new Prisma.Decimal(0));
       if ((dto.metric === 'pending_orders' || dto.metric === 'purchase_invoices_pending' || dto.metric === 'opening_balance_receivable') && !pending.greaterThan(0)) {
         throw new NotFoundException(dto.metric === 'opening_balance_receivable'
           ? 'El saldo inicial ya no tiene importe pendiente.'
@@ -231,7 +236,20 @@ export class FinancialResultsReportService {
       }
 
       const currency = this.currency(document.currency_code);
-      const items = dto.metric === 'pending_orders' || dto.metric === 'purchase_invoices_pending' || dto.metric === 'opening_balance_receivable'
+      const items = dto.metric === 'purchase_invoices_adjusted'
+        ? adjusted.greaterThan(0) ? [{
+            id: 'document-balance-adjustment',
+            product_name: 'Diferencia residual cerrada por ajuste',
+            variant_name: null,
+            quantity: '—',
+            account_id: null,
+            account_code: null,
+            account_name: 'Ajuste de cuenta corriente',
+            amount: adjusted.toFixed(2),
+            currency_code: currency,
+            kind: 'DIFFERENCE' as const,
+          }] : []
+        : dto.metric === 'pending_orders' || dto.metric === 'purchase_invoices_pending' || dto.metric === 'opening_balance_receivable'
         ? [{
             id: 'pending-balance',
             product_name: dto.metric === 'opening_balance_receivable'
@@ -266,7 +284,7 @@ export class FinancialResultsReportService {
 
       const lineTotal = items.reduce((sum, item) => sum.plus(item.amount), new Prisma.Decimal(0));
       const difference = total.minus(lineTotal);
-      if (dto.metric !== 'pending_orders' && dto.metric !== 'purchase_invoices_pending' && dto.metric !== 'opening_balance_receivable' && !difference.isZero()) {
+      if (dto.metric !== 'pending_orders' && dto.metric !== 'purchase_invoices_pending' && dto.metric !== 'purchase_invoices_adjusted' && dto.metric !== 'opening_balance_receivable' && !difference.isZero()) {
         items.push({
           id: 'document-difference',
           product_name: 'Impuestos / ajustes / sin ítems',
@@ -287,6 +305,7 @@ export class FinancialResultsReportService {
         currency_code: currency,
         document_total_amount: total.toFixed(2),
         paid_amount: paid.toFixed(2),
+        adjusted_amount: adjusted.toFixed(2),
         pending_amount: pending.toFixed(2),
         items,
       };
@@ -387,21 +406,29 @@ export class FinancialResultsReportService {
         ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
       });
       if (!rows.length) break;
+      const adjustmentTotals = await getDocumentBalanceAdjustmentTotals(client, rows.map(row => row.id));
       for (const row of rows) {
         const total = new Prisma.Decimal(row.total);
         const paid = this.appliedAmount(total, row.paid_amount);
-        const pending = Prisma.Decimal.max(total.minus(paid), new Prisma.Decimal(0));
+        const adjusted = Prisma.Decimal.min(total.minus(paid), new Prisma.Decimal(adjustmentTotals.get(row.id) ?? 0));
+        const pending = Prisma.Decimal.max(total.minus(paid).minus(adjusted), new Prisma.Decimal(0));
         const currency = this.currency(row.currency_code);
         this.addMoney(metrics.purchase_invoices, currency, total);
         this.addMoney(metrics.purchase_invoices_paid, currency, paid);
+        if (adjusted.greaterThan(0)) {
+          this.addMoney(metrics.purchase_invoices_adjusted, currency, adjusted);
+          this.addCount(counts.purchase_invoices_adjusted, currency, 1);
+        }
         this.addCount(counts.purchase_invoices, currency, 1);
         if (paid.greaterThan(0)) this.addCount(counts.purchase_invoices_paid, currency, 1);
         if (pending.greaterThan(0)) {
           this.addMoney(metrics.purchase_invoices_pending, currency, pending);
           this.addCount(counts.purchase_invoices_pending, currency, 1);
         }
-        const state = this.paymentState(total, paid);
-        const bucket = state === 'PAID' ? 'purchase_invoices_paid_full' : state === 'PARTIAL' ? 'purchase_invoices_paid_partial' : 'purchase_invoices_unpaid';
+        const state = this.paymentState(total, paid, adjusted);
+        const bucket = state === 'PAID' ? 'purchase_invoices_paid_full'
+          : state === 'SETTLED_BY_ADJUSTMENT' ? 'purchase_invoices_settled_by_adjustment'
+            : state === 'PARTIAL' ? 'purchase_invoices_paid_partial' : 'purchase_invoices_unpaid';
         this.addCount(counts[bucket], currency, 1);
       }
       cursor = rows[rows.length - 1]!.id;
@@ -490,10 +517,11 @@ export class FinancialResultsReportService {
         ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
       });
       if (!rows.length) break;
+      const adjustmentTotals = await getDocumentBalanceAdjustmentTotals(client, rows.map(row => row.id));
       for (const row of rows) {
         const total = new Prisma.Decimal(row.total);
         const paid = this.appliedAmount(total, row.paid_amount);
-        const pending = Prisma.Decimal.max(total.minus(paid), new Prisma.Decimal(0));
+        const pending = total.minus(paid).minus(adjustmentTotals.get(row.id) ?? 0);
         const currency = this.currency(row.currency_code);
         this.addMoney(metrics.sales_confirmed, currency, total);
         this.addMoney(metrics.sales_order_paid, currency, paid);
@@ -515,8 +543,10 @@ export class FinancialResultsReportService {
     return Prisma.Decimal.min(total, Prisma.Decimal.max(new Prisma.Decimal(rawPaid ?? 0), new Prisma.Decimal(0)));
   }
 
-  private paymentState(total: Prisma.Decimal, paid: Prisma.Decimal): 'UNPAID' | 'PARTIAL' | 'PAID' {
-    return paid.lessThanOrEqualTo(0) ? 'UNPAID' : paid.greaterThanOrEqualTo(total) ? 'PAID' : 'PARTIAL';
+  private paymentState(total: Prisma.Decimal, paid: Prisma.Decimal, adjusted = new Prisma.Decimal(0)): 'UNPAID' | 'PARTIAL' | 'PAID' | 'SETTLED_BY_ADJUSTMENT' {
+    if (paid.greaterThanOrEqualTo(total)) return 'PAID';
+    if (adjusted.greaterThan(0) && paid.plus(adjusted).greaterThanOrEqualTo(total)) return 'SETTLED_BY_ADJUSTMENT';
+    return paid.lessThanOrEqualTo(0) ? 'UNPAID' : 'PARTIAL';
   }
 
   private async addOpeningBalanceReceivables(
@@ -535,8 +565,10 @@ export class FinancialResultsReportService {
         ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
       });
       if (!rows.length) break;
+      const adjustmentTotals = await getDocumentBalanceAdjustmentTotals(client, rows.map(row => row.id));
       for (const row of rows) {
-        const pending = new Prisma.Decimal(row.total).minus(row.paid_amount ?? 0);
+        const total = new Prisma.Decimal(row.total);
+        const pending = total.minus(this.appliedAmount(total, row.paid_amount)).minus(adjustmentTotals.get(row.id) ?? 0);
         if (!pending.greaterThan(0)) continue;
         const currency = this.currency(row.currency_code);
         this.addMoney(totals, currency, pending);
@@ -612,11 +644,15 @@ export class FinancialResultsReportService {
       });
       if (!rows.length) break;
 
-      for (const document of rows) {
-        if (['sales_confirmed', 'pending_orders', 'purchase_invoices', 'purchase_invoices_paid', 'purchase_invoices_pending'].includes(dto.metric) && dto.payment_state && dto.payment_state !== 'ALL') {
+      const adjustmentTotals = ['purchase_invoices', 'purchase_invoices_paid', 'purchase_invoices_pending', 'purchase_invoices_adjusted', 'pending_orders', 'opening_balance_receivable'].includes(dto.metric)
+        ? await getDocumentBalanceAdjustmentTotals(client, rows.map(document => document.id))
+        : new Map<string, number>();
+      for (const rawDocument of rows) {
+        const document = { ...rawDocument, adjusted_amount: adjustmentTotals.get(rawDocument.id) ?? 0 };
+        if (['sales_confirmed', 'pending_orders', 'purchase_invoices', 'purchase_invoices_paid', 'purchase_invoices_pending', 'purchase_invoices_adjusted'].includes(dto.metric) && dto.payment_state && dto.payment_state !== 'ALL') {
           const total = new Prisma.Decimal(document.total);
           const paid = this.appliedAmount(total, document.paid_amount);
-          const paymentState = this.paymentState(total, paid);
+          const paymentState = this.paymentState(total, paid, new Prisma.Decimal(document.adjusted_amount));
           if (paymentState !== dto.payment_state) continue;
         }
         const allocations = this.documentAllocations(document, dto.metric);
@@ -790,6 +826,7 @@ export class FinancialResultsReportService {
           amount: amount.toFixed(2),
           document_total_amount: amount.toFixed(2),
           paid_amount: null,
+          adjusted_amount: null,
           pending_amount: null,
           payment_state: null,
           item_count: 1,
@@ -906,6 +943,7 @@ export class FinancialResultsReportService {
           amount: amount.toFixed(2),
           document_total_amount: new Prisma.Decimal(payment.amount).toFixed(2),
           paid_amount: null,
+          adjusted_amount: null,
           pending_amount: null,
           payment_state: null,
           item_count: 1,
@@ -1012,6 +1050,7 @@ export class FinancialResultsReportService {
           amount: amount.toFixed(2),
           document_total_amount: amount.toFixed(2),
           paid_amount: null,
+          adjusted_amount: null,
           pending_amount: null,
           payment_state: null,
           item_count: 1,
@@ -1087,6 +1126,7 @@ export class FinancialResultsReportService {
           amount: amount.toFixed(2),
           document_total_amount: amount.toFixed(2),
           paid_amount: null,
+          adjusted_amount: null,
           pending_amount: null,
           payment_state: null,
           item_count: 1,
@@ -1116,21 +1156,26 @@ export class FinancialResultsReportService {
     }
   }
 
-  private documentAllocations(document: DocumentDetailRecord, metric: FinancialResultsMetric): Allocation[] {
+  private documentAllocations(document: DocumentDetailRecord & { adjusted_amount?: number | string }, metric: FinancialResultsMetric): Allocation[] {
     const currency = this.currency(document.currency_code);
-    if (metric === 'pending_orders' || metric === 'purchase_invoices_paid' || metric === 'purchase_invoices_pending' || metric === 'opening_balance_receivable') {
+    if (metric === 'pending_orders' || metric === 'purchase_invoices_paid' || metric === 'purchase_invoices_pending' || metric === 'purchase_invoices_adjusted' || metric === 'opening_balance_receivable') {
       const total = new Prisma.Decimal(document.total);
       const paid = this.appliedAmount(total, document.paid_amount);
-      const pending = Prisma.Decimal.max(total.minus(paid), new Prisma.Decimal(0));
+      const adjusted = Prisma.Decimal.min(total.minus(paid), new Prisma.Decimal(document.adjusted_amount ?? 0));
+      const pending = Prisma.Decimal.max(total.minus(paid).minus(adjusted), new Prisma.Decimal(0));
       const isPaidInvoice = metric === 'purchase_invoices_paid';
-      const amount = isPaidInvoice ? paid : pending;
+      const isAdjustedInvoice = metric === 'purchase_invoices_adjusted';
+      const amount = isPaidInvoice ? paid : isAdjustedInvoice ? adjusted : pending;
       if (!amount.greaterThan(0)) return [];
       const isOpeningBalance = metric === 'opening_balance_receivable';
       const isPurchaseInvoice = metric === 'purchase_invoices_pending';
+      const isPurchaseInvoiceAdjustment = metric === 'purchase_invoices_adjusted';
       const label = isOpeningBalance
         ? 'Saldo inicial por cobrar'
         : isPaidInvoice
           ? 'Pagado aplicado a facturas del período'
+          : isPurchaseInvoiceAdjustment
+            ? 'Diferencias cerradas por ajuste'
           : isPurchaseInvoice
             ? 'Saldo de factura de compra pendiente'
             : 'Saldo de OV confirmada por cobrar';
@@ -1139,6 +1184,8 @@ export class FinancialResultsReportService {
           ? '__opening_balance_receivable__'
           : isPaidInvoice
             ? '__purchase_invoice_paid__'
+            : isPurchaseInvoiceAdjustment
+              ? '__purchase_invoice_adjusted__'
             : isPurchaseInvoice
               ? '__purchase_invoice_pending__'
               : '__pending_receivable__',
@@ -1146,9 +1193,11 @@ export class FinancialResultsReportService {
         label, metric_type: null, currency_code: currency, amount,
         item_count: 0,
         origins: [isOpeningBalance
-          ? 'Saldo inicial del cliente menos cobros y retenciones imputados'
+          ? 'Saldo inicial del cliente menos cobros, retenciones y ajustes imputados'
           : isPaidInvoice
             ? 'paid_amount acumulado actual; sin distribución por partidas de producto'
+            : isPurchaseInvoiceAdjustment
+              ? 'Ajustes de diferencia vinculados a la factura; no representan pagos'
             : isPurchaseInvoice
               ? 'Total de factura de compra menos paid_amount aplicado'
               : 'Total de la OV menos el importe cobrado registrado'],
@@ -1221,11 +1270,12 @@ export class FinancialResultsReportService {
     if (currentIndex >= offset && currentIndex < pageEnd) state.items.push(entry);
   }
 
-  private documentEntry(document: DocumentDetailRecord, allocation: Allocation, metric: FinancialResultsMetric): DetailEntry {
+  private documentEntry(document: DocumentDetailRecord & { adjusted_amount?: number | string }, allocation: Allocation, metric: FinancialResultsMetric): DetailEntry {
     const total = new Prisma.Decimal(document.total);
     const paid = this.appliedAmount(total, document.paid_amount);
-    const pending = Prisma.Decimal.max(total.minus(paid), new Prisma.Decimal(0));
-    const tracksPayment = ['sales_confirmed', 'pending_orders', 'purchase_invoices', 'purchase_invoices_paid', 'purchase_invoices_pending'].includes(metric);
+    const adjusted = Prisma.Decimal.min(total.minus(paid), new Prisma.Decimal(document.adjusted_amount ?? 0));
+    const pending = Prisma.Decimal.max(total.minus(paid).minus(adjusted), new Prisma.Decimal(0));
+    const tracksPayment = ['sales_confirmed', 'pending_orders', 'purchase_invoices', 'purchase_invoices_paid', 'purchase_invoices_pending', 'purchase_invoices_adjusted', 'opening_balance_receivable'].includes(metric);
     return {
       id: `${document.id}:${allocation.key}`,
       document_id: document.id,
@@ -1248,8 +1298,9 @@ export class FinancialResultsReportService {
       amount: allocation.amount.toFixed(2),
       document_total_amount: total.toFixed(2),
       paid_amount: tracksPayment ? paid.toFixed(2) : null,
+      adjusted_amount: tracksPayment ? adjusted.toFixed(2) : null,
       pending_amount: tracksPayment ? pending.toFixed(2) : null,
-      payment_state: tracksPayment ? this.paymentState(total, paid) : null,
+      payment_state: tracksPayment ? this.paymentState(total, paid, adjusted) : null,
       item_count: allocation.item_count,
       expandable: metric !== 'purchase_invoices_paid',
     };
@@ -1295,7 +1346,7 @@ export class FinancialResultsReportService {
     if (metric === 'sales_confirmed') {
       return { ...common, status: { in: ovStatuses ?? [1, 2, 3, 4, 5, 6, 7] }, document_types: { direction: 1, category: 'ORDER' } };
     }
-    if (metric === 'purchase_invoices' || metric === 'purchase_invoices_paid' || metric === 'purchase_invoices_pending') {
+    if (metric === 'purchase_invoices' || metric === 'purchase_invoices_paid' || metric === 'purchase_invoices_pending' || metric === 'purchase_invoices_adjusted') {
       return { ...common, status: 2, document_types: { direction: -1, category: 'INVOICE' } };
     }
     if (metric === 'pending_orders') {

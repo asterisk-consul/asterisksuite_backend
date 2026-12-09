@@ -299,12 +299,15 @@ model documents {
   purchase_tires                  tires[]
   fiscal_authorization            fiscal_authorizations?              @relation(fields: [fiscal_authorization_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
   activity_events                 document_activity_events[]
+  cash_flow_commitment            cash_flow_document_commitments?
+  balance_adjustments             document_balance_adjustments[]
 
   @@unique([document_type_id, document_sequence_id, number], map: "uq_document_number")
   @@index([currency_code, date], map: "idx_documents_currency_date")
   @@index([assigned_to])
   @@index([auditor_user_id])
   @@index([commercial_operation_id])
+  @@index([parent_document_id])
   @@index([warehouse_id])
   @@index([deleted_at, created_at(sort: Desc)], map: "idx_documents_deleted_created")
   @@index([document_type_id, status, created_at(sort: Desc)], map: "idx_documents_type_status_created")

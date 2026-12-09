@@ -18,6 +18,7 @@ export const financialResultsMetrics = [
   'sales_confirmed',
   'purchase_invoices',
   'purchase_invoices_paid',
+  'purchase_invoices_adjusted',
   'purchase_invoice_payments',
   'purchase_invoices_pending',
   'payments',
@@ -92,8 +93,8 @@ export class FinancialResultsDetailDto {
   search?: string;
 
   @IsOptional()
-  @IsIn(['ALL', 'UNPAID', 'PARTIAL', 'PAID'])
-  payment_state?: 'ALL' | 'UNPAID' | 'PARTIAL' | 'PAID';
+  @IsIn(['ALL', 'UNPAID', 'PARTIAL', 'PAID', 'SETTLED_BY_ADJUSTMENT'])
+  payment_state?: 'ALL' | 'UNPAID' | 'PARTIAL' | 'PAID' | 'SETTLED_BY_ADJUSTMENT';
 
   @IsOptional()
   @Type(() => Number)

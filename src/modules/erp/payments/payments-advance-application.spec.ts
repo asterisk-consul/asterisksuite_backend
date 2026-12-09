@@ -16,6 +16,7 @@ describe('aplicación de anticipos sin volver a mover dinero', () => {
     const documents: any[] = [{ id: 'd', number: 1, status: 2, party_id: 'party', total: dec(100), paid_amount: dec(0), currency_code: 'USD', exchange_rate: dec(1400), converted_paid_amount: dec(0), document_types: { category: 'INVOICE', direction: -1, affects_payment: true } }];
     const tx: any = { $queryRaw: jest.fn().mockResolvedValue([]), payments: { findUnique: jest.fn().mockResolvedValue(payment) },
       documents: { findMany: jest.fn().mockResolvedValue(documents), groupBy: jest.fn().mockResolvedValue([]), update: jest.fn() },
+      current_account_entries: { groupBy: jest.fn().mockResolvedValue([]) },
       payment_documents: { aggregate: jest.fn().mockResolvedValue({ _sum: { amount_applied: dec(0) } }), findUnique: jest.fn().mockResolvedValue(null), create: jest.fn(), update: jest.fn() },
       payment_advance_followups: { findUnique: jest.fn().mockResolvedValue(null), updateMany: jest.fn() }, user_notifications: { deleteMany: jest.fn() },
       bank_accounts: { update: jest.fn() }, bank_account_movements: { create: jest.fn() }, cash_box_movements: { create: jest.fn() } };

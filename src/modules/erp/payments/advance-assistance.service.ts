@@ -13,9 +13,9 @@ export class AdvanceAssistanceService {
     private readonly sales: DocumentsSalesService, private readonly purchases: DocumentsPurchasesService) {}
   private get client(): any { return this.db.getClientForCurrentContext(); }
 
-  async available(partyId: string, type: 'PAYMENT' | 'COLLECTION', client = this.client) {
+  async available(partyId: string, type: 'PAYMENT' | 'COLLECTION', client = this.client, includeUnassignedNormalPayments = false) {
     return client.$queryRaw(Prisma.sql`
-      SELECT p.id,p.number,p.date,p.type,p.party_id,p.amount,p.currency_code,p.exchange_rate,p.source_document_id,
+      SELECT p.id,p.number,p.date,p.type,p.payment_mode,p.party_id,p.amount,p.currency_code,p.exchange_rate,p.source_document_id,
         round(p.amount-a.applied,2) AS available,
         coalesce(f.intent,'AVAILABLE') AS intent,f.note,f.review_date,f.eligible_since,
         CASE WHEN a.applied > 0 THEN true ELSE false END AS partially_applied
@@ -23,32 +23,39 @@ export class AdvanceAssistanceService {
       LEFT JOIN tenant.payment_advance_followups f ON f.payment_id=p.id
       LEFT JOIN LATERAL(SELECT coalesce(sum(pd.amount_applied),0) AS applied
         FROM tenant.payment_documents pd WHERE pd.payment_id=p.id AND pd.deleted_at IS NULL) a ON true
-      WHERE p.party_id=${partyId}::uuid AND p.type::text=${type} AND p.payment_mode='ADVANCE'
+      WHERE p.party_id=${partyId}::uuid AND p.type::text=${type} AND p.type IN ('PAYMENT','COLLECTION')
+        AND p.payment_mode IN ('ADVANCE','NORMAL')
         AND p.deleted_at IS NULL AND p.status IN ('CONFIRMED','PAID') AND round(p.amount-a.applied,2)>0.01
-        AND (p.source_document_id IS NULL OR EXISTS(SELECT 1 FROM tenant.documents d
+        AND (
+          (p.payment_mode='ADVANCE' AND (p.source_document_id IS NULL OR EXISTS(SELECT 1 FROM tenant.documents d
           JOIN tenant.document_types dt ON dt.id=d.document_type_id
           WHERE d.id=p.source_document_id AND d.deleted_at IS NULL AND d.status=2
             AND d.party_id=p.party_id AND upper(d.currency_code)=upper(p.currency_code)
-            AND dt.category='OPENING_BALANCE' AND dt.direction=-1 AND d.total<0))
+            AND dt.category='OPENING_BALANCE' AND dt.direction=-1 AND d.total<0)))
+          OR (${includeUnassignedNormalPayments}::boolean AND p.payment_mode='NORMAL' AND p.source_document_id IS NULL
+            AND NOT EXISTS(SELECT 1 FROM tenant.payment_documents pd WHERE pd.payment_id=p.id AND pd.deleted_at IS NULL)
+            AND NOT EXISTS(SELECT 1 FROM tenant.withholdings w WHERE w.payment_id=p.id AND w.deleted_at IS NULL))
+        )
       ORDER BY p.date,p.number,p.id LIMIT 51
     `) as Promise<any[]>;
   }
 
-  async context(partyId: string, type: 'PAYMENT' | 'COLLECTION', documentId?: string, categories?: string[]) {
+  async context(partyId: string, type: 'PAYMENT' | 'COLLECTION', documentId?: string, categories?: string[], includeUnassignedNormalPayments = false) {
     if (categories && !categories.length) return { advances: [], documents: [], document_eligible: false, has_more: false };
     const client = this.client;
     const [available, documents] = await Promise.all([
-      this.available(partyId, type, client),
+      this.available(partyId, type, client, includeUnassignedNormalPayments),
       findAdvanceDocuments(client, partyId, type, { limit: 100, documentId, includeDraft: Boolean(documentId), categories }),
     ]);
     const target = documentId ? documents.find(d => d.id === documentId) : null;
     return {
       advances: available.slice(0, 50).map(p => {
-        const usable = !isAdvanceReserved(p);
+        const isAdvance = p.payment_mode === 'ADVANCE';
+        const usable = !isAdvance || !isAdvanceReserved(p);
         const preview = target ? this.payments.previewAdvanceForDocument(p, target, Number(target.pending_amount)) : null;
         const hasDocuments = documents.some(d => this.payments.previewAdvanceForDocument(p, d, Number(d.pending_amount)).compatible);
         return { ...p, amount: Number(p.amount), available: Number(p.available), usable,
-          state: !usable ? p.intent : p.partially_applied ? 'PARTIAL' : hasDocuments ? 'READY' : 'WAITING',
+          state: !usable ? p.intent : p.partially_applied ? 'PARTIAL' : isAdvance ? hasDocuments ? 'READY' : 'WAITING' : 'UNASSIGNED',
           factor: preview?.factor ?? null,
           max_payment_amount: usable && preview?.compatible
             ? Math.min(Number(p.available), preview.max_payment_amount) : 0 };
