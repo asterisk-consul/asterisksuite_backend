@@ -8,6 +8,7 @@ import { AddBusinessPartyLocationDto } from './dto/add-business-party-location.d
 import { LinkBusinessPartyLocationDto } from './dto/link-business-party-location.dto';
 import { validateDocumentNumber } from '@/common/validators/document.validator';
 import { assertPartyIdentityIsUnique, assertPartyNameIsUnique } from './party-identity.util';
+import { normalizePartyVatCondition, requireCommercialVatCondition } from './party-vat-condition';
 
 // Campos laborales del DTO que pertenecen al empleados vinculado, no al party
 const LABOR_FIELDS = [
@@ -98,40 +99,12 @@ export class BusinessPartiesService {
     }
   }
 
-  private normalizeVatCondition(value?: string | null): string | null | undefined {
-    if (value === undefined) return undefined;
-    if (value === null || value.trim() === '') return null;
-    const normalized = value.trim().toUpperCase().replace(/\s+/g, '_');
-    const aliases: Record<string, string> = {
-      RI: 'RESPONSABLE_INSCRIPTO',
-      RESPONSABLE_INSCRIPTO: 'RESPONSABLE_INSCRIPTO',
-      MONO: 'MONOTRIBUTO',
-      MONOTRIBUTO: 'MONOTRIBUTO',
-      CF: 'CONSUMIDOR_FINAL',
-      CONSUMIDOR_FINAL: 'CONSUMIDOR_FINAL',
-      EX: 'EXENTO',
-      EXENTO: 'EXENTO',
-    };
-    return aliases[normalized] ?? normalized;
-  }
-
   private validateCommercialVatCondition(
     type: string,
     vatCondition?: string | null,
     customerEnabled = false,
   ) {
-    if (type !== 'CUSTOMER' && type !== 'SUPPLIER' && !(type === 'EMPLOYEE' && customerEnabled)) return;
-    const validConditions = new Set([
-      'RESPONSABLE_INSCRIPTO',
-      'MONOTRIBUTO',
-      'CONSUMIDOR_FINAL',
-      'EXENTO',
-    ]);
-    if (!vatCondition || !validConditions.has(vatCondition)) {
-      throw new BadRequestException(
-        'La condición frente al IVA es obligatoria para clientes y proveedores. Elegí la condición fiscal real; no se asigna Consumidor Final automáticamente.',
-      );
-    }
+    if (type === 'CUSTOMER' || type === 'SUPPLIER' || customerEnabled) requireCommercialVatCondition(vatCondition);
   }
 
   // ✅ CREATE con relaciones + auto-creación de employee/partner
@@ -142,8 +115,9 @@ export class BusinessPartiesService {
     const documentType = data.type === 'TAX_AUTHORITY' ? null : data.document_type?.trim() || null;
     validateDocumentNumber(documentType ?? undefined, taxId ?? undefined);
     await assertPartyIdentityIsUnique(this.prisma, [taxId]);
-    const vatCondition = this.normalizeVatCondition(data.vat_condition);
-    this.validateCommercialVatCondition(data.type, vatCondition, data.customer_enabled ?? false);
+    const vatCondition = normalizePartyVatCondition(data.vat_condition);
+    const customerEnabled = (data.type === 'EMPLOYEE' || data.type === 'PARTNER') && data.customer_enabled === true;
+    this.validateCommercialVatCondition(data.type, vatCondition, customerEnabled);
 
     const laborData = this.pickLaborFields(data);
     const {
@@ -264,11 +238,11 @@ export class BusinessPartiesService {
       create: { party_id: party.id, role: party.type, active: party.active, created_by: party.created_by },
       update: { active: party.active, updated_by: party.updated_by },
     });
-    if (party.type === 'EMPLOYEE' && customer_enabled) {
+    if (customerEnabled) {
       await this.prisma.business_party_roles.upsert({
         where: { party_id_role: { party_id: party.id, role: 'CUSTOMER' } },
-        create: { party_id: party.id, role: 'CUSTOMER', active: party.active, created_by: party.created_by },
-        update: { active: party.active, updated_by: party.updated_by },
+        create: { party_id: party.id, role: 'CUSTOMER', active: party.type === 'PARTNER' || party.active, created_by: party.created_by },
+        update: { active: party.type === 'PARTNER' || party.active, updated_by: party.updated_by },
       });
     }
 
@@ -420,14 +394,14 @@ export class BusinessPartiesService {
       await assertPartyIdentityIsUnique(this.prisma, [taxId], { partyId: id });
     }
     validateDocumentNumber(documentType ?? undefined, taxId ?? undefined);
-    const vatCondition = this.normalizeVatCondition(
+    const vatCondition = normalizePartyVatCondition(
       data.vat_condition !== undefined ? data.vat_condition : current.vat_condition,
     );
     const hasActiveCustomerRole = current.roles?.some(
       (role) => role.role === 'CUSTOMER' && role.active,
     ) ?? false;
-    const customerEnabled = type === 'EMPLOYEE'
-      && (data.customer_enabled ?? hasActiveCustomerRole);
+    const supportsInternalCustomer = type === 'EMPLOYEE' || type === 'PARTNER';
+    const customerEnabled = supportsInternalCustomer && (data.customer_enabled ?? hasActiveCustomerRole);
     this.validateCommercialVatCondition(type, vatCondition, customerEnabled);
 
     const laborData = this.pickLaborFields(data);
@@ -447,6 +421,15 @@ export class BusinessPartiesService {
         tax_id: taxId,
         document_type: documentType,
         vat_condition: vatCondition,
+        roles: supportsInternalCustomer && customer_enabled !== undefined
+          ? {
+              upsert: {
+                where: { party_id_role: { party_id: id, role: 'CUSTOMER' } },
+                create: { role: 'CUSTOMER', active: customerEnabled && (type === 'PARTNER' || (data.active ?? current.active)) },
+                update: { active: customerEnabled && (type === 'PARTNER' || (data.active ?? current.active)) },
+              },
+            }
+          : undefined,
 
         // 🔥 LOCATIONS sync
         party_locations: locations
@@ -532,13 +515,6 @@ export class BusinessPartiesService {
         }
       }
 
-      if (customer_enabled !== undefined) {
-        await this.prisma.business_party_roles.upsert({
-          where: { party_id_role: { party_id: id, role: 'CUSTOMER' } },
-          create: { party_id: id, role: 'CUSTOMER', active: customer_enabled && updated.active },
-          update: { active: customer_enabled && updated.active },
-        });
-      }
     }
 
     if (updated.type === 'PARTNER' && (data.tax_id !== undefined || data.document_type !== undefined)) {

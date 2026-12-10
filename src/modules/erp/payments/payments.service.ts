@@ -166,15 +166,16 @@ export class PaymentsService {
     proposedRate?: number | null,
     proposedRateType?: string | null,
     prisma: any = this.prisma,
+    baseCurrencyCode?: string,
   ): Promise<{ required: boolean; exchangeRate: number | null; rateType: string | null }> {
     const rate = proposedRate == null ? null : Number(proposedRate);
     if (rate != null && (!Number.isFinite(rate) || rate <= 0)) {
       throw new BadRequestException('La cotización debe ser un número mayor a cero');
     }
 
-    const baseCurrency = await this.conversionService.getBaseCurrency();
+    const baseCurrency = baseCurrencyCode ?? (await this.conversionService.getBaseCurrency()).code;
     const paymentCurrency = currencyCode.toUpperCase();
-    const needsBaseValuation = paymentCurrency !== baseCurrency.code.toUpperCase();
+    const needsBaseValuation = paymentCurrency !== baseCurrency.toUpperCase();
     let needsUsdApplicationRate = false;
 
     if (paymentCurrency === 'ARS' && documentIds.length) {
@@ -200,7 +201,7 @@ export class PaymentsService {
     try {
       const resolved = await this.conversionService.resolveRate(
         needsUsdApplicationRate ? 'USD' : currencyCode,
-        needsUsdApplicationRate ? 'ARS' : baseCurrency.code,
+        needsUsdApplicationRate ? 'ARS' : baseCurrency,
         typeof date === 'string' ? parseLocalDateTime(date) : date,
         (proposedRateType ?? undefined) as any,
       );
@@ -239,6 +240,7 @@ export class PaymentsService {
         converted_paid_amount: true,
         currency_code: true,
         exchange_rate: true,
+        commercial_operation_id: true,
         document_types: { select: { category: true, direction: true } },
       },
     });
@@ -246,6 +248,21 @@ export class PaymentsService {
     if (documentsById.size !== documentIds.length) {
       throw new BadRequestException('Uno de los comprobantes asociados ya no está disponible para recalcular la cotización');
     }
+
+    const orderOperationIds = [...new Set<string>(linkedDocuments
+      .filter(doc => doc.document_types?.category === 'ORDER' && doc.commercial_operation_id)
+      .map(doc => doc.commercial_operation_id!))].sort();
+    for (const operationId of orderOperationIds) {
+      await tx.$queryRaw`SELECT id FROM tenant.commercial_operations WHERE id = ${operationId}::uuid FOR UPDATE`;
+    }
+    const orderOperations: Array<{ id: string; root_document_id: string; currency_code: string | null }> = orderOperationIds.length
+      ? await tx.commercial_operations.findMany({
+          where: { id: { in: orderOperationIds }, payment_document_basis: { in: ['ORDER', 'BOTH'] } },
+          select: { id: true, root_document_id: true, currency_code: true },
+        })
+      : [];
+    const orderOperationsById = new Map(orderOperations.map(operation => [operation.id, operation]));
+    const operationDeltas = new Map<string, number>();
 
     // Retirar compensaciones automáticas históricas al corregir la cotización.
     const previousEntries = await tx.current_account_entries.findMany({
@@ -278,11 +295,14 @@ export class PaymentsService {
       .filter((document: any) => document.document_types?.category === 'INVOICE' && Number(document.document_types?.direction) > 0)
       .map((document: any) => document.id);
     const purchaseInvoiceIds = invoiceIds.filter((documentId: string) => !salesInvoiceIds.includes(documentId));
-    const [salesCredits, purchaseCredits] = await Promise.all([
+    const [salesCredits, purchaseCredits, orderCredits] = await Promise.all([
       getSalesCreditNoteTotalsByInvoice(tx, salesInvoiceIds),
       getPurchaseCreditNoteTotalsByInvoice(tx, purchaseInvoiceIds),
+      getSalesCreditNoteTotalsByOperation(tx, orderOperations.map(operation => operation.id)),
     ]);
-    const documentAdjustments = await getDocumentBalanceAdjustmentTotals(tx, documentIds);
+    const documentAdjustments = await getDocumentBalanceAdjustmentTotals(tx, [
+      ...documentIds, ...orderOperations.map(operation => operation.root_document_id),
+    ]);
 
     for (const application of applications) {
       const document: any = documentsById.get(application.document_id);
@@ -290,6 +310,13 @@ export class PaymentsService {
       const oldApplied = this.paymentAmountInDocumentCurrency(appliedInPaymentCurrency, payment, document);
       const nextApplied = this.paymentAmountInDocumentCurrency(appliedInPaymentCurrency, nextPayment, document);
       const appliedDelta = Number((nextApplied - oldApplied).toFixed(2));
+      const operation = orderOperationsById.get(document.commercial_operation_id);
+      if (operation) {
+        const operationCurrency = operation.currency_code ?? document.currency_code;
+        const before = this.convertCurrencyAmount(appliedInPaymentCurrency, payment.currency_code, operationCurrency, this.paymentExchangeRate(payment, document));
+        const after = this.convertCurrencyAmount(appliedInPaymentCurrency, nextPayment.currency_code, operationCurrency, this.paymentExchangeRate(nextPayment, document));
+        operationDeltas.set(operation.id, (operationDeltas.get(operation.id) ?? 0) + after - before);
+      }
       const nextPaid = Number((Number(document.paid_amount) + appliedDelta).toFixed(2));
       const creditTotal = salesCredits.get(document.id) ?? purchaseCredits.get(document.id) ?? 0;
       const maximumPaid = Math.max(0, Number((Number(document.total) - creditTotal
@@ -302,13 +329,24 @@ export class PaymentsService {
         where: { id: document.id },
         data: {
           paid_amount: nextPaid,
-          ...(document.converted_paid_amount != null && document.exchange_rate != null && Math.abs(appliedDelta) > 0
-            ? { converted_paid_amount: Number((Number(document.converted_paid_amount) + appliedDelta * Number(document.exchange_rate)).toFixed(2)) }
+          ...(document.converted_paid_amount != null && Math.abs(appliedDelta) > 0
+            && (document.currency_code?.toUpperCase() === 'ARS' || document.exchange_rate != null)
+            ? { converted_paid_amount: Number((Number(document.converted_paid_amount) + appliedDelta
+              * (document.currency_code?.toUpperCase() === 'ARS' ? 1 : Number(document.exchange_rate))).toFixed(2)) }
             : {}),
           updated_at: now,
           updated_by: userId,
         },
       });
+    }
+
+    for (const operation of orderOperations) {
+      if ((operationDeltas.get(operation.id) ?? 0) <= 0.005) continue;
+      const refreshed = await this.commercialFlow.refresh(operation.id, tx);
+      if (refreshed && Number(refreshed.paid_total) + (orderCredits.get(operation.id) ?? 0)
+        + (documentAdjustments.get(operation.root_document_id) ?? 0) > Number(refreshed.ordered_total) + 0.01) {
+        throw new BadRequestException('La nueva cotización haría que el importe aplicado supere el saldo pendiente de la operación comercial');
+      }
     }
   }
 
@@ -319,10 +357,11 @@ export class PaymentsService {
     rateType: string | null,
     userId: string,
     now: Date,
+    baseCurrencyCode?: string,
   ) {
     if (!exchangeRate || !Number.isFinite(Number(exchangeRate))) return;
-    const baseCurrency = await this.conversionService.getBaseCurrency();
-    if (payment.currency_code?.toUpperCase() === baseCurrency.code.toUpperCase()) return;
+    const baseCurrency = baseCurrencyCode ?? (await this.conversionService.getBaseCurrency()).code;
+    if (payment.currency_code?.toUpperCase() === baseCurrency.toUpperCase()) return;
 
     const entries = await tx.current_account_entries.findMany({
       where: { payment_id: payment.id, deleted_at: null, reference_type: { not: 'exchange_difference' } },
@@ -2210,7 +2249,9 @@ export class PaymentsService {
       effectiveCurrency,
       effectiveDocumentIds,
       dto.date ?? payment.date,
-      dto.exchange_rate ?? (payment.exchange_rate == null ? null : Number(payment.exchange_rate)),
+      dto.exchange_rate === null && payment.payment_mode === 'ADVANCE'
+        ? null
+        : dto.exchange_rate ?? (payment.exchange_rate == null ? null : Number(payment.exchange_rate)),
       dto.rate_type ?? payment.rate_type,
     );
 
@@ -2647,41 +2688,51 @@ export class PaymentsService {
     if (!['CONFIRMED', 'PAID'].includes(payment.status)) {
       throw new BadRequestException('Las retenciones y la cuenta contable solo se pueden ajustar en pagos confirmados o pagados');
     }
-    const documents = await this.prisma.payment_documents.findMany({
-      where: { payment_id: id, deleted_at: null },
-      select: { document_id: true, amount_applied: true },
-    });
-    const paymentRate = await this.resolvePaymentExchangeRate(
-      payment.currency_code,
-      documents.map((document: any) => document.document_id),
-      payment.date,
-      dto.exchange_rate !== undefined
-        ? dto.exchange_rate
-        : payment.exchange_rate == null ? null : Number(payment.exchange_rate),
-      dto.rate_type !== undefined ? dto.rate_type : payment.rate_type,
-    );
-    const hasUsdDocument = documents.some((row: any) =>
-      payment.documents?.some((linked: any) => linked.document_id === row.document_id && linked.document?.currency_code?.toUpperCase() === 'USD'),
-    );
-    const paymentRateChanged = payment.exchange_rate == null
-      ? paymentRate.exchangeRate != null
-      : paymentRate.exchangeRate != null && Math.abs(Number(payment.exchange_rate) - Number(paymentRate.exchangeRate)) > 0.000001;
-
     if (dto.rate_only) {
-      if (payment.payment_mode === 'ADVANCE'
-        || !['ARS', 'USD'].includes(payment.currency_code?.toUpperCase())
-        || !hasUsdDocument
-        || !paymentRate.required) {
-        throw new BadRequestException('La corrección de cotización solo aplica a pagos en ARS o USD asociados a comprobantes en USD');
-      }
       if (dto.account_id !== undefined || dto.party_id !== undefined || dto.withholdings !== undefined) {
         throw new BadRequestException('La corrección de cotización no permite modificar cuenta, tercero ni retenciones');
       }
 
       const now = new Date();
+      const { code: baseCurrencyCode } = await this.conversionService.getBaseCurrency();
+      const baseCurrency = baseCurrencyCode.toUpperCase();
       await this.prisma.$transaction(async (tx) => {
-        const baseCurrency = await this.conversionService.getBaseCurrency();
-        const nextConvertedPaymentAmount = payment.currency_code?.toUpperCase() === baseCurrency.code.toUpperCase()
+        await tx.$queryRaw`SELECT id FROM tenant.payments WHERE id = ${id}::uuid FOR UPDATE`;
+        const payment = await tx.payments.findUnique({ where: { id } });
+        if (!payment || payment.deleted_at || !['CONFIRMED', 'PAID'].includes(payment.status)) {
+          throw new BadRequestException('Solo se puede corregir la cotización de un movimiento confirmado o pagado');
+        }
+        const isAdvance = payment.payment_mode === 'ADVANCE';
+        if (!['ARS', 'USD'].includes(payment.currency_code.toUpperCase()) || (isAdvance && payment.source_document_id)) {
+          throw new BadRequestException('La corrección de cotización está disponible para pagos y anticipos en ARS o USD con fondos registrados');
+        }
+        if (isAdvance && dto.exchange_rate == null) {
+          throw new BadRequestException('Ingresá la cotización que corresponde al anticipo');
+        }
+        if (isAdvance && payment.party_id) {
+          await tx.$queryRaw`SELECT id FROM tenant.current_accounts WHERE party_id = ${payment.party_id}::uuid AND deleted_at IS NULL FOR UPDATE`;
+        }
+        const documents = await tx.payment_documents.findMany({
+          where: { payment_id: id, deleted_at: null },
+          select: { document_id: true, amount_applied: true, document: { select: { currency_code: true } } },
+        });
+        if (!isAdvance && !documents.some(link => link.document?.currency_code?.toUpperCase() === 'USD')) {
+          throw new BadRequestException('La corrección de cotización solo aplica a pagos asociados a comprobantes en USD');
+        }
+        const paymentRate = await this.resolvePaymentExchangeRate(
+          payment.currency_code,
+          documents.map(document => document.document_id),
+          payment.date,
+          dto.exchange_rate !== undefined ? dto.exchange_rate : payment.exchange_rate == null ? null : Number(payment.exchange_rate),
+          dto.rate_type !== undefined ? dto.rate_type : payment.rate_type,
+          tx,
+          baseCurrencyCode,
+        );
+        if (!isAdvance && !paymentRate.required) {
+          throw new BadRequestException('El pago no requiere una cotización para convertir los importes');
+        }
+
+        const nextConvertedPaymentAmount = payment.currency_code?.toUpperCase() === baseCurrency
           ? payment.converted_amount
           : Number((Number(payment.amount) * Number(paymentRate.exchangeRate)).toFixed(2));
         const rateData = {
@@ -2696,7 +2747,7 @@ export class PaymentsService {
         for (const movement of cashMovements) {
           await tx.cash_box_movements.update({ where: { id: movement.id }, data: {
             ...rateData,
-            ...(movement.currency_code?.toUpperCase() === baseCurrency.code.toUpperCase()
+            ...(movement.currency_code?.toUpperCase() === baseCurrency
               ? {}
               : { converted_amount: Number((Number(movement.amount) * Number(paymentRate.exchangeRate)).toFixed(2)) }),
           } });
@@ -2705,7 +2756,7 @@ export class PaymentsService {
         for (const movement of bankMovements) {
           await tx.bank_account_movements.update({ where: { id: movement.id }, data: {
             ...rateData,
-            ...(movement.currency_code?.toUpperCase() === baseCurrency.code.toUpperCase()
+            ...(movement.currency_code?.toUpperCase() === baseCurrency
               ? {}
               : { converted_amount: Number((Number(movement.amount) * Number(paymentRate.exchangeRate)).toFixed(2)) }),
           } });
@@ -2719,7 +2770,7 @@ export class PaymentsService {
             where: { id: cardTransaction.id },
             data: {
               ...rateData,
-              converted_amount: cardTransaction.currency_code?.toUpperCase() === baseCurrency.code.toUpperCase()
+              converted_amount: cardTransaction.currency_code?.toUpperCase() === baseCurrency
                 ? undefined
                 : Number((Number(cardTransaction.amount) * Number(paymentRate.exchangeRate)).toFixed(2)),
             },
@@ -2741,12 +2792,29 @@ export class PaymentsService {
           rate_type: paymentRate.rateType,
           converted_amount: nextConvertedPaymentAmount,
         };
-        await this.revaluePaymentCurrentAccountEntries(tx, payment, paymentRate.exchangeRate, paymentRate.rateType, userId, now);
+        await this.revaluePaymentCurrentAccountEntries(tx, payment, paymentRate.exchangeRate, paymentRate.rateType, userId, now, baseCurrencyCode);
         await this.recalculateDocumentApplicationsForPayment(tx, payment, financialPayment, documents, userId, now);
       }, { timeout: 15_000 });
       await this.refreshPaymentOperations(id);
       return this.findOne(id);
     }
+
+    const documents = await this.prisma.payment_documents.findMany({
+      where: { payment_id: id, deleted_at: null },
+      select: { document_id: true, amount_applied: true },
+    });
+    const paymentRate = await this.resolvePaymentExchangeRate(
+      payment.currency_code,
+      documents.map((document: any) => document.document_id),
+      payment.date,
+      dto.exchange_rate !== undefined
+        ? dto.exchange_rate
+        : payment.exchange_rate == null ? null : Number(payment.exchange_rate),
+      dto.rate_type !== undefined ? dto.rate_type : payment.rate_type,
+    );
+    const paymentRateChanged = payment.exchange_rate == null
+      ? paymentRate.exchangeRate != null
+      : paymentRate.exchangeRate != null && Math.abs(Number(payment.exchange_rate) - Number(paymentRate.exchangeRate)) > 0.000001;
 
     if (!['CASH', 'BANK_TRANSFER'].includes(payment.payment_method)) {
       throw new BadRequestException('Este ajuste está disponible para pagos en efectivo o transferencia bancaria');

@@ -6,6 +6,7 @@ import { CreatePartnerDto } from './dto/create-partner.dto';
 import { UpdatePartnerDto } from './dto/update-partner.dto';
 import { validateDocumentNumber } from '@/common/validators/document.validator';
 import { assertPartyIdentityIsUnique, assertPartyNameIsUnique } from '@/modules/master-data/business-parties/party-identity.util';
+import { normalizePartyVatCondition, requireCommercialVatCondition } from '@/modules/master-data/business-parties/party-vat-condition';
 import * as bcrypt from 'bcrypt';
 
 @Injectable()
@@ -39,6 +40,15 @@ export class PartnersService {
 
     await assertPartyIdentityIsUnique(this.prisma, [dto.document_number, dto.tax_id], { partyId: dto.party_id });
     const partyName = dto.party_id ? null : await assertPartyNameIsUnique(this.prisma, dto.business_name || `${dto.first_name} ${dto.last_name}`);
+    const existingParty = dto.party_id
+      ? await this.prisma.business_parties.findFirst({ where: { id: dto.party_id, deleted_at: null } })
+      : null;
+    if (dto.party_id && !existingParty) throw new NotFoundException('business_party no encontrado');
+    if (existingParty && existingParty.type !== 'PARTNER') {
+      throw new BadRequestException(`El business_party tiene tipo "${existingParty.type}", se esperaba "PARTNER"`);
+    }
+    const vatCondition = normalizePartyVatCondition(dto.vat_condition ?? existingParty?.vat_condition);
+    if (dto.customer_enabled) requireCommercialVatCondition(vatCondition);
 
     let finalUserId = dto.user_id;
     const preparedWhatsAppPhone = dto.create_user
@@ -78,70 +88,78 @@ export class PartnersService {
       }
     }
 
-    // Auto-crear business_party si no se provee party_id
-    let partyId = dto.party_id;
-    if (partyId) {
-      // Validar que el party exista y sea tipo PARTNER
-      const party = await this.prisma.business_parties.findFirst({
-        where: { id: partyId, deleted_at: null },
-      });
-      if (!party) {
-        throw new NotFoundException('business_party no encontrado');
+    const partner = await this.prisma.$transaction(async (tx) => {
+      // Auto-crear business_party si no se provee party_id
+      let partyId = existingParty?.id;
+      if (!partyId) {
+        const party = await tx.business_parties.create({
+          data: {
+            type: 'PARTNER',
+            name: partyName!,
+            email: dto.email,
+            tax_id: dto.tax_id || dto.document_number,
+            document_type: dto.document_type,
+            vat_condition: vatCondition,
+            exemption_rate: dto.exemption_rate,
+            active: dto.is_active ?? true,
+            created_by: userId,
+            party_locations: dto.locations
+              ? { create: dto.locations.map((l) => ({ location_id: l.location_id, label: l.label })) }
+              : undefined,
+            party_contacts: dto.contacts
+              ? { create: dto.contacts.map((c) => ({ first_name: c.first_name, last_name: c.last_name, role: c.role, phone: c.phone, email: c.email })) }
+              : undefined,
+            party_bank_accounts: dto.bank_accounts
+              ? { create: dto.bank_accounts.map((b) => ({ cbu: b.cbu, alias: b.alias, bank_name: b.bank_name, account_type: b.account_type, currency: b.currency, description: b.description, holder_name: b.holder_name, is_default: b.is_default ?? false })) }
+              : undefined,
+          },
+        });
+        partyId = party.id;
       }
-      if (party.type !== 'PARTNER') {
-        throw new BadRequestException(`El business_party tiene tipo "${party.type}", se esperaba "PARTNER"`);
-      }
-    } else {
-      const party = await this.prisma.business_parties.create({
+
+      // Crear partner
+      const partner = await tx.partners.create({
         data: {
-          type: 'PARTNER',
-          name: partyName!,
-          email: dto.email,
-          tax_id: dto.tax_id || dto.document_number,
+          party_id: partyId,
+          user_id: finalUserId,
+          partner_kind: partnerKind,
+          first_name: dto.first_name,
+          last_name: dto.last_name,
           document_type: dto.document_type,
-          vat_condition: dto.vat_condition,
-          exemption_rate: dto.exemption_rate,
-          active: dto.is_active ?? true,
+          document_number: dto.document_number,
+          share_percentage: partnerKind === 'PARTNER' ? dto.share_percentage : null,
+          capital_contributed: partnerKind === 'PARTNER' ? dto.capital_contributed : null,
+          is_salesperson: partnerKind === 'PARTNER' && (dto.is_salesperson ?? false),
+          default_commission_rate: partnerKind === 'PARTNER' && dto.default_commission_rate != null ? String(dto.default_commission_rate) : null,
+          commission_base: dto.commission_base ?? 'INVOICED',
+          is_active: dto.is_active ?? true,
           created_by: userId,
-          party_locations: dto.locations
-            ? { create: dto.locations.map((l) => ({ location_id: l.location_id, label: l.label })) }
-            : undefined,
-          party_contacts: dto.contacts
-            ? { create: dto.contacts.map((c) => ({ first_name: c.first_name, last_name: c.last_name, role: c.role, phone: c.phone, email: c.email })) }
-            : undefined,
-          party_bank_accounts: dto.bank_accounts
-            ? { create: dto.bank_accounts.map((b) => ({ cbu: b.cbu, alias: b.alias, bank_name: b.bank_name, account_type: b.account_type, currency: b.currency, description: b.description, holder_name: b.holder_name, is_default: b.is_default ?? false })) }
-            : undefined,
         },
       });
-      partyId = party.id;
-    }
 
-    // Crear partner
-    const partner = await this.prisma.partners.create({
-      data: {
-        party_id: partyId,
-        user_id: finalUserId,
-        partner_kind: partnerKind,
-        first_name: dto.first_name,
-        last_name: dto.last_name,
-        document_type: dto.document_type,
-        document_number: dto.document_number,
-        share_percentage: partnerKind === 'PARTNER' ? dto.share_percentage : null,
-        capital_contributed: partnerKind === 'PARTNER' ? dto.capital_contributed : null,
-        is_salesperson: partnerKind === 'PARTNER' && (dto.is_salesperson ?? false),
-        default_commission_rate: partnerKind === 'PARTNER' && dto.default_commission_rate != null ? String(dto.default_commission_rate) : null,
-        commission_base: dto.commission_base ?? 'INVOICED',
-        is_active: dto.is_active ?? true,
-        created_by: userId,
-      },
-    });
+      // Mantener la clasificación común alineada cuando el alta se inicia desde RR. HH.
+      await tx.business_party_roles.upsert({
+        where: { party_id_role: { party_id: partyId, role: 'PARTNER' } },
+        create: { party_id: partyId, role: 'PARTNER', active: dto.is_active ?? true, created_by: userId },
+        update: { active: dto.is_active ?? true, updated_by: userId },
+      });
+      if (dto.customer_enabled) {
+        await tx.business_parties.update({
+          where: { id: partyId },
+          data: {
+            vat_condition: vatCondition,
+            roles: {
+              upsert: {
+                where: { party_id_role: { party_id: partyId, role: 'CUSTOMER' } },
+                create: { role: 'CUSTOMER', active: true, created_by: userId },
+                update: { active: true, updated_by: userId },
+              },
+            },
+          },
+        });
+      }
 
-    // Mantener la clasificación común alineada cuando el alta se inicia desde RR. HH.
-    await this.prisma.business_party_roles.upsert({
-      where: { party_id_role: { party_id: partyId, role: 'PARTNER' } },
-      create: { party_id: partyId, role: 'PARTNER', active: dto.is_active ?? true, created_by: userId },
-      update: { active: dto.is_active ?? true, updated_by: userId },
+      return partner;
     });
 
     // Bidireccional: actualizar users.partner_id en public
@@ -188,6 +206,7 @@ export class PartnersService {
             party_locations: { include: { locations: true } },
             party_contacts: true,
             party_bank_accounts: true,
+            roles: { where: { role: 'CUSTOMER' }, select: { role: true, active: true } },
           },
         },
       },
@@ -229,7 +248,13 @@ export class PartnersService {
     }
 
     // Extraer campos de business_party del DTO
-    const { locations, contacts, bank_accounts, business_name, email, tax_id, vat_condition, exemption_rate, ...partnerData } = dto;
+    const { locations, contacts, bank_accounts, business_name, email, tax_id, vat_condition, exemption_rate, customer_enabled, ...partnerData } = dto;
+    const vatCondition = normalizePartyVatCondition(vat_condition !== undefined ? vat_condition : partner.party?.vat_condition);
+    const customerEnabled = customer_enabled ?? partner.party?.roles.some(role => role.active) ?? false;
+    if (customerEnabled) {
+      if (!partner.party_id) throw new BadRequestException('El socio necesita una ficha de tercero vinculada.');
+      requireCommercialVatCondition(vatCondition);
+    }
     const normalizedPartnerData: Record<string, any> = { ...partnerData };
     if (partnerKind === 'INVESTOR') {
       normalizedPartnerData.partner_kind = 'INVESTOR';
@@ -239,33 +264,40 @@ export class PartnersService {
       normalizedPartnerData.default_commission_rate = null;
     }
 
-    // Actualizar business_party si hay campos relacionados
-    if (partner.party_id && (business_name || email || tax_id || vat_condition || exemption_rate !== undefined || locations || contacts || bank_accounts)) {
-      const partyUpdateData: Record<string, any> = {};
-      if (business_name !== undefined) partyUpdateData.name = business_name;
-      if (email !== undefined) partyUpdateData.email = email;
-      if (tax_id !== undefined) partyUpdateData.tax_id = tax_id;
-      if (vat_condition !== undefined) partyUpdateData.vat_condition = vat_condition;
-      if (exemption_rate !== undefined) partyUpdateData.exemption_rate = exemption_rate;
-
-      await this.prisma.business_parties.update({
-        where: { id: partner.party_id },
-        data: {
-          ...partyUpdateData,
-          party_locations: locations
-            ? { deleteMany: {}, create: locations.map((l) => ({ location_id: l.location_id, label: l.label })) }
-            : undefined,
-          party_contacts: contacts
-            ? { deleteMany: {}, create: contacts.map((c) => ({ first_name: c.first_name, last_name: c.last_name, role: c.role, phone: c.phone, email: c.email })) }
-            : undefined,
-          party_bank_accounts: bank_accounts
-            ? { deleteMany: {}, create: bank_accounts.map((b) => ({ cbu: b.cbu, alias: b.alias, bank_name: b.bank_name, account_type: b.account_type, currency: b.currency, description: b.description, holder_name: b.holder_name, is_default: b.is_default ?? false })) }
-            : undefined,
-        },
-      });
-    }
-
     return this.prisma.$transaction(async (tx) => {
+      // Actualizar business_party si hay campos relacionados
+      if (partner.party_id && (business_name || email || tax_id || vat_condition !== undefined || exemption_rate !== undefined || locations || contacts || bank_accounts || customer_enabled !== undefined)) {
+        const partyUpdateData: Record<string, any> = {};
+        if (business_name !== undefined) partyUpdateData.name = business_name;
+        if (email !== undefined) partyUpdateData.email = email;
+        if (tax_id !== undefined) partyUpdateData.tax_id = tax_id;
+        if (vat_condition !== undefined || customerEnabled) partyUpdateData.vat_condition = vatCondition;
+        if (exemption_rate !== undefined) partyUpdateData.exemption_rate = exemption_rate;
+
+        await tx.business_parties.update({
+          where: { id: partner.party_id },
+          data: {
+            ...partyUpdateData,
+            roles: customer_enabled === undefined ? undefined : {
+              upsert: {
+                where: { party_id_role: { party_id: partner.party_id, role: 'CUSTOMER' } },
+                create: { role: 'CUSTOMER', active: customer_enabled, created_by: userId },
+                update: { active: customer_enabled, updated_by: userId },
+              },
+            },
+            party_locations: locations
+              ? { deleteMany: {}, create: locations.map((l) => ({ location_id: l.location_id, label: l.label })) }
+              : undefined,
+            party_contacts: contacts
+              ? { deleteMany: {}, create: contacts.map((c) => ({ first_name: c.first_name, last_name: c.last_name, role: c.role, phone: c.phone, email: c.email })) }
+              : undefined,
+            party_bank_accounts: bank_accounts
+              ? { deleteMany: {}, create: bank_accounts.map((b) => ({ cbu: b.cbu, alias: b.alias, bank_name: b.bank_name, account_type: b.account_type, currency: b.currency, description: b.description, holder_name: b.holder_name, is_default: b.is_default ?? false })) }
+              : undefined,
+          },
+        });
+      }
+
       const updated = await tx.partners.update({
         where: { id },
         data: {

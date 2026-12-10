@@ -1,4 +1,5 @@
-import { CanActivate, ExecutionContext, ForbiddenException, Injectable } from '@nestjs/common';
+import { BadRequestException, CanActivate, ExecutionContext, ForbiddenException, Injectable } from '@nestjs/common';
+import { isUUID } from 'class-validator';
 import { PrismaService } from '@/prisma/prisma.service';
 import { PlatformModulesService } from '@/modules/core/platform-modules/platform-modules.service';
 import { getCurrentCompanyId } from '@/common/context/request-context.helpers';
@@ -18,6 +19,7 @@ export class CreditorAccessGuard implements CanActivate {
     let fund: any = null;
     if (paymentRoute) {
       if (!req.params.id) return true;
+      if (!isUUID(req.params.id)) throw new BadRequestException('El identificador del pago no es válido');
       const link = await this.db.getClientForCurrentContext().creditor_loan_payments.findUnique({ where: { payment_id: req.params.id } });
       if (!link) return true;
       fund = await this.db.getClientForCurrentContext().payments.findUnique({ where: { id: req.params.id }, select: { bank_account_id: true, cash_box_id: true } });

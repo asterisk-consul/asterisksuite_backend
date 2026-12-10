@@ -273,7 +273,7 @@ export class CreditorsService {
         SELECT e.loan_id, l.party_id, e.component, e.direction,
                CASE WHEN e.amount=0 THEN 0::numeric
                     WHEN upper(e.currency_code)='USD' THEN e.amount
-                    WHEN override_rate.rate IS NOT NULL THEN ROUND(e.amount * override_rate.usd_per_unit,2)
+                    WHEN override_rate.usd_per_unit IS NOT NULL THEN ROUND(e.amount * override_rate.usd_per_unit,2)
                     WHEN historical_rate.usd_per_unit IS NOT NULL THEN ROUND(e.amount * historical_rate.usd_per_unit,2)
                     ELSE NULL::numeric END AS usd_amount
         FROM events e JOIN active_loans l ON l.id=e.loan_id
@@ -674,7 +674,10 @@ export class CreditorsService {
 
   async createPayment(id: string, dto: LoanPaymentDto, userId: string, loanLockHeld = false): Promise<any> {
     if (!loanLockHeld) return this.prisma.$transaction(async tx => {
-      await tx.$queryRaw`SELECT id FROM tenant.creditor_loans WHERE id = ${id}::uuid FOR UPDATE`;
+      // PaymentService crea el vínculo del pago desde otra conexión Prisma.
+      // NO KEY UPDATE serializa cambios al préstamo y permite el KEY SHARE que
+      // PostgreSQL toma al validar la FK creditor_loan_payments.loan_id.
+      await tx.$queryRaw`SELECT id FROM tenant.creditor_loans WHERE id = ${id}::uuid FOR NO KEY UPDATE`;
       return this.createPayment(id, dto, userId, true);
     }, { timeout: 30_000 });
     const existing = await this.prisma.creditor_loan_payments.findUnique({ where: { request_key: dto.request_key } });

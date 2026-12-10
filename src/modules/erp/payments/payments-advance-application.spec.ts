@@ -22,7 +22,8 @@ describe('aplicación de anticipos sin volver a mover dinero', () => {
       bank_accounts: { update: jest.fn() }, bank_account_movements: { create: jest.fn() }, cash_box_movements: { create: jest.fn() } };
     tx.$transaction = jest.fn(fn => fn(tx));
     const currentAccounts = { addEntry: jest.fn() };
-    const service = new PaymentsService({ getClientForCurrentContext: () => tx } as any, {} as any, currentAccounts as any, {} as any, {} as any, {} as any, {} as any, {} as any, {} as any);
+    const commercialFlow = { refresh: jest.fn(async () => documents[0].commercial_operation) };
+    const service = new PaymentsService({ getClientForCurrentContext: () => tx } as any, {} as any, currentAccounts as any, commercialFlow as any, {} as any, {} as any, {} as any, {} as any, {} as any);
     const sync = jest.spyOn(service as any, 'syncAdvanceCurrentAccountEntry').mockResolvedValue(undefined);
     return { service, tx, documents, payment, sync, currentAccounts };
   }
@@ -48,6 +49,29 @@ describe('aplicación de anticipos sin volver a mover dinero', () => {
     const preview = service.previewAdvanceForDocument({ currency_code: 'USD', exchange_rate: 1500 }, { currency_code: 'ARS' },100);
     expect(preview.max_payment_amount).toBe(0.06);
     expect(preview.max_payment_amount * preview.factor!).toBeLessThanOrEqual(100);
+  });
+  it.each([
+    ['INVOICE', 'INVOICE', true],
+    ['INVOICE', 'ORDER', false],
+    ['ORDER', 'ORDER', true],
+    ['ORDER', 'INVOICE', false],
+    ['BOTH', 'ORDER', true],
+    ['BOTH', 'INVOICE', false],
+  ])('con base %s aplica a %s solo si el circuito lo permite', async (basis, category, eligible) => {
+    const { service, tx, documents, payment } = setup();
+    payment.type = 'COLLECTION';
+    payment.party_type = 'CUSTOMER';
+    documents[0].document_types = { category, direction: 1, affects_payment: false };
+    documents[0].commercial_operation = { id: 'sale', payment_document_basis: basis, ordered_total: 100, paid_total: 0 };
+
+    const result = service.applyAdvance('p', { document_id: 'd', amount: 150000 }, 'user');
+    if (eligible) {
+      await result;
+      expect(tx.payment_documents.create).toHaveBeenCalledTimes(1);
+    } else {
+      await expect(result).rejects.toThrow('base de pagos configurada');
+      expect(tx.payment_documents.create).not.toHaveBeenCalled();
+    }
   });
   it.each(['cancelled','other-party','missing-rate','reserved','oversubscribed'])('rechaza %s antes de cambiar saldos o vínculos', async problem => {
     const { service, tx, documents, payment, sync } = setup();

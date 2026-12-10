@@ -115,6 +115,10 @@ export class CreatePartnerDto {
 
   @IsOptional()
   @IsBoolean()
+  customer_enabled?: boolean;
+
+  @IsOptional()
+  @IsBoolean()
   is_salesperson?: boolean;
 
   @IsOptional()

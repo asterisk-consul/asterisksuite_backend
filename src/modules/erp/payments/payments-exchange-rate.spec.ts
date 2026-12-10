@@ -78,3 +78,127 @@ describe('confirmación de pagos con cotización propia', () => {
     }), 'user', client);
   });
 });
+
+describe('corrección de cotización de anticipos confirmados', () => {
+  function setup({ currency = 'ARS', amount = 150000, includeDocument = false, documentCategory = 'INVOICE', sourceDocumentId = '' } = {}) {
+    const isOrder = documentCategory === 'ORDER';
+    const payment = {
+      id: 'advance', type: isOrder ? 'COLLECTION' : 'PAYMENT', status: 'PAID', payment_mode: 'ADVANCE', party_id: 'party',
+      currency_code: currency, amount, converted_amount: currency === 'USD' ? 1500 * amount : null,
+      date: new Date('2026-09-18T00:00:00Z'), exchange_rate: 1500, rate_type: 'OFFICIAL',
+      source_document_id: sourceDocumentId || null,
+    };
+    const document = {
+      id: isOrder ? 'order' : 'invoice', number: 20, currency_code: 'USD', total: 100, paid_amount: 100,
+      exchange_rate: 1400, converted_paid_amount: 140000,
+      document_types: { category: documentCategory, direction: isOrder ? 1 : -1 },
+      commercial_operation_id: isOrder ? 'sales-operation' : null,
+    };
+    const links = includeDocument ? [{ document_id: document.id, document, amount_applied: 150000 }] : [];
+    const bankMovement = { id: 'movement', amount: -amount, currency_code: currency };
+    const entry = { id: 'entry', current_account_id: 'account', amount, currency_code: currency, balance_before: 0, balance_after: -amount * 1500 };
+    const tx = {
+      $queryRaw: jest.fn().mockResolvedValue([]),
+      payments: { findUnique: jest.fn().mockResolvedValue(payment), update: jest.fn() },
+      payment_documents: { findMany: jest.fn().mockResolvedValue(links), update: jest.fn() },
+      documents: { findMany: jest.fn().mockResolvedValue([document]), groupBy: jest.fn().mockResolvedValue([]), update: jest.fn() },
+      cash_box_movements: { findMany: jest.fn().mockResolvedValue([]), create: jest.fn() },
+      bank_account_movements: { findMany: jest.fn().mockResolvedValue([bankMovement]), update: jest.fn(), create: jest.fn() },
+      credit_card_transactions: { findFirst: jest.fn().mockResolvedValue(null) },
+      withholdings: { updateMany: jest.fn() },
+      commercial_operations: { findMany: jest.fn().mockResolvedValue(isOrder
+        ? [{ id: 'sales-operation', root_document_id: document.id, currency_code: 'USD' }]
+        : []) },
+      current_accounts: { update: jest.fn(), findUnique: jest.fn().mockResolvedValue({ balance: -amount * 1600 }) },
+      current_account_entries: {
+        updateMany: jest.fn(), update: jest.fn(),
+        findMany: jest.fn(({ where }) => Promise.resolve(where.reference_type?.not ? [entry] : [])),
+      },
+    };
+    const client = { ...tx, $transaction: jest.fn(callback => callback(tx)) };
+    const commercialFlow = { refresh: jest.fn().mockResolvedValue(undefined) };
+    const service = new PaymentsService(
+      { getClientForCurrentContext: () => client } as any,
+      { getBaseCurrency: jest.fn().mockResolvedValue({ code: 'ARS' }) } as any,
+      {} as any, commercialFlow as any, {} as any, {} as any, {} as any, {} as any, {} as any,
+    );
+    jest.spyOn(service, 'findOne').mockResolvedValue(payment as any);
+    return { service, tx, commercialFlow };
+  }
+
+  it('guarda una cotización en un anticipo en pesos sin documentos', async () => {
+    const { service, tx } = setup();
+    await service.updateFinalizedFinancialDetails('advance', { rate_only: true, exchange_rate: 1600 }, 'user');
+
+    const updated = tx.payments.update.mock.calls[0][0].data;
+    expect(updated).toMatchObject({ exchange_rate: 1600, converted_amount: null });
+    expect(updated).not.toHaveProperty('amount');
+    expect(tx.documents.update).not.toHaveBeenCalled();
+    expect(tx.bank_account_movements.create).not.toHaveBeenCalled();
+  });
+
+  it('actualiza la valuación del anticipo en dólares sobre sus movimientos existentes', async () => {
+    const { service, tx } = setup({ currency: 'USD', amount: 100 });
+    await service.updateFinalizedFinancialDetails('advance', { rate_only: true, exchange_rate: 1600 }, 'user');
+
+    expect(tx.bank_account_movements.update).toHaveBeenCalledWith({ where: { id: 'movement' }, data: expect.objectContaining({ converted_amount: -160000 }) });
+    expect(tx.current_accounts.update).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ balance: { increment: -10000 } }) }));
+    expect(tx.bank_account_movements.create).not.toHaveBeenCalled();
+    expect(tx.cash_box_movements.create).not.toHaveBeenCalled();
+  });
+
+  it.each(['INVOICE', 'OPENING_BALANCE'])('recalcula un documento %s en dólares con el mismo anticipo en pesos', async (documentCategory) => {
+    const { service, tx } = setup({ includeDocument: true, documentCategory });
+    await service.updateFinalizedFinancialDetails('advance', { rate_only: true, exchange_rate: 1600 }, 'user');
+
+    expect(tx.documents.update).toHaveBeenCalledWith({
+      where: { id: 'invoice' },
+      data: expect.objectContaining({ paid_amount: 93.75, converted_paid_amount: 131250 }),
+    });
+    expect(tx.payment_documents.update).not.toHaveBeenCalled();
+  });
+
+  it('protege la cotización de un crédito cuyo origen es un saldo inicial', async () => {
+    const { service, tx } = setup({ sourceDocumentId: 'opening-credit' });
+
+    await expect(service.updateFinalizedFinancialDetails('advance', { rate_only: true, exchange_rate: 1600 }, 'user'))
+      .rejects.toThrow('con fondos registrados');
+    expect(tx.payments.update).not.toHaveBeenCalled();
+  });
+
+  it('actualiza una OV en dólares y refresca su operación comercial', async () => {
+    const { service, tx, commercialFlow } = setup({ includeDocument: true, documentCategory: 'ORDER' });
+    await service.updateFinalizedFinancialDetails('advance', { rate_only: true, exchange_rate: 1600 }, 'user');
+
+    expect(tx.documents.update).toHaveBeenCalledWith({
+      where: { id: 'order' },
+      data: expect.objectContaining({ paid_amount: 93.75, converted_paid_amount: 131250 }),
+    });
+    expect(commercialFlow.refresh).toHaveBeenCalledWith('sales-operation');
+  });
+
+  it('controla el saldo de la operación de la OV con las notas de crédito del circuito', async () => {
+    const { service, tx, commercialFlow } = setup({ includeDocument: true, documentCategory: 'ORDER' });
+    tx.documents.findMany.mockResolvedValue([{
+      id: 'order', number: 20, total: 100, currency_code: 'USD', paid_amount: 75, exchange_rate: 1400,
+      converted_paid_amount: 105000, commercial_operation_id: 'sales-operation',
+      document_types: { category: 'ORDER', direction: 1 },
+    }]);
+    tx.payment_documents.findMany.mockResolvedValueOnce([{
+      document_id: 'order', amount_applied: 112500, document: { currency_code: 'USD' },
+    }]);
+    tx.documents.groupBy.mockResolvedValueOnce([{ commercial_operation_id: 'sales-operation', _sum: { total: 20 } }]);
+    commercialFlow.refresh.mockResolvedValueOnce({ paid_total: 90, ordered_total: 100 });
+
+    await expect(service.updateFinalizedFinancialDetails('advance', { rate_only: true, exchange_rate: 1250 }, 'user'))
+      .rejects.toThrow('saldo pendiente de la operación comercial');
+    expect(commercialFlow.refresh).toHaveBeenCalledWith('sales-operation', expect.any(Object));
+  });
+
+  it('rechaza una cotización que excede lo que puede aplicarse a la factura', async () => {
+    const { service, tx } = setup({ includeDocument: true });
+    await expect(service.updateFinalizedFinancialDetails('advance', { rate_only: true, exchange_rate: 1400 }, 'user'))
+      .rejects.toThrow('supere su total pendiente');
+    expect(tx.documents.update).not.toHaveBeenCalled();
+  });
+});
