@@ -55,6 +55,11 @@ export type audit_logs = Prisma.audit_logsModel
  */
 export type bank_concepts = Prisma.bank_conceptsModel
 /**
+ * Model cash_flow_document_commitments
+ * 
+ */
+export type cash_flow_document_commitments = Prisma.cash_flow_document_commitmentsModel
+/**
  * Model product_costs
  * 
  */
@@ -1141,6 +1146,16 @@ export type current_accounts = Prisma.current_accountsModel
  * 
  */
 export type current_account_entries = Prisma.current_account_entriesModel
+/**
+ * Model current_account_small_balance_limits
+ * 
+ */
+export type current_account_small_balance_limits = Prisma.current_account_small_balance_limitsModel
+/**
+ * Model document_balance_adjustments
+ * 
+ */
+export type document_balance_adjustments = Prisma.document_balance_adjustmentsModel
 /**
  * Model warehouse_stock
  * 

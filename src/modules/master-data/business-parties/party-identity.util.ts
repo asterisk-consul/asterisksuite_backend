@@ -8,6 +8,10 @@ type IdentityExclusions = {
   partnerId?: string;
 };
 
+export function normalizePartyName(value: string): string {
+  return value.trim().replace(/\s+/g, ' ');
+}
+
 /** Normalize IDs for duplicate checks (CUIT/CUIL/DNI formatting is ignored). */
 export function normalizeIdentityDocument(value?: string | null): string {
   return (value ?? '').replace(/[^a-z0-9]/gi, '').toUpperCase();
@@ -18,9 +22,16 @@ export async function assertPartyNameIsUnique(
   prisma: PrismaTransactionClient,
   value: string,
   partyId?: string,
+  currentName?: string | null,
 ): Promise<string> {
-  const name = value.trim().replace(/\s+/g, ' ');
+  const name = normalizePartyName(value);
   if (!name) throw new BadRequestException('Ingresá el nombre o la razón social de la parte interesada');
+
+  // Saving another field on a historical duplicate must not be blocked just
+  // because its unchanged name also exists on another legacy record.
+  if (currentName != null && name.toLowerCase() === normalizePartyName(currentName).toLowerCase()) {
+    return name;
+  }
 
   const duplicate = await prisma.$queryRaw(Prisma.sql`
     SELECT name

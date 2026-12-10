@@ -131,4 +131,9 @@ export class DocumentAccessService {
       canImport: can('business_parties.import'),
     };
   }
+
+  async canManageCreditorRole(userId: string, companyRole?: string) {
+    if (companyRole === 'OWNER') return true;
+    return (await this.contexts.build(userId)).can('creditors.create');
+  }
 }

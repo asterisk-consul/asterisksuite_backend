@@ -162,6 +162,14 @@ export class CreateEmployeeDto {
   exemption_rate?: number;
 
   @IsOptional()
+  @IsBoolean()
+  customer_enabled?: boolean;
+
+  @IsOptional()
+  @IsBoolean()
+  creditor_enabled?: boolean;
+
+  @IsOptional()
   @IsArray()
   @ValidateNested({ each: true })
   @Type(() => CreatePartyLocationDto)

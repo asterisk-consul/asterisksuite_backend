@@ -7,6 +7,7 @@ import {
   IsEnum,
   IsNumber,
   IsIn,
+  IsDateString,
   Max,
   Min,
   MaxLength,
@@ -177,6 +178,10 @@ export class CreateBusinessPartyDto {
   @IsBoolean()
   customer_enabled?: boolean;
 
+  @IsOptional()
+  @IsBoolean()
+  creditor_enabled?: boolean;
+
   // ─── Datos societarios del socio vinculado (type = PARTNER) ───
   @IsOptional()
   @IsIn(['PARTNER', 'INVESTOR'])
@@ -185,6 +190,10 @@ export class CreateBusinessPartyDto {
   @IsOptional()
   @IsString()
   share_percentage?: string | null;
+
+  @IsOptional()
+  @IsDateString()
+  share_percentage_effective_from?: string | null;
 
   @IsOptional()
   @IsString()

@@ -1,4 +1,4 @@
-import { IsBoolean, IsOptional, IsString, IsUUID, MaxLength, ValidateNested, IsArray, IsNumber, IsIn, Min, Max } from 'class-validator';
+import { IsBoolean, IsOptional, IsString, IsUUID, MaxLength, ValidateNested, IsArray, IsNumber, IsIn, Min, Max, IsDateString } from 'class-validator';
 import { Type } from 'class-transformer';
 import { CreateUserDto } from '../../employees/dto/create-user.dto';
 
@@ -106,6 +106,10 @@ export class CreatePartnerDto {
   share_percentage?: string;
 
   @IsOptional()
+  @IsDateString()
+  share_percentage_effective_from?: string | null;
+
+  @IsOptional()
   @IsString()
   capital_contributed?: string;
 
@@ -116,6 +120,10 @@ export class CreatePartnerDto {
   @IsOptional()
   @IsBoolean()
   customer_enabled?: boolean;
+
+  @IsOptional()
+  @IsBoolean()
+  creditor_enabled?: boolean;
 
   @IsOptional()
   @IsBoolean()

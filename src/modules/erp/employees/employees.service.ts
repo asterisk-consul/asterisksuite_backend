@@ -6,6 +6,7 @@ import { CreateEmployeeDto } from './dto/create-employee.dto';
 import { UpdateEmployeeDto } from './dto/update-employee.dto';
 import { validateDocumentNumber } from '@/common/validators/document.validator';
 import { assertPartyIdentityIsUnique, assertPartyNameIsUnique } from '@/modules/master-data/business-parties/party-identity.util';
+import { normalizePartyVatCondition, requireCommercialVatCondition } from '@/modules/master-data/business-parties/party-vat-condition';
 import * as bcrypt from 'bcrypt';
 
 @Injectable()
@@ -30,6 +31,19 @@ export class EmployeesService {
 
     await assertPartyIdentityIsUnique(this.prisma, [dto.document_number, dto.tax_id], { partyId: dto.party_id });
     const partyName = dto.party_id ? null : await assertPartyNameIsUnique(this.prisma, dto.business_name || `${dto.first_name} ${dto.last_name}`);
+    let existingParty: any = null;
+    if (dto.party_id) {
+      existingParty = await this.prisma.business_parties.findFirst({
+        where: { id: dto.party_id, deleted_at: null },
+        select: { id: true, type: true, vat_condition: true },
+      });
+      if (!existingParty) throw new NotFoundException('business_party no encontrado');
+      if (existingParty.type !== 'EMPLOYEE') {
+        throw new BadRequestException(`El business_party tiene tipo "${existingParty.type}", se esperaba "EMPLOYEE"`);
+      }
+    }
+    const vatCondition = normalizePartyVatCondition(dto.vat_condition ?? existingParty?.vat_condition);
+    if (dto.customer_enabled) requireCommercialVatCondition(vatCondition);
 
     let finalUserId = dto.user_id;
     const preparedWhatsAppPhone = dto.create_user
@@ -73,14 +87,8 @@ export class EmployeesService {
     let partyId = dto.party_id;
     if (partyId) {
       // Validar que el party exista y sea tipo EMPLOYEE
-      const party = await this.prisma.business_parties.findFirst({
-        where: { id: partyId, deleted_at: null },
-      });
-      if (!party) {
-        throw new NotFoundException('business_party no encontrado');
-      }
-      if (party.type !== 'EMPLOYEE') {
-        throw new BadRequestException(`El business_party tiene tipo "${party.type}", se esperaba "EMPLOYEE"`);
+      if (dto.vat_condition !== undefined) {
+        await this.prisma.business_parties.update({ where: { id: partyId }, data: { vat_condition: vatCondition } });
       }
     } else {
       const party = await this.prisma.business_parties.create({
@@ -90,7 +98,7 @@ export class EmployeesService {
           email: dto.email,
           tax_id: dto.tax_id || dto.document_number,
           document_type: dto.document_type,
-          vat_condition: dto.vat_condition,
+          vat_condition: vatCondition,
           exemption_rate: dto.exemption_rate,
           active: dto.is_active ?? true,
           created_by: userId,
@@ -135,6 +143,20 @@ export class EmployeesService {
       create: { party_id: partyId, role: 'EMPLOYEE', active: dto.is_active ?? true, created_by: userId },
       update: { active: dto.is_active ?? true, updated_by: userId },
     });
+    if (dto.customer_enabled) {
+      await this.prisma.business_party_roles.upsert({
+        where: { party_id_role: { party_id: partyId, role: 'CUSTOMER' } },
+        create: { party_id: partyId, role: 'CUSTOMER', active: true, created_by: userId },
+        update: { active: true, updated_by: userId },
+      });
+    }
+    if (dto.creditor_enabled) {
+      await this.prisma.business_party_roles.upsert({
+        where: { party_id_role: { party_id: partyId, role: 'CREDITOR' } },
+        create: { party_id: partyId, role: 'CREDITOR', active: true, created_by: userId },
+        update: { active: true, updated_by: userId },
+      });
+    }
 
     // Bidireccional: actualizar users.employee_id en public
     if (finalUserId) {
@@ -177,6 +199,7 @@ export class EmployeesService {
       include: {
         party: {
           include: {
+            roles: true,
             party_locations: { include: { locations: true } },
             party_contacts: true,
             party_bank_accounts: true,
@@ -218,7 +241,7 @@ export class EmployeesService {
     const employee = await this.findOne(id);
 
     if (dto.business_name !== undefined && employee.party_id) {
-      dto.business_name = await assertPartyNameIsUnique(this.prisma, dto.business_name, employee.party_id);
+      dto.business_name = await assertPartyNameIsUnique(this.prisma, dto.business_name, employee.party_id, employee.party?.name);
     }
 
     if (dto.document_type !== undefined || dto.document_number !== undefined) {
@@ -235,15 +258,19 @@ export class EmployeesService {
     }
 
     // Extraer campos de business_party del DTO
-    const { locations, contacts, bank_accounts, business_name, email, tax_id, vat_condition, exemption_rate, ...employeeData } = dto;
+    const { locations, contacts, bank_accounts, business_name, email, tax_id, vat_condition, exemption_rate, customer_enabled, creditor_enabled, ...employeeData } = dto;
+    const currentCustomerEnabled = employee.party?.roles?.some((role: any) => role.role === 'CUSTOMER' && role.active) ?? false;
+    const nextCustomerEnabled = customer_enabled ?? currentCustomerEnabled;
+    const nextVatCondition = normalizePartyVatCondition(vat_condition !== undefined ? vat_condition : employee.party?.vat_condition);
+    if (nextCustomerEnabled) requireCommercialVatCondition(nextVatCondition);
 
     // Actualizar business_party si hay campos relacionados
-    if (employee.party_id && (business_name || email || tax_id || vat_condition || exemption_rate !== undefined || locations || contacts || bank_accounts)) {
+    if (employee.party_id && (business_name || email || tax_id || vat_condition !== undefined || exemption_rate !== undefined || locations || contacts || bank_accounts || customer_enabled !== undefined)) {
       const partyUpdateData: Record<string, any> = {};
       if (business_name !== undefined) partyUpdateData.name = business_name;
       if (email !== undefined) partyUpdateData.email = email;
       if (tax_id !== undefined) partyUpdateData.tax_id = tax_id;
-      if (vat_condition !== undefined) partyUpdateData.vat_condition = vat_condition;
+      if (vat_condition !== undefined || customer_enabled === true) partyUpdateData.vat_condition = nextVatCondition;
       if (exemption_rate !== undefined) partyUpdateData.exemption_rate = exemption_rate;
 
       await this.prisma.business_parties.update({
@@ -279,6 +306,20 @@ export class EmployeesService {
         create: { party_id: employee.party_id, role: 'EMPLOYEE', active: updated.is_active, created_by: userId },
         update: { active: updated.is_active, updated_by: userId },
       });
+      if (customer_enabled !== undefined) {
+        await this.prisma.business_party_roles.upsert({
+          where: { party_id_role: { party_id: employee.party_id, role: 'CUSTOMER' } },
+          create: { party_id: employee.party_id, role: 'CUSTOMER', active: customer_enabled, created_by: userId },
+          update: { active: customer_enabled, updated_by: userId },
+        });
+      }
+      if (creditor_enabled !== undefined) {
+        await this.prisma.business_party_roles.upsert({
+          where: { party_id_role: { party_id: employee.party_id, role: 'CREDITOR' } },
+          create: { party_id: employee.party_id, role: 'CREDITOR', active: creditor_enabled, created_by: userId },
+          update: { active: creditor_enabled, updated_by: userId },
+        });
+      }
     }
 
     return updated;

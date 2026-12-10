@@ -578,37 +578,37 @@ model cash_box_transfers {
 // ─── PAGOS Y COBROS ─────────────────────────────────────
 
 model payments {
-  advance_followup payment_advance_followups?
-  creditor_loan_payment creditor_loan_payments?
-  id                        String            @id @default(uuid()) @db.Uuid
+  advance_followup          payment_advance_followups?
+  creditor_loan_payment     creditor_loan_payments?
+  id                        String                     @id @default(uuid()) @db.Uuid
   number                    Int
   type                      PaymentType
-  date                      DateTime          @db.Date
-  party_id                  String?           @db.Uuid
-  party_type                String?           @db.VarChar(20)
-  source_document_id        String?           @unique @db.Uuid
+  date                      DateTime                   @db.Date
+  party_id                  String?                    @db.Uuid
+  party_type                String?                    @db.VarChar(20)
+  source_document_id        String?                    @unique @db.Uuid
   payment_method            PaymentMethod
-  amount                    Decimal           @db.Decimal(15, 2)
-  currency_code             String            @db.VarChar(10)
-  exchange_rate             Decimal?          @db.Decimal(18, 6)
+  amount                    Decimal                    @db.Decimal(15, 2)
+  currency_code             String                     @db.VarChar(10)
+  exchange_rate             Decimal?                   @db.Decimal(18, 6)
   rate_type                 CurrencyRateType?
-  converted_amount          Decimal?          @db.Decimal(15, 2)
-  exchange_note             String?           @db.VarChar(255)
-  description               String?           @db.VarChar(255)
-  reference                 String?           @db.VarChar(100)
-  bank_account_id           String?           @db.Uuid
-  cash_box_id               String?           @db.Uuid
-  bank_account_company_id   String?           @db.Uuid
-  bank_account_external_id  String?           @db.Uuid
-  cash_box_company_id       String?           @db.Uuid
-  cash_box_external_id      String?           @db.Uuid
-  account_id                String?           @db.Uuid
-  status                    PaymentStatus     @default(DRAFT)
-  payment_mode              PaymentMode       @default(NORMAL)
+  converted_amount          Decimal?                   @db.Decimal(15, 2)
+  exchange_note             String?                    @db.VarChar(255)
+  description               String?                    @db.VarChar(255)
+  reference                 String?                    @db.VarChar(100)
+  bank_account_id           String?                    @db.Uuid
+  cash_box_id               String?                    @db.Uuid
+  bank_account_company_id   String?                    @db.Uuid
+  bank_account_external_id  String?                    @db.Uuid
+  cash_box_company_id       String?                    @db.Uuid
+  cash_box_external_id      String?                    @db.Uuid
+  account_id                String?                    @db.Uuid
+  status                    PaymentStatus              @default(DRAFT)
+  payment_mode              PaymentMode                @default(NORMAL)
   confirmed_at              DateTime?
-  confirmed_by              String?           @db.Uuid
-  payment_date              DateTime?         @db.Date
-  withholding_remittance_id String?           @db.Uuid
+  confirmed_by              String?                    @db.Uuid
+  payment_date              DateTime?                  @db.Date
+  withholding_remittance_id String?                    @db.Uuid
 
   created_at DateTime  @default(now()) @db.Timestamp(6)
   updated_at DateTime? @updatedAt @db.Timestamp(6)
@@ -618,7 +618,7 @@ model payments {
   deleted_by String?   @db.Uuid
 
   party                            business_parties?                  @relation(fields: [party_id], references: [id])
-  source_document                  documents?                          @relation("PaymentSourceDocument", fields: [source_document_id], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  source_document                  documents?                         @relation("PaymentSourceDocument", fields: [source_document_id], references: [id], onDelete: SetNull, onUpdate: Cascade)
   bank_account                     bank_accounts?                     @relation(fields: [bank_account_id], references: [id])
   cash_box                         cash_boxes?                        @relation(fields: [cash_box_id], references: [id])
   account                          accounts?                          @relation(fields: [account_id], references: [id])
@@ -1052,8 +1052,8 @@ model current_account_entries {
   updated_by String?   @db.Uuid
   deleted_by String?   @db.Uuid
 
-  current_account current_accounts @relation(fields: [current_account_id], references: [id])
-  payment         payments?        @relation(fields: [payment_id], references: [id])
+  current_account              current_accounts               @relation(fields: [current_account_id], references: [id])
+  payment                      payments?                      @relation(fields: [payment_id], references: [id])
   document_balance_adjustments document_balance_adjustments[]
 
   @@index([current_account_id])
@@ -1063,14 +1063,14 @@ model current_account_entries {
 }
 
 model current_account_small_balance_limits {
-  currency_code          String   @id @db.VarChar(10)
-  max_remaining_percent  Decimal  @db.Decimal(7, 4)
-  max_amount             Decimal  @db.Decimal(15, 2)
-  active                 Boolean  @default(true)
-  created_at             DateTime @default(now()) @db.Timestamp(6)
-  updated_at             DateTime? @updatedAt @db.Timestamp(6)
-  created_by             String?  @db.Uuid
-  updated_by             String?  @db.Uuid
+  currency_code         String    @id @db.VarChar(10)
+  max_remaining_percent Decimal   @db.Decimal(7, 4)
+  max_amount            Decimal   @db.Decimal(15, 2)
+  active                Boolean   @default(true)
+  created_at            DateTime  @default(now()) @db.Timestamp(6)
+  updated_at            DateTime? @updatedAt @db.Timestamp(6)
+  created_by            String?   @db.Uuid
+  updated_by            String?   @db.Uuid
 
   @@schema("tenant")
 }
@@ -1088,10 +1088,10 @@ model document_balance_adjustments {
   deleted_at               DateTime?
   deleted_by               String?   @db.Uuid
 
-  document documents @relation(fields: [document_id], references: [id], onDelete: Cascade)
+  document              documents                @relation(fields: [document_id], references: [id], onDelete: Cascade)
   current_account_entry current_account_entries? @relation(fields: [current_account_entry_id], references: [id], onDelete: Cascade)
 
-  @@index([document_id, deleted_at])
   @@unique([current_account_entry_id, document_id], map: "document_balance_adjustments_entry_document_key")
+  @@index([document_id, deleted_at])
   @@schema("tenant")
 }

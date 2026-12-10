@@ -26,6 +26,8 @@ import { LinkBusinessPartyLocationDto } from './dto/link-business-party-location
 import { JwtAuthGuard } from '@/auth/jwt/jwt-auth.guard';
 import { RequirePermissions } from '@/access-control/decorators/require-permissions.decorator';
 import { DocumentAccessService } from '@/access-control/services/document-access.service';
+import { PlatformModulesService } from '@/modules/core/platform-modules/platform-modules.service';
+import { getCurrentCompanyId } from '@/common/context/request-context.helpers';
 import type { BusinessPartyScope } from '@/access-control/business-party-permissions';
 import type { AuthUser } from '@/auth/types/auth-user.interface';
 
@@ -42,7 +44,19 @@ export class BusinessPartiesController {
   constructor(
     private readonly service: BusinessPartiesService,
     private readonly access: DocumentAccessService,
+    private readonly platformModules: PlatformModulesService,
   ) {}
+
+  private async assertCreditorRoleAccess(req: PartyRequest) {
+    const companyId = getCurrentCompanyId();
+    const module = companyId ? await this.platformModules.getModule(companyId, 'CREDITORS') : null;
+    if (!module || module.state !== 'ENABLED') {
+      throw new ForbiddenException('El módulo Acreedores no está habilitado para esta empresa.');
+    }
+    if (!(await this.access.canManageCreditorRole(req.user.id, req.companyUserRole))) {
+      throw new ForbiddenException('No tenés permiso para asociar acreedores.');
+    }
+  }
 
   private getPartyAccess(req: PartyRequest) {
     return this.access.getBusinessPartyAccess(req.user.id, req.companyUserRole);
@@ -51,6 +65,7 @@ export class BusinessPartiesController {
   @Post()
   async create(@Body() dto: CreateBusinessPartyDto, @Req() req: PartyRequest) {
     const { create, read } = await this.getPartyAccess(req);
+    if (dto.creditor_enabled && dto.type !== 'CREDITOR') await this.assertCreditorRoleAccess(req);
     return this.service.create(dto, requirePartyScope(create), read);
   }
 
@@ -377,6 +392,7 @@ export class BusinessPartiesController {
   @Patch(':id')
   async update(@Param('id') id: string, @Body() dto: UpdateBusinessPartyDto, @Req() req: PartyRequest) {
     const { update, read } = await this.getPartyAccess(req);
+    if (dto.creditor_enabled !== undefined && dto.type !== 'CREDITOR') await this.assertCreditorRoleAccess(req);
     return this.service.update(id, dto, requirePartyScope(update), read);
   }
 

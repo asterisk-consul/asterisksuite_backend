@@ -387,6 +387,7 @@ export const ModelName = {
   accounts: 'accounts',
   audit_logs: 'audit_logs',
   bank_concepts: 'bank_concepts',
+  cash_flow_document_commitments: 'cash_flow_document_commitments',
   product_costs: 'product_costs',
   product_cost_breakdowns: 'product_cost_breakdowns',
   cost_components: 'cost_components',
@@ -604,6 +605,8 @@ export const ModelName = {
   credit_card_summary_items: 'credit_card_summary_items',
   current_accounts: 'current_accounts',
   current_account_entries: 'current_account_entries',
+  current_account_small_balance_limits: 'current_account_small_balance_limits',
+  document_balance_adjustments: 'document_balance_adjustments',
   warehouse_stock: 'warehouse_stock',
   stock_reservations: 'stock_reservations',
   stock_reservation_allocations: 'stock_reservation_allocations',
@@ -629,7 +632,7 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
     omit: GlobalOmitOptions
   }
   meta: {
-    modelProps: "accounts" | "audit_logs" | "bank_concepts" | "product_costs" | "product_cost_breakdowns" | "cost_components" | "cost_templates" | "cost_template_components" | "creditor_loans" | "creditor_installments" | "creditor_interest_events" | "creditor_loan_payments" | "currencies" | "currency_rates" | "dashboard_configs" | "document_sequences" | "commercial_adjustment_concepts" | "document_type_sequences" | "document_item_taxes" | "document_items" | "document_print_templates" | "document_taxes" | "document_types" | "document_type_taxes" | "documents" | "document_activity_events" | "fiscal_authorizations" | "fiscal_authorization_settings" | "fiscal_authorization_alerts" | "presupuesto_documents" | "orden_venta_documents" | "sales_commission_assignments" | "orden_compra_documents" | "employees" | "partners" | "product_structure_versions" | "entity_photos" | "files" | "intake_records" | "financial_investments" | "financial_investment_valuations" | "financial_investment_transactions" | "tax_jurisdictions" | "withholding_concepts" | "business_party_withholding_profiles" | "business_party_iibb_registrations" | "company_tax_jurisdictions" | "tax_rules" | "tax_rule_brackets" | "withholdings" | "withholding_remittances" | "withholding_tax_applications" | "withholding_allocations" | "hr_accounts" | "hr_account_entries" | "hr_vales" | "hr_vale_partner_share_details" | "hr_partner_investment_plans" | "hr_partner_investment_installments" | "hr_vale_commission_details" | "international_operations" | "international_operation_quotes" | "international_containers" | "container_events" | "international_operation_documents" | "international_operation_payments" | "international_operation_settings" | "cargo_transfer_items" | "cargo_transfers" | "delivery_notes" | "drivers" | "picking_items" | "picking_orders" | "picking_results" | "picking_sources" | "trip_cargo" | "trip_temperature_logs" | "dispatch_orders" | "dispatch_order_items" | "trips" | "trip_stops" | "trip_stop_orders" | "corridors" | "corridor_stops" | "vehicles" | "vehicle_combinations" | "transport_document_types" | "documents_vehicle" | "documents_driver" | "transfer_rates" | "dispatch_rates" | "maintenance_orders" | "maintenance_tasks" | "maintenance_parts" | "maintenance_labor" | "maintenance_services" | "maintenance_status_history" | "tires" | "vehicle_tire_positions" | "tire_movements" | "tire_position_history" | "maintenance_plans" | "maintenance_plan_assets" | "system_modules" | "locations" | "user_notifications" | "user_notification_alert_dismissals" | "operation_taxes" | "pallet_items" | "pallets" | "business_parties" | "business_party_roles" | "party_bank_accounts" | "party_locations" | "party_contacts" | "payment_advance_followups" | "treasury_advance_settings" | "product_price" | "products" | "units" | "product_variants" | "product_components" | "categories" | "product_categories" | "tags" | "product_tags" | "attributes" | "product_attribute_values" | "product_variant_prices" | "product_variant_costs" | "product_suppliers" | "product_party_prices" | "product_party_price_history" | "price_lists" | "product_list_prices" | "companies" | "intercompany_treasury_shares" | "task_external_shares" | "task_external_share_users" | "intercompany_treasury_operations" | "platform_modules" | "subscription_plans" | "subscription_plan_modules" | "company_subscriptions" | "company_module_overrides" | "refresh_tokens" | "audit_logs_public" | "users" | "user_profile_avatars" | "company_users" | "platform_admin_assignments" | "platform_admin_company_scopes" | "company_tax_settings" | "company_arca_settings" | "user_table_preferences" | "company_whatsapp_report_settings" | "company_whatsapp_report_runs" | "mcp_oauth_clients" | "mcp_oauth_pending_authorizations" | "mcp_oauth_grants" | "mcp_oauth_codes" | "mcp_oauth_refresh_tokens" | "permissions" | "business_roles" | "business_role_permissions" | "business_user_roles" | "user_permission_overrides" | "sales_flow_settings" | "sales_partner_share_assignments" | "commercial_operations" | "task_boards" | "task_board_columns" | "tasks" | "task_relations" | "task_members" | "task_labels" | "task_categories" | "task_label_assignments" | "task_comments" | "task_comment_reactions" | "task_work_logs" | "task_active_timers" | "task_checklists" | "task_checklist_items" | "task_board_column_preferences" | "tax_categories" | "tax_category_taxes" | "product_taxes" | "taxes" | "treasury_obligation_templates" | "treasury_obligations" | "bank_accounts" | "bank_charge_rules" | "bank_account_user_roles" | "bank_operations" | "bank_account_movements" | "bank_movement_accounting_entries" | "bank_movement_accounting_lines" | "payment_bank_charges" | "cash_boxes" | "cash_box_sessions" | "cash_box_balances" | "cash_box_movements" | "cash_box_renditions" | "cash_box_user_roles" | "cash_box_transfers" | "payments" | "payment_tenders" | "payment_documents" | "checks" | "payment_checks" | "credit_cards" | "credit_card_transactions" | "credit_card_settlements" | "bank_account_transfers" | "credit_card_installments" | "credit_card_summaries" | "credit_card_summary_items" | "current_accounts" | "current_account_entries" | "warehouse_stock" | "stock_reservations" | "stock_reservation_allocations" | "warehouse_stock_movements" | "warehouses" | "stock_replenishment_policies" | "user_whatsapp_contacts" | "company_whatsapp_notification_settings" | "whatsapp_notification_outbox" | "whatsapp_notification_dispatch_state"
+    modelProps: "accounts" | "audit_logs" | "bank_concepts" | "cash_flow_document_commitments" | "product_costs" | "product_cost_breakdowns" | "cost_components" | "cost_templates" | "cost_template_components" | "creditor_loans" | "creditor_installments" | "creditor_interest_events" | "creditor_loan_payments" | "currencies" | "currency_rates" | "dashboard_configs" | "document_sequences" | "commercial_adjustment_concepts" | "document_type_sequences" | "document_item_taxes" | "document_items" | "document_print_templates" | "document_taxes" | "document_types" | "document_type_taxes" | "documents" | "document_activity_events" | "fiscal_authorizations" | "fiscal_authorization_settings" | "fiscal_authorization_alerts" | "presupuesto_documents" | "orden_venta_documents" | "sales_commission_assignments" | "orden_compra_documents" | "employees" | "partners" | "product_structure_versions" | "entity_photos" | "files" | "intake_records" | "financial_investments" | "financial_investment_valuations" | "financial_investment_transactions" | "tax_jurisdictions" | "withholding_concepts" | "business_party_withholding_profiles" | "business_party_iibb_registrations" | "company_tax_jurisdictions" | "tax_rules" | "tax_rule_brackets" | "withholdings" | "withholding_remittances" | "withholding_tax_applications" | "withholding_allocations" | "hr_accounts" | "hr_account_entries" | "hr_vales" | "hr_vale_partner_share_details" | "hr_partner_investment_plans" | "hr_partner_investment_installments" | "hr_vale_commission_details" | "international_operations" | "international_operation_quotes" | "international_containers" | "container_events" | "international_operation_documents" | "international_operation_payments" | "international_operation_settings" | "cargo_transfer_items" | "cargo_transfers" | "delivery_notes" | "drivers" | "picking_items" | "picking_orders" | "picking_results" | "picking_sources" | "trip_cargo" | "trip_temperature_logs" | "dispatch_orders" | "dispatch_order_items" | "trips" | "trip_stops" | "trip_stop_orders" | "corridors" | "corridor_stops" | "vehicles" | "vehicle_combinations" | "transport_document_types" | "documents_vehicle" | "documents_driver" | "transfer_rates" | "dispatch_rates" | "maintenance_orders" | "maintenance_tasks" | "maintenance_parts" | "maintenance_labor" | "maintenance_services" | "maintenance_status_history" | "tires" | "vehicle_tire_positions" | "tire_movements" | "tire_position_history" | "maintenance_plans" | "maintenance_plan_assets" | "system_modules" | "locations" | "user_notifications" | "user_notification_alert_dismissals" | "operation_taxes" | "pallet_items" | "pallets" | "business_parties" | "business_party_roles" | "party_bank_accounts" | "party_locations" | "party_contacts" | "payment_advance_followups" | "treasury_advance_settings" | "product_price" | "products" | "units" | "product_variants" | "product_components" | "categories" | "product_categories" | "tags" | "product_tags" | "attributes" | "product_attribute_values" | "product_variant_prices" | "product_variant_costs" | "product_suppliers" | "product_party_prices" | "product_party_price_history" | "price_lists" | "product_list_prices" | "companies" | "intercompany_treasury_shares" | "task_external_shares" | "task_external_share_users" | "intercompany_treasury_operations" | "platform_modules" | "subscription_plans" | "subscription_plan_modules" | "company_subscriptions" | "company_module_overrides" | "refresh_tokens" | "audit_logs_public" | "users" | "user_profile_avatars" | "company_users" | "platform_admin_assignments" | "platform_admin_company_scopes" | "company_tax_settings" | "company_arca_settings" | "user_table_preferences" | "company_whatsapp_report_settings" | "company_whatsapp_report_runs" | "mcp_oauth_clients" | "mcp_oauth_pending_authorizations" | "mcp_oauth_grants" | "mcp_oauth_codes" | "mcp_oauth_refresh_tokens" | "permissions" | "business_roles" | "business_role_permissions" | "business_user_roles" | "user_permission_overrides" | "sales_flow_settings" | "sales_partner_share_assignments" | "commercial_operations" | "task_boards" | "task_board_columns" | "tasks" | "task_relations" | "task_members" | "task_labels" | "task_categories" | "task_label_assignments" | "task_comments" | "task_comment_reactions" | "task_work_logs" | "task_active_timers" | "task_checklists" | "task_checklist_items" | "task_board_column_preferences" | "tax_categories" | "tax_category_taxes" | "product_taxes" | "taxes" | "treasury_obligation_templates" | "treasury_obligations" | "bank_accounts" | "bank_charge_rules" | "bank_account_user_roles" | "bank_operations" | "bank_account_movements" | "bank_movement_accounting_entries" | "bank_movement_accounting_lines" | "payment_bank_charges" | "cash_boxes" | "cash_box_sessions" | "cash_box_balances" | "cash_box_movements" | "cash_box_renditions" | "cash_box_user_roles" | "cash_box_transfers" | "payments" | "payment_tenders" | "payment_documents" | "checks" | "payment_checks" | "credit_cards" | "credit_card_transactions" | "credit_card_settlements" | "bank_account_transfers" | "credit_card_installments" | "credit_card_summaries" | "credit_card_summary_items" | "current_accounts" | "current_account_entries" | "current_account_small_balance_limits" | "document_balance_adjustments" | "warehouse_stock" | "stock_reservations" | "stock_reservation_allocations" | "warehouse_stock_movements" | "warehouses" | "stock_replenishment_policies" | "user_whatsapp_contacts" | "company_whatsapp_notification_settings" | "whatsapp_notification_outbox" | "whatsapp_notification_dispatch_state"
     txIsolationLevel: TransactionIsolationLevel
   }
   model: {
@@ -852,6 +855,80 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
         count: {
           args: Prisma.bank_conceptsCountArgs<ExtArgs>
           result: runtime.Types.Utils.Optional<Prisma.Bank_conceptsCountAggregateOutputType> | number
+        }
+      }
+    }
+    cash_flow_document_commitments: {
+      payload: Prisma.$cash_flow_document_commitmentsPayload<ExtArgs>
+      fields: Prisma.cash_flow_document_commitmentsFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.cash_flow_document_commitmentsFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$cash_flow_document_commitmentsPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.cash_flow_document_commitmentsFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$cash_flow_document_commitmentsPayload>
+        }
+        findFirst: {
+          args: Prisma.cash_flow_document_commitmentsFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$cash_flow_document_commitmentsPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.cash_flow_document_commitmentsFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$cash_flow_document_commitmentsPayload>
+        }
+        findMany: {
+          args: Prisma.cash_flow_document_commitmentsFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$cash_flow_document_commitmentsPayload>[]
+        }
+        create: {
+          args: Prisma.cash_flow_document_commitmentsCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$cash_flow_document_commitmentsPayload>
+        }
+        createMany: {
+          args: Prisma.cash_flow_document_commitmentsCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.cash_flow_document_commitmentsCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$cash_flow_document_commitmentsPayload>[]
+        }
+        delete: {
+          args: Prisma.cash_flow_document_commitmentsDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$cash_flow_document_commitmentsPayload>
+        }
+        update: {
+          args: Prisma.cash_flow_document_commitmentsUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$cash_flow_document_commitmentsPayload>
+        }
+        deleteMany: {
+          args: Prisma.cash_flow_document_commitmentsDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.cash_flow_document_commitmentsUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.cash_flow_document_commitmentsUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$cash_flow_document_commitmentsPayload>[]
+        }
+        upsert: {
+          args: Prisma.cash_flow_document_commitmentsUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$cash_flow_document_commitmentsPayload>
+        }
+        aggregate: {
+          args: Prisma.Cash_flow_document_commitmentsAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateCash_flow_document_commitments>
+        }
+        groupBy: {
+          args: Prisma.cash_flow_document_commitmentsGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.Cash_flow_document_commitmentsGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.cash_flow_document_commitmentsCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.Cash_flow_document_commitmentsCountAggregateOutputType> | number
         }
       }
     }
@@ -16913,6 +16990,154 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
         }
       }
     }
+    current_account_small_balance_limits: {
+      payload: Prisma.$current_account_small_balance_limitsPayload<ExtArgs>
+      fields: Prisma.current_account_small_balance_limitsFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.current_account_small_balance_limitsFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$current_account_small_balance_limitsPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.current_account_small_balance_limitsFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$current_account_small_balance_limitsPayload>
+        }
+        findFirst: {
+          args: Prisma.current_account_small_balance_limitsFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$current_account_small_balance_limitsPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.current_account_small_balance_limitsFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$current_account_small_balance_limitsPayload>
+        }
+        findMany: {
+          args: Prisma.current_account_small_balance_limitsFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$current_account_small_balance_limitsPayload>[]
+        }
+        create: {
+          args: Prisma.current_account_small_balance_limitsCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$current_account_small_balance_limitsPayload>
+        }
+        createMany: {
+          args: Prisma.current_account_small_balance_limitsCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.current_account_small_balance_limitsCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$current_account_small_balance_limitsPayload>[]
+        }
+        delete: {
+          args: Prisma.current_account_small_balance_limitsDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$current_account_small_balance_limitsPayload>
+        }
+        update: {
+          args: Prisma.current_account_small_balance_limitsUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$current_account_small_balance_limitsPayload>
+        }
+        deleteMany: {
+          args: Prisma.current_account_small_balance_limitsDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.current_account_small_balance_limitsUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.current_account_small_balance_limitsUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$current_account_small_balance_limitsPayload>[]
+        }
+        upsert: {
+          args: Prisma.current_account_small_balance_limitsUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$current_account_small_balance_limitsPayload>
+        }
+        aggregate: {
+          args: Prisma.Current_account_small_balance_limitsAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateCurrent_account_small_balance_limits>
+        }
+        groupBy: {
+          args: Prisma.current_account_small_balance_limitsGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.Current_account_small_balance_limitsGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.current_account_small_balance_limitsCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.Current_account_small_balance_limitsCountAggregateOutputType> | number
+        }
+      }
+    }
+    document_balance_adjustments: {
+      payload: Prisma.$document_balance_adjustmentsPayload<ExtArgs>
+      fields: Prisma.document_balance_adjustmentsFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.document_balance_adjustmentsFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$document_balance_adjustmentsPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.document_balance_adjustmentsFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$document_balance_adjustmentsPayload>
+        }
+        findFirst: {
+          args: Prisma.document_balance_adjustmentsFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$document_balance_adjustmentsPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.document_balance_adjustmentsFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$document_balance_adjustmentsPayload>
+        }
+        findMany: {
+          args: Prisma.document_balance_adjustmentsFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$document_balance_adjustmentsPayload>[]
+        }
+        create: {
+          args: Prisma.document_balance_adjustmentsCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$document_balance_adjustmentsPayload>
+        }
+        createMany: {
+          args: Prisma.document_balance_adjustmentsCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.document_balance_adjustmentsCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$document_balance_adjustmentsPayload>[]
+        }
+        delete: {
+          args: Prisma.document_balance_adjustmentsDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$document_balance_adjustmentsPayload>
+        }
+        update: {
+          args: Prisma.document_balance_adjustmentsUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$document_balance_adjustmentsPayload>
+        }
+        deleteMany: {
+          args: Prisma.document_balance_adjustmentsDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.document_balance_adjustmentsUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.document_balance_adjustmentsUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$document_balance_adjustmentsPayload>[]
+        }
+        upsert: {
+          args: Prisma.document_balance_adjustmentsUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$document_balance_adjustmentsPayload>
+        }
+        aggregate: {
+          args: Prisma.Document_balance_adjustmentsAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateDocument_balance_adjustments>
+        }
+        groupBy: {
+          args: Prisma.document_balance_adjustmentsGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.Document_balance_adjustmentsGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.document_balance_adjustmentsCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.Document_balance_adjustmentsCountAggregateOutputType> | number
+        }
+      }
+    }
     warehouse_stock: {
       payload: Prisma.$warehouse_stockPayload<ExtArgs>
       fields: Prisma.warehouse_stockFieldRefs
@@ -17759,6 +17984,17 @@ export const Bank_conceptsScalarFieldEnum = {
 export type Bank_conceptsScalarFieldEnum = (typeof Bank_conceptsScalarFieldEnum)[keyof typeof Bank_conceptsScalarFieldEnum]
 
 
+export const Cash_flow_document_commitmentsScalarFieldEnum = {
+  document_id: 'document_id',
+  commitment_date: 'commitment_date',
+  remind: 'remind',
+  updated_at: 'updated_at',
+  updated_by: 'updated_by'
+} as const
+
+export type Cash_flow_document_commitmentsScalarFieldEnum = (typeof Cash_flow_document_commitmentsScalarFieldEnum)[keyof typeof Cash_flow_document_commitmentsScalarFieldEnum]
+
+
 export const Product_costsScalarFieldEnum = {
   id: 'id',
   product_id: 'product_id',
@@ -18399,6 +18635,7 @@ export const PartnersScalarFieldEnum = {
   document_type: 'document_type',
   document_number: 'document_number',
   share_percentage: 'share_percentage',
+  share_percentage_effective_from: 'share_percentage_effective_from',
   capital_contributed: 'capital_contributed',
   default_commission_rate: 'default_commission_rate',
   commission_base: 'commission_base',
@@ -21991,6 +22228,37 @@ export const Current_account_entriesScalarFieldEnum = {
 export type Current_account_entriesScalarFieldEnum = (typeof Current_account_entriesScalarFieldEnum)[keyof typeof Current_account_entriesScalarFieldEnum]
 
 
+export const Current_account_small_balance_limitsScalarFieldEnum = {
+  currency_code: 'currency_code',
+  max_remaining_percent: 'max_remaining_percent',
+  max_amount: 'max_amount',
+  active: 'active',
+  created_at: 'created_at',
+  updated_at: 'updated_at',
+  created_by: 'created_by',
+  updated_by: 'updated_by'
+} as const
+
+export type Current_account_small_balance_limitsScalarFieldEnum = (typeof Current_account_small_balance_limitsScalarFieldEnum)[keyof typeof Current_account_small_balance_limitsScalarFieldEnum]
+
+
+export const Document_balance_adjustmentsScalarFieldEnum = {
+  id: 'id',
+  document_id: 'document_id',
+  current_account_entry_id: 'current_account_entry_id',
+  amount: 'amount',
+  currency_code: 'currency_code',
+  date: 'date',
+  reason: 'reason',
+  created_at: 'created_at',
+  created_by: 'created_by',
+  deleted_at: 'deleted_at',
+  deleted_by: 'deleted_by'
+} as const
+
+export type Document_balance_adjustmentsScalarFieldEnum = (typeof Document_balance_adjustmentsScalarFieldEnum)[keyof typeof Document_balance_adjustmentsScalarFieldEnum]
+
+
 export const Warehouse_stockScalarFieldEnum = {
   id: 'id',
   warehouse_id: 'warehouse_id',
@@ -23509,6 +23777,7 @@ export type GlobalOmitConfig = {
   accounts?: Prisma.accountsOmit
   audit_logs?: Prisma.audit_logsOmit
   bank_concepts?: Prisma.bank_conceptsOmit
+  cash_flow_document_commitments?: Prisma.cash_flow_document_commitmentsOmit
   product_costs?: Prisma.product_costsOmit
   product_cost_breakdowns?: Prisma.product_cost_breakdownsOmit
   cost_components?: Prisma.cost_componentsOmit
@@ -23726,6 +23995,8 @@ export type GlobalOmitConfig = {
   credit_card_summary_items?: Prisma.credit_card_summary_itemsOmit
   current_accounts?: Prisma.current_accountsOmit
   current_account_entries?: Prisma.current_account_entriesOmit
+  current_account_small_balance_limits?: Prisma.current_account_small_balance_limitsOmit
+  document_balance_adjustments?: Prisma.document_balance_adjustmentsOmit
   warehouse_stock?: Prisma.warehouse_stockOmit
   stock_reservations?: Prisma.stock_reservationsOmit
   stock_reservation_allocations?: Prisma.stock_reservation_allocationsOmit

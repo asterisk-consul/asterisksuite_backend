@@ -282,7 +282,7 @@ export class SalesCommercialFlowService {
     return recalculated;
   }
 
-  async createForOrder(tx: any, document: { id: string; party_id: string | null; currency_code: string | null; total: any }, userId?: string) {
+  async createForOrder(tx: any, document: { id: string; party_id: string | null; currency_code: string | null; total: any; date: Date }, userId?: string) {
     const settings = await tx.sales_flow_settings.upsert({
       where: { settings_key: 'default' }, update: {}, create: { settings_key: 'default' },
     });
@@ -313,6 +313,7 @@ export class SalesCommercialFlowService {
         partner_kind: 'PARTNER',
         party_id: { not: null },
         share_percentage: { gt: 0, lte: 100 },
+        share_percentage_effective_from: { lte: document.date },
       },
       select: { id: true, share_percentage: true },
     });

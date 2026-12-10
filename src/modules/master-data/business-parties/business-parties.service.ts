@@ -9,6 +9,7 @@ import { LinkBusinessPartyLocationDto } from './dto/link-business-party-location
 import { validateDocumentNumber } from '@/common/validators/document.validator';
 import { assertPartyIdentityIsUnique, assertPartyNameIsUnique } from './party-identity.util';
 import { normalizePartyVatCondition, requireCommercialVatCondition } from './party-vat-condition';
+import { syncPartnerShareAssignments } from '@/modules/erp/documents-sales/partner-share-assignments.util';
 
 // Campos laborales del DTO que pertenecen al empleados vinculado, no al party
 const LABOR_FIELDS = [
@@ -123,14 +124,19 @@ export class BusinessPartiesService {
     const {
       locations, contacts, bank_accounts, first_name, last_name,
       position, department, hire_date, salary, currency_code, is_salesperson,
-      default_commission_rate, commission_base, customer_enabled,
-      partner_kind, share_percentage, capital_contributed,
+      default_commission_rate, commission_base, customer_enabled, creditor_enabled,
+      partner_kind, share_percentage, capital_contributed, share_percentage_effective_from,
       ...partyData
     } = data;
 
     if (data.type === 'PARTNER' && (partner_kind ?? 'PARTNER') === 'PARTNER') {
       this.validateSharePercentage(share_percentage);
     }
+    const partnerShareEffectiveFrom = data.type === 'PARTNER' && (partner_kind ?? 'PARTNER') === 'PARTNER'
+      ? share_percentage_effective_from
+        ? new Date(`${share_percentage_effective_from.slice(0, 10)}T00:00:00.000Z`)
+        : Number(share_percentage) > 0 ? new Date(`${new Date().toISOString().slice(0, 10)}T00:00:00.000Z`) : null
+      : null;
 
     const party = await this.prisma.business_parties.create({
       data: {
@@ -214,7 +220,7 @@ export class BusinessPartiesService {
       const partnerKind = partner_kind ?? 'PARTNER';
       const isPartnerSalesperson = partnerKind === 'PARTNER' && (is_salesperson ?? false);
 
-      await this.prisma.partners.create({
+      const createdPartner = await this.prisma.partners.create({
         data: {
           party_id: party.id,
           first_name: firstName,
@@ -223,6 +229,7 @@ export class BusinessPartiesService {
           document_type: party.document_type ?? undefined,
           document_number: party.tax_id,
           share_percentage: partnerKind === 'PARTNER' && share_percentage != null && share_percentage !== '' ? String(share_percentage) : null,
+          share_percentage_effective_from: partnerKind === 'PARTNER' && Number(share_percentage) > 0 ? partnerShareEffectiveFrom : null,
           capital_contributed: partnerKind === 'PARTNER' && capital_contributed != null && capital_contributed !== '' ? String(capital_contributed) : null,
           is_salesperson: isPartnerSalesperson,
           default_commission_rate: isPartnerSalesperson && default_commission_rate != null ? String(default_commission_rate) : null,
@@ -231,6 +238,13 @@ export class BusinessPartiesService {
           created_by: party.created_by,
         },
       });
+      if (partnerKind === 'PARTNER' && Number(share_percentage) > 0 && partnerShareEffectiveFrom) {
+        await syncPartnerShareAssignments(this.prisma, {
+          partnerId: createdPartner.id,
+          sharePercentage: share_percentage ?? null,
+          effectiveFrom: partnerShareEffectiveFrom,
+        });
+      }
     }
 
     await this.prisma.business_party_roles.upsert({
@@ -243,6 +257,13 @@ export class BusinessPartiesService {
         where: { party_id_role: { party_id: party.id, role: 'CUSTOMER' } },
         create: { party_id: party.id, role: 'CUSTOMER', active: party.type === 'PARTNER' || party.active, created_by: party.created_by },
         update: { active: party.type === 'PARTNER' || party.active, updated_by: party.updated_by },
+      });
+    }
+    if (creditor_enabled && data.type !== 'CREDITOR') {
+      await this.prisma.business_party_roles.upsert({
+        where: { party_id_role: { party_id: party.id, role: 'CREDITOR' } },
+        create: { party_id: party.id, role: 'CREDITOR', active: true, created_by: party.created_by },
+        update: { active: true, updated_by: party.updated_by },
       });
     }
 
@@ -356,6 +377,7 @@ export class BusinessPartiesService {
           last_name: true,
           partner_kind: true,
           share_percentage: true,
+          share_percentage_effective_from: true,
           capital_contributed: true,
           is_salesperson: true,
           default_commission_rate: true,
@@ -386,7 +408,7 @@ export class BusinessPartiesService {
       // Editing the secondary commercial role must preserve the record's primary type.
       data = { ...data, type: undefined };
     }
-    const name = await assertPartyNameIsUnique(this.prisma, data.name ?? current.name, id);
+    const name = await assertPartyNameIsUnique(this.prisma, data.name ?? current.name, id, current.name);
     const type = data.type ?? current.type;
     const taxId = type === 'TAX_AUTHORITY' ? null : data.tax_id !== undefined ? data.tax_id?.trim() || null : current.tax_id;
     const documentType = type === 'TAX_AUTHORITY' ? null : data.document_type !== undefined ? data.document_type?.trim() || null : current.document_type;
@@ -408,8 +430,8 @@ export class BusinessPartiesService {
     const {
       locations, contacts, bank_accounts, first_name, last_name,
       position, department, hire_date, salary, currency_code, is_salesperson,
-      default_commission_rate, commission_base, customer_enabled,
-      partner_kind, share_percentage, capital_contributed,
+      default_commission_rate, commission_base, customer_enabled, creditor_enabled,
+      partner_kind, share_percentage, capital_contributed, share_percentage_effective_from,
       ...partyData
     } = data;
 
@@ -421,16 +443,6 @@ export class BusinessPartiesService {
         tax_id: taxId,
         document_type: documentType,
         vat_condition: vatCondition,
-        roles: supportsInternalCustomer && customer_enabled !== undefined
-          ? {
-              upsert: {
-                where: { party_id_role: { party_id: id, role: 'CUSTOMER' } },
-                create: { role: 'CUSTOMER', active: customerEnabled && (type === 'PARTNER' || (data.active ?? current.active)) },
-                update: { active: customerEnabled && (type === 'PARTNER' || (data.active ?? current.active)) },
-              },
-            }
-          : undefined,
-
         // 🔥 LOCATIONS sync
         party_locations: locations
           ? {
@@ -533,6 +545,28 @@ export class BusinessPartiesService {
       });
       const nextPartnerKind = partner_kind ?? currentPartner?.partner_kind ?? 'PARTNER';
       if (nextPartnerKind === 'PARTNER') this.validateSharePercentage(share_percentage);
+      const nextSharePercentage = share_percentage === undefined
+        ? Number(currentPartner?.share_percentage ?? 0)
+        : Number(share_percentage ?? 0);
+      const sharePercentageChanged = share_percentage !== undefined
+        && nextSharePercentage !== Number(currentPartner?.share_percentage ?? 0);
+      const effectiveFromInput = share_percentage_effective_from !== undefined
+        ? share_percentage_effective_from
+        : currentPartner?.share_percentage_effective_from;
+      const nextShareEffectiveFrom = effectiveFromInput
+        ? effectiveFromInput instanceof Date
+          ? new Date(Date.UTC(effectiveFromInput.getUTCFullYear(), effectiveFromInput.getUTCMonth(), effectiveFromInput.getUTCDate()))
+          : new Date(`${String(effectiveFromInput).slice(0, 10)}T00:00:00.000Z`)
+        : null;
+      if (nextPartnerKind === 'PARTNER' && sharePercentageChanged && !nextShareEffectiveFrom) {
+        throw new BadRequestException('Indicá desde qué fecha rige el nuevo porcentaje de participación.');
+      }
+      if (nextPartnerKind === 'PARTNER' && nextSharePercentage > 0 && (!nextShareEffectiveFrom || Number.isNaN(nextShareEffectiveFrom.getTime()))) {
+        throw new BadRequestException('Indicá desde qué fecha aplica la participación societaria.');
+      }
+      const previousShareEffectiveFrom = currentPartner?.share_percentage_effective_from ?? null;
+      const effectiveDateChanged = share_percentage_effective_from !== undefined
+        && (previousShareEffectiveFrom?.getTime() ?? null) !== (nextShareEffectiveFrom?.getTime() ?? null);
 
       const nameParts = updated.name.split(' ');
       const partnerData: Record<string, any> = {
@@ -548,12 +582,17 @@ export class BusinessPartiesService {
         Object.assign(partnerData, {
           partner_kind: 'INVESTOR',
           share_percentage: null,
+          share_percentage_effective_from: null,
           capital_contributed: null,
           is_salesperson: false,
           default_commission_rate: null,
         });
       } else {
         if (share_percentage !== undefined) partnerData.share_percentage = share_percentage == null || share_percentage === '' ? null : String(share_percentage);
+        if (share_percentage_effective_from !== undefined || (!currentPartner && nextSharePercentage > 0)) {
+          partnerData.share_percentage_effective_from = nextShareEffectiveFrom
+            ?? new Date(`${new Date().toISOString().slice(0, 10)}T00:00:00.000Z`);
+        }
         if (capital_contributed !== undefined) partnerData.capital_contributed = capital_contributed == null || capital_contributed === '' ? null : String(capital_contributed);
         if (is_salesperson !== undefined) partnerData.is_salesperson = is_salesperson;
         if (default_commission_rate !== undefined && (is_salesperson ?? currentPartner?.is_salesperson)) {
@@ -565,19 +604,38 @@ export class BusinessPartiesService {
       if (currentPartner) {
         await this.prisma.partners.update({ where: { id: currentPartner.id }, data: partnerData });
       } else {
-        await this.prisma.partners.create({
+        const createdPartner = await this.prisma.partners.create({
           data: {
             ...partnerData,
             party_id: id,
             document_type: data.document_type ?? updated.document_type,
             document_number: data.tax_id ?? updated.tax_id,
             share_percentage: partnerData.share_percentage ?? null,
+            share_percentage_effective_from: partnerData.share_percentage_effective_from ?? null,
             capital_contributed: partnerData.capital_contributed ?? null,
             is_salesperson: partnerData.is_salesperson ?? false,
             default_commission_rate: partnerData.default_commission_rate ?? null,
             commission_base: partnerData.commission_base ?? 'INVOICED',
             created_by: updated.created_by,
           },
+        });
+        if (nextPartnerKind === 'PARTNER' && nextSharePercentage > 0 && nextShareEffectiveFrom) {
+          await syncPartnerShareAssignments(this.prisma, {
+            partnerId: createdPartner.id,
+            sharePercentage: createdPartner.share_percentage?.toString() ?? null,
+            effectiveFrom: createdPartner.share_percentage_effective_from ?? nextShareEffectiveFrom,
+          });
+        }
+      }
+
+      if (currentPartner && nextPartnerKind === 'PARTNER' && nextShareEffectiveFrom && (sharePercentageChanged || effectiveDateChanged)) {
+        await syncPartnerShareAssignments(this.prisma, {
+          partnerId: currentPartner.id,
+          sharePercentage: partnerData.share_percentage !== undefined
+            ? partnerData.share_percentage
+            : currentPartner.share_percentage?.toString() ?? null,
+          effectiveFrom: nextShareEffectiveFrom,
+          previousEffectiveFrom: previousShareEffectiveFrom,
         });
       }
     }
@@ -587,6 +645,22 @@ export class BusinessPartiesService {
       create: { party_id: id, role: updated.type, active: updated.active },
       update: { active: updated.active },
     });
+
+    if (supportsInternalCustomer && customer_enabled !== undefined) {
+      await this.prisma.business_party_roles.upsert({
+        where: { party_id_role: { party_id: id, role: 'CUSTOMER' } },
+        create: { party_id: id, role: 'CUSTOMER', active: customerEnabled },
+        update: { active: customerEnabled },
+      });
+    }
+
+    if (creditor_enabled !== undefined) {
+      await this.prisma.business_party_roles.upsert({
+        where: { party_id_role: { party_id: id, role: 'CREDITOR' } },
+        create: { party_id: id, role: 'CREDITOR', active: creditor_enabled },
+        update: { active: creditor_enabled },
+      });
+    }
 
     // Devolver findOne para incluir employee + user
     return this.findOne(id, readScope);
@@ -672,6 +746,14 @@ export class BusinessPartiesService {
       party_contacts: true,
       party_bank_accounts: true,
       roles: true,
+      employees: {
+        where: { deleted_at: null },
+        select: { is_salesperson: true },
+      },
+      partners: {
+        where: { deleted_at: null },
+        select: { is_salesperson: true, partner_kind: true },
+      },
     };
   }
 

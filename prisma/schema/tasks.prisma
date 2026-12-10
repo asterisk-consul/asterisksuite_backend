@@ -45,41 +45,41 @@ model task_board_columns {
 }
 
 model tasks {
-  id             String                   @id @default(uuid()) @db.Uuid
-  board_id       String                   @db.Uuid
-  column_id      String                   @db.Uuid
-  party_id       String?                  @db.Uuid
-  category_id    String?                  @db.Uuid
-  parent_task_id String?                  @db.Uuid
-  task_number    Int
-  title          String                   @db.VarChar(200)
-  description    String?                  @db.Text
-  priority       TaskPriority             @default(NORMAL)
-  assigned_to    String?                  @db.Uuid
-  start_at       DateTime?                @db.Timestamp(6)
-  due_at         DateTime?                @db.Timestamp(6)
-  remaining_minutes Int?                   @db.Integer
-  position       Int                      @default(0)
-  completed_at   DateTime?                @db.Timestamp(6)
-  created_at     DateTime                 @default(now()) @db.Timestamp(6)
-  updated_at     DateTime                 @updatedAt @db.Timestamp(6)
-  deleted_at     DateTime?                @db.Timestamp(6)
-  created_by     String?                  @db.Uuid
-  updated_by     String?                  @db.Uuid
-  board          task_boards              @relation(fields: [board_id], references: [id], onDelete: Cascade)
-  column         task_board_columns       @relation(fields: [column_id], references: [id], onDelete: Restrict)
-  party          business_parties?        @relation(fields: [party_id], references: [id], onDelete: SetNull)
-  category       task_categories?         @relation(fields: [category_id], references: [id], onDelete: SetNull)
-  comments       task_comments[]
-  labels         task_label_assignments[]
-  checklists     task_checklists[]
-  members        task_members[]
-  work_logs      task_work_logs[]
-  active_timers  task_active_timers[]
-  parent_task    tasks?                   @relation("TaskSubtasks", fields: [parent_task_id], references: [id], onDelete: SetNull)
-  subtasks       tasks[]                  @relation("TaskSubtasks")
-  relations_from task_relations[]         @relation("TaskRelationSource")
-  relations_to   task_relations[]         @relation("TaskRelationTarget")
+  id                String                   @id @default(uuid()) @db.Uuid
+  board_id          String                   @db.Uuid
+  column_id         String                   @db.Uuid
+  party_id          String?                  @db.Uuid
+  category_id       String?                  @db.Uuid
+  parent_task_id    String?                  @db.Uuid
+  task_number       Int
+  title             String                   @db.VarChar(200)
+  description       String?                  @db.Text
+  priority          TaskPriority             @default(NORMAL)
+  assigned_to       String?                  @db.Uuid
+  start_at          DateTime?                @db.Timestamp(6)
+  due_at            DateTime?                @db.Timestamp(6)
+  remaining_minutes Int?                     @db.Integer
+  position          Int                      @default(0)
+  completed_at      DateTime?                @db.Timestamp(6)
+  created_at        DateTime                 @default(now()) @db.Timestamp(6)
+  updated_at        DateTime                 @updatedAt @db.Timestamp(6)
+  deleted_at        DateTime?                @db.Timestamp(6)
+  created_by        String?                  @db.Uuid
+  updated_by        String?                  @db.Uuid
+  board             task_boards              @relation(fields: [board_id], references: [id], onDelete: Cascade)
+  column            task_board_columns       @relation(fields: [column_id], references: [id], onDelete: Restrict)
+  party             business_parties?        @relation(fields: [party_id], references: [id], onDelete: SetNull)
+  category          task_categories?         @relation(fields: [category_id], references: [id], onDelete: SetNull)
+  comments          task_comments[]
+  labels            task_label_assignments[]
+  checklists        task_checklists[]
+  members           task_members[]
+  work_logs         task_work_logs[]
+  active_timers     task_active_timers[]
+  parent_task       tasks?                   @relation("TaskSubtasks", fields: [parent_task_id], references: [id], onDelete: SetNull)
+  subtasks          tasks[]                  @relation("TaskSubtasks")
+  relations_from    task_relations[]         @relation("TaskRelationSource")
+  relations_to      task_relations[]         @relation("TaskRelationTarget")
 
   @@unique([board_id, task_number])
   @@index([board_id, column_id, position])
@@ -158,13 +158,13 @@ model task_label_assignments {
 }
 
 model task_comments {
-  id         String   @id @default(uuid()) @db.Uuid
-  task_id    String   @db.Uuid
-  content    String   @db.VarChar(5000)
-  created_at DateTime @default(now()) @db.Timestamp(6)
-  created_by String   @db.Uuid
-  edited_at  DateTime? @db.Timestamp(6)
-  task       tasks    @relation(fields: [task_id], references: [id], onDelete: Cascade)
+  id         String                   @id @default(uuid()) @db.Uuid
+  task_id    String                   @db.Uuid
+  content    String                   @db.VarChar(5000)
+  created_at DateTime                 @default(now()) @db.Timestamp(6)
+  created_by String                   @db.Uuid
+  edited_at  DateTime?                @db.Timestamp(6)
+  task       tasks                    @relation(fields: [task_id], references: [id], onDelete: Cascade)
   reactions  task_comment_reactions[]
 
   @@index([task_id, created_at])
@@ -172,10 +172,10 @@ model task_comments {
 }
 
 model task_comment_reactions {
-  comment_id String       @db.Uuid
-  user_id    String       @db.Uuid
-  emoji      String       @db.VarChar(16)
-  created_at DateTime     @default(now()) @db.Timestamp(6)
+  comment_id String        @db.Uuid
+  user_id    String        @db.Uuid
+  emoji      String        @db.VarChar(16)
+  created_at DateTime      @default(now()) @db.Timestamp(6)
   comment    task_comments @relation(fields: [comment_id], references: [id], onDelete: Cascade)
 
   @@id([comment_id, user_id])

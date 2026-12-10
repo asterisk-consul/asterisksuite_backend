@@ -54,6 +54,7 @@ export const ModelName = {
   accounts: 'accounts',
   audit_logs: 'audit_logs',
   bank_concepts: 'bank_concepts',
+  cash_flow_document_commitments: 'cash_flow_document_commitments',
   product_costs: 'product_costs',
   product_cost_breakdowns: 'product_cost_breakdowns',
   cost_components: 'cost_components',
@@ -271,6 +272,8 @@ export const ModelName = {
   credit_card_summary_items: 'credit_card_summary_items',
   current_accounts: 'current_accounts',
   current_account_entries: 'current_account_entries',
+  current_account_small_balance_limits: 'current_account_small_balance_limits',
+  document_balance_adjustments: 'document_balance_adjustments',
   warehouse_stock: 'warehouse_stock',
   stock_reservations: 'stock_reservations',
   stock_reservation_allocations: 'stock_reservation_allocations',
@@ -364,6 +367,17 @@ export const Bank_conceptsScalarFieldEnum = {
 } as const
 
 export type Bank_conceptsScalarFieldEnum = (typeof Bank_conceptsScalarFieldEnum)[keyof typeof Bank_conceptsScalarFieldEnum]
+
+
+export const Cash_flow_document_commitmentsScalarFieldEnum = {
+  document_id: 'document_id',
+  commitment_date: 'commitment_date',
+  remind: 'remind',
+  updated_at: 'updated_at',
+  updated_by: 'updated_by'
+} as const
+
+export type Cash_flow_document_commitmentsScalarFieldEnum = (typeof Cash_flow_document_commitmentsScalarFieldEnum)[keyof typeof Cash_flow_document_commitmentsScalarFieldEnum]
 
 
 export const Product_costsScalarFieldEnum = {
@@ -1006,6 +1020,7 @@ export const PartnersScalarFieldEnum = {
   document_type: 'document_type',
   document_number: 'document_number',
   share_percentage: 'share_percentage',
+  share_percentage_effective_from: 'share_percentage_effective_from',
   capital_contributed: 'capital_contributed',
   default_commission_rate: 'default_commission_rate',
   commission_base: 'commission_base',
@@ -4596,6 +4611,37 @@ export const Current_account_entriesScalarFieldEnum = {
 } as const
 
 export type Current_account_entriesScalarFieldEnum = (typeof Current_account_entriesScalarFieldEnum)[keyof typeof Current_account_entriesScalarFieldEnum]
+
+
+export const Current_account_small_balance_limitsScalarFieldEnum = {
+  currency_code: 'currency_code',
+  max_remaining_percent: 'max_remaining_percent',
+  max_amount: 'max_amount',
+  active: 'active',
+  created_at: 'created_at',
+  updated_at: 'updated_at',
+  created_by: 'created_by',
+  updated_by: 'updated_by'
+} as const
+
+export type Current_account_small_balance_limitsScalarFieldEnum = (typeof Current_account_small_balance_limitsScalarFieldEnum)[keyof typeof Current_account_small_balance_limitsScalarFieldEnum]
+
+
+export const Document_balance_adjustmentsScalarFieldEnum = {
+  id: 'id',
+  document_id: 'document_id',
+  current_account_entry_id: 'current_account_entry_id',
+  amount: 'amount',
+  currency_code: 'currency_code',
+  date: 'date',
+  reason: 'reason',
+  created_at: 'created_at',
+  created_by: 'created_by',
+  deleted_at: 'deleted_at',
+  deleted_by: 'deleted_by'
+} as const
+
+export type Document_balance_adjustmentsScalarFieldEnum = (typeof Document_balance_adjustmentsScalarFieldEnum)[keyof typeof Document_balance_adjustmentsScalarFieldEnum]
 
 
 export const Warehouse_stockScalarFieldEnum = {
