@@ -2,7 +2,8 @@ import { Injectable, Logger } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
 import { PlatformModulesService } from '@/modules/core/platform-modules/platform-modules.service';
 import { PrismaService } from '@/prisma/prisma.service';
-import { finalizeActiveTaskTimer } from './task-timer.utils';
+import type { PrismaClient } from '@/generated/prisma/client';
+import { finalizeActiveTaskTimer, timerExpiry, timerIdentity, type TimerIdentity } from './task-timer.utils';
 
 @Injectable()
 export class TaskTimerScheduler {
@@ -45,7 +46,7 @@ export class TaskTimerScheduler {
           } catch (error) {
             const code = (error as { code?: string })?.code;
             if (code === 'P2021' || code === 'P2022') {
-              this.logger.warn(`Autoapagado de temporizadores omitido para ${company.name}: falta aplicar la migración 20261120_task_timer_limits.`);
+              this.logger.warn(`Autoapagado de temporizadores omitido para ${company.name}: faltan migraciones de temporizadores (última: 20261212_task_multi_timers).`);
               continue;
             }
             this.logger.warn(`No se pudieron revisar los temporizadores de ${company.name}: ${String(error)}`);
@@ -61,19 +62,23 @@ export class TaskTimerScheduler {
     }
   }
 
-  private async stopExpiredForTenant(client: any) {
-    let afterUserId: string | undefined;
+  private async stopExpiredForTenant(client: PrismaClient) {
+    let after: TimerIdentity | undefined;
     let stopped = 0;
     const pageSize = 500;
 
     while (true) {
       const timers = await client.task_active_timers.findMany({
-        where: { started_at: { not: null }, ...(afterUserId ? { user_id: { gt: afterUserId } } : {}) },
-        orderBy: { user_id: 'asc' },
+        where: {
+          started_at: { not: null },
+          ...(after ? { OR: [{ user_id: { gt: after.user_id } }, { user_id: after.user_id, task_id: { gt: after.task_id } }] } : {}),
+        },
+        orderBy: [{ user_id: 'asc' }, { task_id: 'asc' }],
         take: pageSize,
         select: {
           user_id: true,
           task_id: true,
+          timer_key: true,
           started_at: true,
           elapsed_seconds: true,
           continuation_confirmed_at: true,
@@ -83,23 +88,9 @@ export class TaskTimerScheduler {
       if (!timers.length) break;
 
       for (const timer of timers) {
-        afterUserId = timer.user_id;
-        const maxHours = timer.task.board.task_timer_max_hours;
-        const runningSeconds = Math.max(0, Math.floor((Date.now() - new Date(timer.started_at).getTime()) / 1000));
-        const totalSeconds = timer.elapsed_seconds + runningSeconds;
-        const maxSeconds = maxHours * 3600;
-        let description: string;
-        let options: { onlyIfExpired?: boolean; minElapsedSeconds?: number; onlyIfUnconfirmed?: boolean };
-        if (totalSeconds >= maxSeconds) {
-          description = `Detención automática por alcanzar el límite de ${maxHours} horas.`;
-          options = { onlyIfExpired: true };
-        } else {
-          const noResponseLimit = maxSeconds - 15 * 60 + 15;
-          if (timer.continuation_confirmed_at || totalSeconds < noResponseLimit) continue;
-          description = 'Detención automática por falta de respuesta al aviso de continuidad.';
-          options = { minElapsedSeconds: noResponseLimit, onlyIfUnconfirmed: true };
-        }
-        const result = await finalizeActiveTaskTimer(client, timer.user_id, description, options);
+        after = timerIdentity(timer);
+        if (!timerExpiry(timer)) continue;
+        const result = await finalizeActiveTaskTimer(client, after, { expired: true });
         if (result) stopped += 1;
       }
 

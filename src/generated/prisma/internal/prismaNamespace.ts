@@ -21293,6 +21293,7 @@ export type Task_work_logsScalarFieldEnum = (typeof Task_work_logsScalarFieldEnu
 export const Task_active_timersScalarFieldEnum = {
   user_id: 'user_id',
   task_id: 'task_id',
+  timer_key: 'timer_key',
   started_at: 'started_at',
   elapsed_seconds: 'elapsed_seconds',
   continuation_confirmed_at: 'continuation_confirmed_at',

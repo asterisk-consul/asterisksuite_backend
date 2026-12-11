@@ -198,8 +198,9 @@ model task_work_logs {
 }
 
 model task_active_timers {
-  user_id                   String    @id @db.Uuid
+  user_id                   String    @db.Uuid
   task_id                   String    @db.Uuid
+  timer_key                 String    @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   started_at                DateTime? @db.Timestamp(6)
   elapsed_seconds           Int       @default(0)
   continuation_confirmed_at DateTime? @db.Timestamp(6)
@@ -207,7 +208,8 @@ model task_active_timers {
   updated_at                DateTime  @default(now()) @updatedAt @db.Timestamp(6)
   task                      tasks     @relation(fields: [task_id], references: [id], onDelete: Cascade)
 
-  @@index([task_id])
+  @@id([user_id, task_id])
+  @@index([task_id], map: "task_active_timers_task_idx")
   @@index([started_at])
   @@schema("tenant")
 }

@@ -6,7 +6,7 @@ import { RequirePermissions } from '@/access-control/decorators/require-permissi
 import { PermissionsGuard } from '@/access-control/guards/permissions.guard';
 import { AllowCompanyAdmins } from '@/access-control/decorators/allow-company-admins.decorator';
 import { TasksService } from './tasks.service';
-import { CreateTaskBoardDto, CreateTaskCategoryDto, CreateTaskChecklistDto, CreateTaskChecklistItemDto, CreateTaskColumnDto, CreateTaskCommentDto, CreateTaskDto, CreateTaskExternalShareDto, CreateTaskLabelDto, CreateTaskManualWorkLogDto, CreateTaskRelationDto, CreateTaskSubtaskDto, FinishTaskTimerDto, MoveAllTasksDto, MoveTaskColumnDto, ReactToTaskCommentDto, SetTaskCompletionDto, TaskBoardQueryDto, TaskColumnPreferencesDto, TaskNotificationSettingsDto, TaskPartyQueryDto, TaskRelationCandidatesQueryDto, UpdateTaskBoardDto, UpdateTaskBoardSettingsDto, UpdateTaskCategoryDto, UpdateTaskChecklistItemDto, UpdateTaskCommentDto, UpdateTaskLabelDto, UpdateTaskDto } from './dto/task.dto';
+import { CreateTaskBoardDto, CreateTaskCategoryDto, CreateTaskChecklistDto, CreateTaskChecklistItemDto, CreateTaskColumnDto, CreateTaskCommentDto, CreateTaskDto, CreateTaskExternalShareDto, CreateTaskLabelDto, CreateTaskManualWorkLogDto, CreateTaskRelationDto, CreateTaskSubtaskDto, FinishTaskTimerDto, FinishTaskTimerForTaskDto, MoveAllTasksDto, MoveTaskColumnDto, ReactToTaskCommentDto, SetTaskCompletionDto, TaskBoardQueryDto, TaskColumnPreferencesDto, TaskMyTasksQueryDto, TaskNotificationSettingsDto, TaskPartyQueryDto, TaskRelationCandidatesQueryDto, TaskTimerKeyDto, UpdateTaskBoardDto, UpdateTaskBoardSettingsDto, UpdateTaskCategoryDto, UpdateTaskChecklistItemDto, UpdateTaskCommentDto, UpdateTaskLabelDto, UpdateTaskDto } from './dto/task.dto';
 
 @UseGuards(JwtAuthGuard)
 @Controller('erp/tasks')
@@ -122,6 +122,18 @@ export class TasksController {
     return this.service.getBoards(Number(skip), Number(take));
   }
 
+  @Get('my')
+  @RequirePermissions('tasks.read')
+  getMyTasks(@Query() query: TaskMyTasksQueryDto, @CurrentUser() user: AuthUser) {
+    return this.service.getMyTasks(query.date, user.id);
+  }
+
+  @Get('follow-up')
+  @RequirePermissions('tasks.read')
+  getTaskFollowUps(@CurrentUser() user: AuthUser, @Query('days') days?: string) {
+    return this.service.getTaskFollowUps(user.id, days === undefined ? 7 : Number(days));
+  }
+
   @Post('boards')
   @RequirePermissions('tasks.create')
   createBoard(@Body() dto: CreateTaskBoardDto, @CurrentUser() user: AuthUser) {
@@ -218,6 +230,42 @@ export class TasksController {
     return this.service.finishTaskTimer(dto, user);
   }
 
+  @Get('timers')
+  @RequirePermissions('tasks.read')
+  listTaskTimers(@Query('cursor', new ParseUUIDPipe({ optional: true })) cursor: string | undefined, @CurrentUser() user: AuthUser) {
+    return this.service.listTaskTimers(user, cursor);
+  }
+
+  @Post(':taskId/timers/start')
+  @RequirePermissions('tasks.update')
+  openTaskTimer(@Param('taskId', ParseUUIDPipe) taskId: string, @CurrentUser() user: AuthUser) {
+    return this.service.startTaskTimer(taskId, user, false);
+  }
+
+  @Patch(':taskId/timers/pause')
+  @RequirePermissions('tasks.update')
+  pauseTaskTimerForTask(@Param('taskId', ParseUUIDPipe) taskId: string, @Body() dto: TaskTimerKeyDto, @CurrentUser() user: AuthUser) {
+    return this.service.pauseTaskTimer(user, { task_id: taskId, timer_key: dto.timer_key });
+  }
+
+  @Patch(':taskId/timers/resume')
+  @RequirePermissions('tasks.update')
+  resumeTaskTimerForTask(@Param('taskId', ParseUUIDPipe) taskId: string, @Body() dto: TaskTimerKeyDto, @CurrentUser() user: AuthUser) {
+    return this.service.resumeTaskTimer(user, { task_id: taskId, timer_key: dto.timer_key });
+  }
+
+  @Patch(':taskId/timers/continuation/confirm')
+  @RequirePermissions('tasks.update')
+  confirmTaskTimerForTask(@Param('taskId', ParseUUIDPipe) taskId: string, @Body() dto: TaskTimerKeyDto, @CurrentUser() user: AuthUser) {
+    return this.service.confirmTaskTimerContinuation(user, { task_id: taskId, timer_key: dto.timer_key });
+  }
+
+  @Post(':taskId/timers/finish')
+  @RequirePermissions('tasks.update')
+  finishTaskTimerForTask(@Param('taskId', ParseUUIDPipe) taskId: string, @Body() dto: FinishTaskTimerForTaskDto, @CurrentUser() user: AuthUser) {
+    return this.service.finishTaskTimer(dto, user, { task_id: taskId, timer_key: dto.timer_key });
+  }
+
   @Post(':taskId/work-logs')
   @RequirePermissions('tasks.update')
   addManualWorkLog(@Param('taskId', ParseUUIDPipe) taskId: string, @Body() dto: CreateTaskManualWorkLogDto, @CurrentUser() user: AuthUser) {
@@ -240,6 +288,12 @@ export class TasksController {
   @RequirePermissions('tasks.read')
   getBoard(@Param('boardId', ParseUUIDPipe) boardId: string, @Query() query: TaskBoardQueryDto, @CurrentUser() user: AuthUser) {
     return this.service.getBoard(boardId, query, user.id);
+  }
+
+  @Get('boards/:boardId/columns')
+  @RequirePermissions('tasks.read')
+  getBoardColumns(@Param('boardId', ParseUUIDPipe) boardId: string) {
+    return this.service.getBoardColumns(boardId);
   }
 
   @Get('boards/:boardId/time-summary')

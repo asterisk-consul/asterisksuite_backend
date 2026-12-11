@@ -1,3 +1,4 @@
+import { IntersectionType } from '@nestjs/mapped-types';
 import { Type } from 'class-transformer';
 import { IsArray, ArrayMaxSize, ArrayMinSize, ArrayUnique, IsBoolean, IsDateString, IsEnum, IsIn, IsInt, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min, MinLength, ValidateNested } from 'class-validator';
 
@@ -269,6 +270,13 @@ export class FinishTaskTimerDto {
   description?: string;
 }
 
+export class TaskTimerKeyDto {
+  @IsUUID('4')
+  timer_key!: string;
+}
+
+export class FinishTaskTimerForTaskDto extends IntersectionType(TaskTimerKeyDto, FinishTaskTimerDto) {}
+
 export class CreateTaskManualWorkLogDto extends TaskWorkLogInputDto {}
 
 export class CreateTaskLabelDto {
@@ -501,4 +509,9 @@ export class TaskPartyQueryDto {
   @IsInt()
   @Min(1)
   limit?: number;
+}
+
+export class TaskMyTasksQueryDto {
+  @IsDateString()
+  date!: string;
 }

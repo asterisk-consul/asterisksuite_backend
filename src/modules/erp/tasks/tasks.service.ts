@@ -1,4 +1,4 @@
-import { BadRequestException, ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '@/prisma/prisma.service';
 import { requestContext } from '@/common/context/request-context';
 import { Prisma, TaskPriority } from '@/generated/prisma/client';
@@ -6,7 +6,7 @@ import { NotificationsService } from '@/modules/notifications/notifications.serv
 import { WhatsAppNotificationsService } from '@/modules/notifications/whatsapp-notifications.service';
 import type { AuthUser } from '@/auth/types/auth-user.interface';
 import { indexProfileIdentities, profileIdentitySelection, withAvatar } from '@/auth/profile-avatar-url';
-import { finalizeActiveTaskTimer } from './task-timer.utils';
+import { elapsedTimerSeconds, finalizeActiveTaskTimer, timerExpiry, timerIdentity, timerInclude, timerState, type TaskTimer, type TimerIdentity } from './task-timer.utils';
 import { readTaskHistory, recordTaskHistory } from './task-history';
 import { CreateTaskBoardDto, CreateTaskCategoryDto, CreateTaskChecklistDto, CreateTaskChecklistItemDto, CreateTaskColumnDto, CreateTaskCommentDto, CreateTaskDto, CreateTaskExternalShareDto, CreateTaskLabelDto, CreateTaskManualWorkLogDto, CreateTaskRelationDto, CreateTaskSubtaskDto, FinishTaskTimerDto, MoveAllTasksDto, MoveTaskColumnDto, ReactToTaskCommentDto, SetTaskCompletionDto, TASK_COMMENT_REACTION_EMOJIS, TaskBoardQueryDto, TaskColumnPreferencesDto, TaskMemberInputDto, TaskPriorityDto, TaskRelationCandidatesQueryDto, TaskWorkLogInputDto, UpdateTaskBoardDto, UpdateTaskBoardSettingsDto, UpdateTaskCategoryDto, UpdateTaskChecklistItemDto, UpdateTaskCommentDto, UpdateTaskLabelDto, UpdateTaskDto } from './dto/task.dto';
 
@@ -480,6 +480,155 @@ export class TasksService {
     return boards;
   }
 
+  async getMyTasks(date: string, userId: string) {
+    const dateAsUtc = new Date(`${date}T00:00:00.000Z`);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !Number.isFinite(dateAsUtc.getTime()) || dateAsUtc.toISOString().slice(0, 10) !== date) {
+      throw new BadRequestException('La fecha de consulta no es válida');
+    }
+
+    // Las fechas CRM se interpretan en Argentina (UTC-3). La bandeja reúne
+    // vencidas, las que vencen hasta el día elegido y las que no tienen fecha.
+    const endOfSelectedDay = new Date(`${date}T23:59:59.999-03:00`);
+    const tenant = this.tenant;
+    const tasks = await tenant.tasks.findMany({
+      where: {
+        deleted_at: null,
+        completed_at: null,
+        board: { is: { active: true, deleted_at: null } },
+        column: { is: { deleted_at: null, is_closed: false } },
+        assigned_to: userId,
+        AND: [
+          { OR: [{ due_at: null }, { due_at: { lte: endOfSelectedDay } }] },
+          { OR: [{ start_at: null }, { start_at: { lte: endOfSelectedDay } }] },
+        ],
+      },
+      orderBy: [
+        { priority: 'desc' },
+        { due_at: { sort: 'asc', nulls: 'last' } },
+        { updated_at: 'desc' },
+        { task_number: 'desc' },
+      ],
+      take: 201,
+      select: {
+        id: true,
+        board_id: true,
+        column_id: true,
+        party_id: true,
+        category_id: true,
+        parent_task_id: true,
+        task_number: true,
+        title: true,
+        description: true,
+        priority: true,
+        assigned_to: true,
+        start_at: true,
+        due_at: true,
+        remaining_minutes: true,
+        position: true,
+        created_at: true,
+        updated_at: true,
+        completed_at: true,
+        party: { select: { id: true, name: true } },
+        category: { select: { id: true, name: true, color: true, active: true } },
+        board: { select: { id: true, name: true, task_key_prefix: true, allow_task_timer: true } },
+        column: { select: { id: true, name: true, is_closed: true } },
+        members: { select: { user_id: true, role: true } },
+        labels: { select: { label: { select: { id: true, name: true, color: true } } } },
+        _count: {
+          select: {
+            comments: true,
+            checklists: true,
+            subtasks: { where: { deleted_at: null } },
+            relations_from: { where: { target_task: { deleted_at: null } } },
+            relations_to: { where: { source_task: { deleted_at: null } } },
+          },
+        },
+      },
+    });
+    const limited = tasks.length > 200;
+    const visibleTasks = tasks.slice(0, 200);
+    const attachmentCounts = visibleTasks.length
+      ? await tenant.entity_photos.groupBy({
+          by: ['entity_id'],
+          where: {
+            entity_type: 'task',
+            entity_id: { in: visibleTasks.map(task => task.id) },
+            deleted_at: null,
+            files: { deleted_at: null },
+          },
+          _count: { _all: true },
+        })
+      : [];
+    const attachmentsByTask = new Map(attachmentCounts.map(row => [row.entity_id, row._count._all]));
+    return {
+      items: visibleTasks.map(task => ({
+        ...task,
+        labels: task.labels.map(({ label }) => label),
+        comments_count: task._count.comments,
+        checklist_count: task._count.checklists,
+        subtasks_count: task._count.subtasks,
+        relations_count: task._count.relations_from + task._count.relations_to,
+        attachments_count: attachmentsByTask.get(task.id) ?? 0,
+      })),
+      limited,
+    };
+  }
+
+  async getTaskFollowUps(userId: string, days = 7) {
+    if (!Number.isInteger(days) || days < 1 || days > 365) {
+      throw new BadRequestException('La antigüedad debe estar entre 1 y 365 días');
+    }
+    const cutoff = new Date(Date.now() - days * 24 * 60 * 60 * 1000);
+    const tasks = await this.tenant.tasks.findMany({
+      where: {
+        deleted_at: null,
+        completed_at: null,
+        created_at: { lt: cutoff },
+        board: { is: { active: true, deleted_at: null } },
+        column: { is: { deleted_at: null, is_closed: false } },
+        AND: [{ OR: [{ start_at: null }, { start_at: { lte: cutoff } }] }],
+        OR: [
+          { assigned_to: null, members: { none: {} } },
+          { assigned_to: userId },
+        ],
+      },
+      orderBy: [{ created_at: 'asc' }, { priority: 'desc' }, { task_number: 'asc' }],
+      take: 501,
+      select: {
+        id: true,
+        board_id: true,
+        column_id: true,
+        party_id: true,
+        category_id: true,
+        parent_task_id: true,
+        task_number: true,
+        title: true,
+        description: true,
+        priority: true,
+        assigned_to: true,
+        start_at: true,
+        due_at: true,
+        remaining_minutes: true,
+        position: true,
+        created_at: true,
+        updated_at: true,
+        completed_at: true,
+        party: { select: { id: true, name: true } },
+        category: { select: { id: true, name: true, color: true, active: true } },
+        board: { select: { id: true, name: true, task_key_prefix: true } },
+        column: { select: { id: true, name: true, is_closed: true } },
+      },
+    });
+    const limited = tasks.length > 500;
+    const items = tasks.slice(0, 500);
+    return {
+      unassigned: items.filter(task => task.assigned_to === null),
+      mine: items.filter(task => task.assigned_to === userId),
+      limited,
+      days,
+    };
+  }
+
   async createBoard(dto: CreateTaskBoardDto, user: AuthUser) {
     const tenant = this.tenant;
     await this.validateParty(dto.party_id);
@@ -884,6 +1033,20 @@ export class TasksService {
     };
   }
 
+  async getBoardColumns(boardId: string) {
+    const tenant = this.tenant;
+    const board = await tenant.task_boards.findFirst({
+      where: { id: boardId, active: true, deleted_at: null },
+      select: { id: true },
+    });
+    if (!board) throw new NotFoundException('Tablero no encontrado');
+    return tenant.task_board_columns.findMany({
+      where: { board_id: board.id, deleted_at: null },
+      orderBy: [{ position: 'asc' }, { created_at: 'asc' }],
+      select: { id: true, name: true, position: true, is_closed: true },
+    });
+  }
+
   async getBoardTimeSummary(boardId: string, query: TaskBoardQueryDto, userId: string) {
     const tenant = this.tenant;
     const board = await tenant.task_boards.findFirst({
@@ -1066,11 +1229,7 @@ export class TasksService {
     });
   }
 
-  private get activeTaskTimers(): any {
-    return (this.tenant as any).task_active_timers;
-  }
-
-  private timerResponse(timer: any) {
+  private timerResponse(timer: TaskTimer, legacy = false) {
     return {
       task_id: timer.task_id,
       task_title: timer.task.title,
@@ -1078,7 +1237,7 @@ export class TasksService {
       board_name: timer.task.board.name,
       board_allows_timer: timer.task.board.allow_task_timer,
       max_timer_hours: timer.task.board.task_timer_max_hours,
-      timer_key: timer.created_at.toISOString(),
+      timer_key: legacy ? timer.created_at.toISOString() : timer.timer_key,
       continuation_confirmed: !!timer.continuation_confirmed_at,
       started_at: timer.started_at,
       elapsed_seconds: timer.elapsed_seconds,
@@ -1086,119 +1245,143 @@ export class TasksService {
     };
   }
 
-  async getActiveTaskTimer(user: AuthUser) {
-    const timer = await this.activeTaskTimers.findUnique({
-      where: { user_id: user.id },
-      include: { task: { select: { id: true, title: true, board_id: true, board: { select: { name: true, allow_task_timer: true, task_timer_max_hours: true } } } } },
+  private async findTimer(identity: TimerIdentity) {
+    const { user_id, task_id, timer_key } = identity;
+    return this.tenant.task_active_timers.findUnique({
+      where: { user_id_task_id: { user_id, task_id }, timer_key },
+      include: timerInclude,
     });
-    if (timer) {
-      const runningSeconds = timer.started_at ? Math.max(0, Math.floor((Date.now() - new Date(timer.started_at).getTime()) / 1000)) : 0;
-      const elapsedSeconds = timer.elapsed_seconds + runningSeconds;
-      const maxSeconds = timer.task.board.task_timer_max_hours * 3600;
-      const noResponseLimit = maxSeconds - 15 * 60 + 15;
-      const hitHardLimit = elapsedSeconds >= maxSeconds;
-      const missedContinuityPrompt = !timer.continuation_confirmed_at && elapsedSeconds >= noResponseLimit;
-      if (hitHardLimit || missedContinuityPrompt) {
-        const description = hitHardLimit
-          ? `Detención automática por alcanzar el límite de ${timer.task.board.task_timer_max_hours} horas.`
-          : 'Detención automática por falta de respuesta al aviso de continuidad.';
-        const finalized = await finalizeActiveTaskTimer(this.tenant, user.id, description, {
-          ...(hitHardLimit ? { onlyIfExpired: true } : { minElapsedSeconds: noResponseLimit, onlyIfUnconfirmed: true }),
-        });
-        if (finalized) return null;
-        return this.getActiveTaskTimer(user);
-      }
-    }
-    return timer ? this.timerResponse(timer) : null;
   }
 
-  async startTaskTimer(taskId: string, user: AuthUser) {
+  private async reconcileTimer(timer: TaskTimer, legacy = false) {
+    if (timerExpiry(timer)) {
+      const identity = timerIdentity(timer);
+      if (await finalizeActiveTaskTimer(this.tenant, identity, { expired: true })) return null;
+      const current = await this.findTimer(identity);
+      return current ? this.timerResponse(current, legacy) : null;
+    }
+    return this.timerResponse(timer, legacy);
+  }
+
+  async listTaskTimers(user: AuthUser, cursor?: string) {
+    const take = 100;
+    const rows = await this.tenant.task_active_timers.findMany({
+      where: { user_id: user.id, ...(cursor ? { task_id: { gt: cursor } } : {}) },
+      orderBy: { task_id: 'asc' },
+      include: timerInclude,
+      take: take + 1,
+    });
+    const page = rows.slice(0, take);
+    const timers: ReturnType<TasksService['timerResponse']>[] = [];
+    for (const row of page) {
+      const timer = await this.reconcileTimer(row);
+      if (timer) timers.push(timer);
+    }
+    return { timers, next_cursor: rows.length > take ? page[page.length - 1].task_id : null };
+  }
+
+  private async findSingletonTimer(user: AuthUser, mutation = false) {
+    const rows = await this.tenant.task_active_timers.findMany({
+      where: { user_id: user.id }, take: 2, include: timerInclude,
+    });
+    if (rows.length > 1 && mutation) {
+      throw new ConflictException({ code: 'TASK_TIMER_AMBIGUOUS', message: 'Hay varios temporizadores activos. Indicá la tarea que querés modificar.' });
+    }
+    return rows.length === 1 ? rows[0] : null;
+  }
+
+  async getActiveTaskTimer(user: AuthUser) {
+    const timer = await this.findSingletonTimer(user);
+    return timer ? this.reconcileTimer(timer, true) : null;
+  }
+
+  async startTaskTimer(taskId: string, user: AuthUser, legacy = true) {
     const tenant = this.tenant;
-    await this.getActiveTaskTimer(user);
+    if (legacy) await this.getActiveTaskTimer(user);
     const task = await tenant.tasks.findFirst({
       where: { id: taskId, deleted_at: null },
-      select: { id: true, board: { select: { allow_task_timer: true, task_timer_max_hours: true } } },
+      select: { id: true, board: { select: { allow_task_timer: true } } },
     });
     if (!task) throw new NotFoundException('Tarea no encontrada');
     if (!task.board.allow_task_timer) throw new BadRequestException('El temporizador no está habilitado para este tablero');
 
-    const timers = (tenant as any).task_active_timers;
-    const existing = await timers.findUnique({ where: { user_id: user.id } });
-    if (existing) {
-      if (existing.task_id !== taskId) {
-        throw new BadRequestException({ code: 'TASK_TIMER_ALREADY_RUNNING', message: 'Ya tenés otro temporizador abierto. Finalizalo antes de iniciar este.' });
+    const timer = await tenant.$transaction(async tx => {
+      // Serialize starts for this user so the legacy singleton check remains safe.
+      await tx.$queryRaw`
+        WITH acquired AS (SELECT pg_advisory_xact_lock(hashtextextended(${`task-timer:${user.id}`}, 0)))
+        SELECT TRUE AS locked FROM acquired`;
+      const timers = tx.task_active_timers;
+      const where = { user_id: user.id, task_id: task.id };
+      let existing: TaskTimer | null;
+      if (legacy) {
+        const rows = await timers.findMany({ where: { user_id: user.id }, take: 2, include: timerInclude });
+        if (rows.length > 1 || (rows[0] && rows[0].task_id !== task.id)) {
+          throw new BadRequestException({ code: 'TASK_TIMER_ALREADY_RUNNING', message: 'Ya tenés otro temporizador abierto. Finalizalo antes de iniciar este.' });
+        }
+        existing = rows[0] ?? null;
+      } else {
+        existing = await timers.findUnique({ where: { user_id_task_id: where }, include: timerInclude });
       }
-      if (!existing.started_at) {
-        await timers.update({ where: { user_id: user.id }, data: { started_at: new Date() } });
+      if (existing) {
+        if (legacy && !existing.started_at) {
+          const started_at = new Date();
+          const changed = await timers.updateMany({ where: timerState(existing), data: { started_at } });
+          if (changed.count) return { ...existing, started_at };
+          return timers.findUnique({ where: { user_id_task_id: where, timer_key: existing.timer_key }, include: timerInclude });
+        }
+        return existing;
       }
-      return this.getActiveTaskTimer(user);
-    }
-
-    try {
-      await timers.create({ data: { user_id: user.id, task_id: taskId, started_at: new Date(), elapsed_seconds: 0 } });
-    } catch (error) {
-      if ((error as { code?: string })?.code === 'P2002') {
-        throw new BadRequestException({ code: 'TASK_TIMER_ALREADY_RUNNING', message: 'Ya tenés otro temporizador abierto. Finalizalo antes de iniciar este.' });
-      }
-      throw error;
-    }
-    return this.getActiveTaskTimer(user);
+      return timers.create({ data: { ...where, started_at: new Date() }, include: timerInclude });
+    });
+    if (!timer) return null;
+    return legacy ? this.reconcileTimer(timer, true) : this.timerResponse(timer);
   }
 
-  async pauseTaskTimer(user: AuthUser) {
-    const timers = this.activeTaskTimers;
-    const timer = await timers.findUnique({ where: { user_id: user.id } });
+  private async updateTimer(timer: TaskTimer, data: Partial<Pick<TaskTimer, 'started_at' | 'elapsed_seconds' | 'continuation_confirmed_at'>>, legacy: boolean) {
+    const changed = await this.tenant.task_active_timers.updateMany({ where: timerState(timer), data });
+    if (!changed.count) throw new ConflictException('El temporizador cambió. Actualizá su estado y volvé a intentar.');
+    return this.reconcileTimer({ ...timer, ...data }, legacy);
+  }
+
+  async pauseTaskTimer(user: AuthUser, target?: Pick<TimerIdentity, 'task_id' | 'timer_key'>) {
+    const timer = target ? await this.findTimer({ ...target, user_id: user.id }) : await this.findSingletonTimer(user, true);
     if (!timer) throw new NotFoundException('No hay un temporizador activo');
-    if (timer.started_at) {
-      const elapsed = Math.max(0, Math.floor((Date.now() - new Date(timer.started_at).getTime()) / 1000));
-      await timers.update({ where: { user_id: user.id }, data: { started_at: null, elapsed_seconds: timer.elapsed_seconds + elapsed } });
-    }
-    return this.getActiveTaskTimer(user);
+    return timer.started_at
+      ? this.updateTimer(timer, { started_at: null, elapsed_seconds: elapsedTimerSeconds(timer) }, !target)
+      : this.reconcileTimer(timer, !target);
   }
 
-  async resumeTaskTimer(user: AuthUser) {
-    const timers = this.activeTaskTimers;
-    const timer = await timers.findUnique({
-      where: { user_id: user.id },
-      include: { task: { select: { board: { select: { allow_task_timer: true, task_timer_max_hours: true } } } } },
-    });
+  async resumeTaskTimer(user: AuthUser, target?: Pick<TimerIdentity, 'task_id' | 'timer_key'>) {
+    const timer = target ? await this.findTimer({ ...target, user_id: user.id }) : await this.findSingletonTimer(user, true);
     if (!timer) throw new NotFoundException('No hay un temporizador pausado');
-    if (!timer.started_at) {
-      if (!timer.task.board.allow_task_timer) throw new BadRequestException('El temporizador está deshabilitado para este tablero');
-      await timers.update({ where: { user_id: user.id }, data: { started_at: new Date() } });
-    }
-    return this.getActiveTaskTimer(user);
+    if (timer.started_at) return this.reconcileTimer(timer, !target);
+    if (!timer.task.board.allow_task_timer) throw new BadRequestException('El temporizador está deshabilitado para este tablero');
+    return this.updateTimer(timer, { started_at: new Date() }, !target);
   }
 
-  async confirmTaskTimerContinuation(user: AuthUser) {
-    const tenant = this.tenant;
-    const timer = await (tenant as any).task_active_timers.findUnique({
-      where: { user_id: user.id },
-      include: { task: { select: { board: { select: { task_timer_max_hours: true } } } } },
-    });
-    if (!timer || !timer.started_at) throw new NotFoundException('No hay un temporizador corriendo');
+  async confirmTaskTimerContinuation(user: AuthUser, target?: Pick<TimerIdentity, 'task_id' | 'timer_key'>) {
+    const timer = target ? await this.findTimer({ ...target, user_id: user.id }) : await this.findSingletonTimer(user, true);
+    if (!timer?.started_at) throw new NotFoundException('No hay un temporizador corriendo');
+    if (timer.continuation_confirmed_at) return this.reconcileTimer(timer, !target);
+
+    const elapsedSeconds = elapsedTimerSeconds(timer);
     const maxSeconds = timer.task.board.task_timer_max_hours * 3600;
-    const elapsedSeconds = timer.elapsed_seconds + Math.max(0, Math.floor((Date.now() - new Date(timer.started_at).getTime()) / 1000));
     const promptAtSeconds = maxSeconds - 15 * 60;
-    if (timer.continuation_confirmed_at) return this.getActiveTaskTimer(user);
-    if (elapsedSeconds >= maxSeconds) {
-      await finalizeActiveTaskTimer(tenant, user.id, `Detención automática por alcanzar el límite de ${timer.task.board.task_timer_max_hours} horas.`, { onlyIfExpired: true });
-      throw new BadRequestException('El temporizador alcanzó el tope configurado y se detuvo');
+    if (timerExpiry(timer, elapsedSeconds)) {
+      await finalizeActiveTaskTimer(this.tenant, timerIdentity(timer), { expired: true });
+      throw new BadRequestException(elapsedSeconds >= maxSeconds
+        ? 'El temporizador alcanzó el tope configurado y se detuvo'
+        : 'El tiempo para confirmar venció y el temporizador se detuvo');
     }
-    if (elapsedSeconds >= promptAtSeconds + 15 && elapsedSeconds < maxSeconds) {
-      await finalizeActiveTaskTimer(tenant, user.id, 'Detención automática por falta de respuesta al aviso de continuidad.', { minElapsedSeconds: promptAtSeconds + 15, onlyIfUnconfirmed: true });
-      throw new BadRequestException('El tiempo para confirmar venció y el temporizador se detuvo');
-    }
-    if (elapsedSeconds < promptAtSeconds || elapsedSeconds >= maxSeconds) {
+    if (elapsedSeconds < promptAtSeconds) {
       throw new BadRequestException('El aviso de continuidad no está disponible para este temporizador');
     }
-    await (tenant as any).task_active_timers.update({ where: { user_id: user.id }, data: { continuation_confirmed_at: new Date() } });
-    return this.getActiveTaskTimer(user);
+    return this.updateTimer(timer, { continuation_confirmed_at: new Date() }, !target);
   }
 
-  async finishTaskTimer(dto: FinishTaskTimerDto, user: AuthUser) {
-    const tenant = this.tenant;
-    const result = await finalizeActiveTaskTimer(tenant, user.id, dto.description?.trim() || null);
+  async finishTaskTimer(dto: FinishTaskTimerDto, user: AuthUser, target?: Pick<TimerIdentity, 'task_id' | 'timer_key'>) {
+    const timer = target ? { ...target, user_id: user.id } : await this.findSingletonTimer(user, true);
+    const result = timer && await finalizeActiveTaskTimer(this.tenant, timerIdentity(timer), { description: dto.description?.trim() || null });
     if (!result) throw new NotFoundException('No hay un temporizador para finalizar');
     return { success: true, work_log: result };
   }
