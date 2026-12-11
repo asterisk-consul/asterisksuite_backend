@@ -23,10 +23,47 @@ export class HrService {
     return this.db.getClientForCurrentContext();
   }
 
+  private isCommissionableItem(item: any) {
+    if (item.commissionable_snapshot !== null && item.commissionable_snapshot !== undefined) {
+      return Boolean(item.commissionable_snapshot);
+    }
+    return item.products ? item.products.is_commissionable !== false : true;
+  }
+
+  private async getCommissionableBaseAmounts(documentIds: string[], dbClient: any = this.prisma) {
+    const uniqueIds = [...new Set(documentIds)];
+    const totals = new Map(uniqueIds.map((id) => [id, 0]));
+
+    for (let offset = 0; offset < uniqueIds.length; offset += 200) {
+      const batchIds = uniqueIds.slice(offset, offset + 200);
+      const items = await dbClient.document_items.findMany({
+        where: { document_id: { in: batchIds }, deleted_at: null },
+        select: {
+          document_id: true,
+          price: true,
+          commission_base_amount: true,
+          commissionable_snapshot: true,
+          products: { select: { is_commissionable: true } },
+        },
+      });
+
+      for (const item of items) {
+        if (!this.isCommissionableItem(item)) continue;
+        const base = Number(item.commission_base_amount ?? item.price ?? 0);
+        totals.set(item.document_id, (totals.get(item.document_id) ?? 0) + base);
+      }
+    }
+
+    for (const [id, total] of totals) {
+      totals.set(id, Math.round((total + Number.EPSILON) * 100) / 100);
+    }
+    return totals;
+  }
+
   /** Calcula la comisión acumulada de una OV y descuenta liquidaciones anteriores. */
   private async getCommissionMetrics(
     documentId: string,
-    ovSubtotal: number,
+    ovCommissionableSubtotal: number,
     ovTotal: number,
     commissionRate: number,
     commissionBase?: string | null,
@@ -58,7 +95,7 @@ export class HrService {
         select: { amount_applied: true },
       });
       const paidGross = applications.reduce((sum, item) => sum + Number(item.amount_applied), 0);
-      baseAmount = ovTotal > 0 ? ovSubtotal * Math.min(paidGross / ovTotal, 1) : 0;
+      baseAmount = ovTotal > 0 ? ovCommissionableSubtotal * Math.min(paidGross / ovTotal, 1) : 0;
     } else {
       const invoices = await dbClient.documents.findMany({
         where: {
@@ -68,12 +105,11 @@ export class HrService {
           ...(asOf ? { date: { lte: asOf } } : {}),
           document_types: { category: 'INVOICE' },
         },
-        select: { subtotal: true },
+        select: { id: true },
       });
-      baseAmount = Math.min(
-        ovSubtotal,
-        invoices.reduce((sum, invoice) => sum + Number(invoice.subtotal), 0),
-      );
+      const invoiceBases = await this.getCommissionableBaseAmounts(invoices.map((invoice) => invoice.id), dbClient);
+      const invoicedBase = [...invoiceBases.values()].reduce((sum, amount) => sum + amount, 0);
+      baseAmount = Math.min(ovCommissionableSubtotal, invoicedBase);
     }
 
     const details = await dbClient.hr_vale_commission_details.findMany({
@@ -1469,6 +1505,30 @@ export class HrService {
         },
       },
       include: {
+        seller: {
+          select: {
+            id: true,
+            first_name: true,
+            last_name: true,
+            default_commission_rate: true,
+            commission_base: true,
+            is_active: true,
+            is_salesperson: true,
+            deleted_at: true,
+          },
+        },
+        seller_partner: {
+          select: {
+            id: true,
+            first_name: true,
+            last_name: true,
+            default_commission_rate: true,
+            commission_base: true,
+            is_active: true,
+            is_salesperson: true,
+            deleted_at: true,
+          },
+        },
         document: {
           include: {
             business_parties: { select: { id: true, name: true } },
@@ -1490,6 +1550,7 @@ export class HrService {
     // Una OV con vales vigentes conserva bloqueadas sus asignaciones, pero eso no
     // significa que la comisión esté completamente liquidada.
     const documentIds = orders.map((order) => order.document.id);
+    const commissionableBaseByDocument = await this.getCommissionableBaseAmounts(documentIds);
     const settledDetails = documentIds.length
       ? await this.prisma.hr_vale_commission_details.findMany({
           where: {
@@ -1507,6 +1568,28 @@ export class HrService {
     for (const order of orders) {
       const document = order.document;
       const total = Number(document.total);
+      const commissionableSubtotal = commissionableBaseByDocument.get(document.id) ?? 0;
+      const orderSellerType = order.seller_type === 'PARTNER' ? 'PARTNER' : 'EMPLOYEE';
+      const orderSeller = orderSellerType === 'PARTNER' ? order.seller_partner : order.seller;
+      const orderSellerId = orderSellerType === 'PARTNER' ? order.seller_partner_id : order.seller_id;
+      const suggestedAssignment = orderSellerId
+        && orderSeller
+        && orderSeller.deleted_at === null
+        && orderSeller.is_active
+        && orderSeller.is_salesperson
+        ? {
+            seller_id: orderSellerId,
+            seller_type: orderSellerType,
+            seller_name: `${orderSeller.first_name ?? ''} ${orderSeller.last_name ?? ''}`.trim(),
+            participation_rate: 100,
+            commission_rate: Number(order.commission_rate ?? orderSeller.default_commission_rate ?? 0),
+            commission_base: order.commission_base === 'PAID'
+              ? 'PAID'
+              : order.commission_base === 'INVOICED'
+                ? 'INVOICED'
+                : orderSeller.commission_base === 'PAID' ? 'PAID' : 'INVOICED',
+          }
+        : null;
 
       // Comisión devengada/liquidada agregando las asignaciones de la OV.
       let commissionAccrued = 0;
@@ -1522,7 +1605,7 @@ export class HrService {
         const commissionBase = assignment.commission_base ?? assignment.seller?.commission_base ?? 'INVOICED';
         const metrics = await this.getCommissionMetrics(
           document.id,
-          Number(document.subtotal),
+          commissionableSubtotal,
           total,
           Number(assignment.commission_rate),
           commissionBase,
@@ -1579,6 +1662,7 @@ export class HrService {
         paid_percentage: collectedPercentage,
         currency_code: document.currency_code,
         assignments,
+        suggested_assignment: assignments.length ? null : suggestedAssignment,
         assignment_status: assignments.length ? 'ASSIGNED' : 'UNASSIGNED',
         commission_accrued: round2(commissionAccrued),
         commission_settled: round2(commissionSettled),
@@ -1756,6 +1840,9 @@ export class HrService {
         ...(commissionCursor ? { cursor: { id: commissionCursor }, skip: 1 } : {}),
       });
       if (!batch.length) break;
+      const commissionableBaseByDocument = await this.getCommissionableBaseAmounts(
+        batch.map((assignment) => assignment.document_id),
+      );
 
       for (const assignment of batch) {
         const type = assignment.seller_type as 'EMPLOYEE' | 'PARTNER';
@@ -1769,7 +1856,7 @@ export class HrService {
         const base = assignment.commission_base ?? assignment.seller?.commission_base ?? 'INVOICED';
         const metrics = await this.getCommissionMetrics(
           assignment.document_id,
-          subtotal,
+          commissionableBaseByDocument.get(assignment.document_id) ?? 0,
           Number(assignment.document.total),
           rate,
           base,
@@ -1942,13 +2029,17 @@ export class HrService {
               ...(commissionCursor ? { cursor: { id: commissionCursor }, skip: 1 } : {}),
             });
             if (!assignments.length) break;
+            const commissionableBaseByDocument = await this.getCommissionableBaseAmounts(
+              assignments.map((assignment) => assignment.document_id),
+              tx,
+            );
             for (const assignment of assignments) {
               const assignmentSellerId = assignment.seller_type === 'PARTNER' ? assignment.partner_id! : assignment.seller_id!;
               const rate = Number(assignment.commission_rate);
               const base = assignment.commission_base ?? assignment.seller?.commission_base ?? 'INVOICED';
               const metrics = await this.getCommissionMetrics(
                 assignment.document_id,
-                Number(assignment.document.subtotal),
+                commissionableBaseByDocument.get(assignment.document_id) ?? 0,
                 Number(assignment.document.total),
                 rate,
                 base,
