@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, Param, ParseUUIDPipe, Patch, Post, Put, Query, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Optional, Param, ParseUUIDPipe, Patch, Post, Put, Query, Req, UseGuards } from '@nestjs/common';
 import { JwtAuthGuard } from '@/auth/jwt/jwt-auth.guard';
 import { CurrentUser } from '@/auth/decorators/current-user.decorator';
 import type { AuthUser } from '@/auth/types/auth-user.interface';
@@ -6,12 +6,62 @@ import { RequirePermissions } from '@/access-control/decorators/require-permissi
 import { PermissionsGuard } from '@/access-control/guards/permissions.guard';
 import { AllowCompanyAdmins } from '@/access-control/decorators/allow-company-admins.decorator';
 import { TasksService } from './tasks.service';
-import { CreateTaskBoardDto, CreateTaskCategoryDto, CreateTaskChecklistDto, CreateTaskChecklistItemDto, CreateTaskColumnDto, CreateTaskCommentDto, CreateTaskDto, CreateTaskExternalShareDto, CreateTaskLabelDto, CreateTaskManualWorkLogDto, CreateTaskRelationDto, CreateTaskSubtaskDto, FinishTaskTimerDto, FinishTaskTimerForTaskDto, MoveAllTasksDto, MoveTaskColumnDto, ReactToTaskCommentDto, SetTaskCompletionDto, TaskBoardQueryDto, TaskColumnPreferencesDto, TaskMyTasksQueryDto, TaskNotificationSettingsDto, TaskPartyQueryDto, TaskRelationCandidatesQueryDto, TaskTimerKeyDto, UpdateTaskBoardDto, UpdateTaskBoardSettingsDto, UpdateTaskCategoryDto, UpdateTaskChecklistItemDto, UpdateTaskCommentDto, UpdateTaskLabelDto, UpdateTaskDto } from './dto/task.dto';
+import { TaskErpLinksService } from './task-erp-links.service';
+import { CreateTaskBoardDto, CreateTaskCategoryDto, CreateTaskChecklistDto, CreateTaskChecklistItemDto, CreateTaskColumnDto, CreateTaskCommentDto, CreateTaskDto, CreateTaskErpLinkDto, CreateTaskExternalShareDto, CreateTaskLabelDto, CreateTaskManualWorkLogDto, CreateTaskRelationDto, CreateTaskSubtaskDto, FinishTaskTimerDto, FinishTaskTimerForTaskDto, MoveAllTasksDto, MoveTaskColumnDto, ReactToTaskCommentDto, SetTaskCompletionDto, TaskBoardQueryDto, TaskColumnPreferencesDto, TaskErpLinkCandidatesQueryDto, TaskMyTasksQueryDto, TaskNotificationSettingsDto, TaskPartyQueryDto, TaskRelationCandidatesQueryDto, TaskTimerKeyDto, UpdateTaskBoardDto, UpdateTaskBoardSettingsDto, UpdateTaskCategoryDto, UpdateTaskChecklistItemDto, UpdateTaskCommentDto, UpdateTaskLabelDto, UpdateTaskDto } from './dto/task.dto';
 
 @UseGuards(JwtAuthGuard)
 @Controller('erp/tasks')
 export class TasksController {
-  constructor(private readonly service: TasksService) {}
+  constructor(private readonly service: TasksService, @Optional() private readonly erpLinks?: TaskErpLinksService) {}
+
+  @Get('erp-links/record/:type/:recordId/tasks')
+  @RequirePermissions('tasks.read')
+  getTasksForErpRecord(
+    @Param('type') type: string,
+    @Param('recordId', ParseUUIDPipe) recordId: string,
+    @CurrentUser() user: AuthUser,
+    @Req() request: any,
+  ) {
+    return this.erpLinks!.getTasksForRecord(type, recordId, user, request.companyUserRole);
+  }
+
+  @Get(':taskId/erp-links/candidates')
+  @RequirePermissions('tasks.read')
+  getTaskErpLinkCandidates(
+    @Param('taskId', ParseUUIDPipe) taskId: string,
+    @Query() query: TaskErpLinkCandidatesQueryDto,
+    @CurrentUser() user: AuthUser,
+    @Req() request: any,
+  ) {
+    return this.erpLinks!.getCandidates(taskId, query, user, request.companyUserRole);
+  }
+
+  @Get(':taskId/erp-links')
+  @RequirePermissions('tasks.read')
+  getTaskErpLinks(@Param('taskId', ParseUUIDPipe) taskId: string, @CurrentUser() user: AuthUser, @Req() request: any) {
+    return this.erpLinks!.getLinks(taskId, user, request.companyUserRole);
+  }
+
+  @Post(':taskId/erp-links')
+  @RequirePermissions('tasks.update')
+  createTaskErpLink(
+    @Param('taskId', ParseUUIDPipe) taskId: string,
+    @Body() dto: CreateTaskErpLinkDto,
+    @CurrentUser() user: AuthUser,
+    @Req() request: any,
+  ) {
+    return this.erpLinks!.createLink(taskId, dto, user, request.companyUserRole);
+  }
+
+  @Delete(':taskId/erp-links/:linkId')
+  @RequirePermissions('tasks.update')
+  deleteTaskErpLink(
+    @Param('taskId', ParseUUIDPipe) taskId: string,
+    @Param('linkId', ParseUUIDPipe) linkId: string,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.erpLinks!.deleteLink(taskId, linkId, user);
+  }
 
   @Get('shared/available')
   hasSharedTasks() {

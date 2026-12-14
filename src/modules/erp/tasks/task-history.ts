@@ -37,6 +37,8 @@ const MESSAGES = {
   checklist_item_removed: 'eliminó un elemento del checklist',
   relation_added: 'vinculó una tarea',
   relation_removed: 'quitó el vínculo con una tarea',
+  erp_link_added: 'vinculó un registro del ERP',
+  erp_link_removed: 'quitó un vínculo con el ERP',
   attachment_added: 'agregó un adjunto',
   attachment_removed: 'eliminó un adjunto',
   subtask_added: 'creó una subtarea',

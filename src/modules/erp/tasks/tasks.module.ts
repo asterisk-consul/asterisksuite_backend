@@ -6,11 +6,12 @@ import { NotificationsModule } from '@/modules/notifications/notifications.modul
 import { TasksController } from './tasks.controller';
 import { TasksService } from './tasks.service';
 import { TaskTimerScheduler } from './task-timer.scheduler';
+import { TaskErpLinksService } from './task-erp-links.service';
 
 @Module({
   imports: [AccessControlModule, PrismaModule, FilesModule, NotificationsModule],
   controllers: [TasksController],
-  providers: [TasksService, TaskTimerScheduler],
+  providers: [TasksService, TaskTimerScheduler, TaskErpLinksService],
   exports: [TasksService],
 })
 export class TasksModule {}

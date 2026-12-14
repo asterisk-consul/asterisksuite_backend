@@ -384,7 +384,9 @@ export class CreateTaskSubtaskDto {
 }
 
 export class CreateTaskRelationDto {
-  @IsUUID()
+  // PostgreSQL UUIDs may be valid 128-bit hex values without RFC version bits.
+  @IsString()
+  @Matches(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i)
   related_task_id!: string;
 
   @IsIn(['BLOCKS', 'BLOCKED_BY', 'RELATES_TO', 'COMPLEMENTS'])
@@ -396,6 +398,24 @@ export class TaskRelationCandidatesQueryDto {
   @IsString()
   @MaxLength(120)
   search?: string;
+}
+
+export class TaskErpLinkCandidatesQueryDto {
+  @IsIn(['SALES_ORDER', 'SALES_INVOICE', 'PAYMENT', 'CHECK'])
+  type!: 'SALES_ORDER' | 'SALES_INVOICE' | 'PAYMENT' | 'CHECK';
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(120)
+  search?: string;
+}
+
+export class CreateTaskErpLinkDto {
+  @IsIn(['SALES_ORDER', 'SALES_INVOICE', 'PAYMENT', 'CHECK'])
+  type!: 'SALES_ORDER' | 'SALES_INVOICE' | 'PAYMENT' | 'CHECK';
+
+  @IsUUID()
+  record_id!: string;
 }
 
 export class CreateTaskChecklistItemDto {
@@ -506,6 +526,7 @@ export class TaskBoardQueryDto {
 
 export class TaskPartyQueryDto {
   @IsOptional()
+  @Type(() => Number)
   @IsInt()
   @Min(1)
   limit?: number;

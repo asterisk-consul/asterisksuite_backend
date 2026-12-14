@@ -226,6 +226,7 @@ export const ModelName = {
   task_board_columns: 'task_board_columns',
   tasks: 'tasks',
   task_relations: 'task_relations',
+  task_erp_links: 'task_erp_links',
   task_members: 'task_members',
   task_labels: 'task_labels',
   task_categories: 'task_categories',
@@ -3594,6 +3595,18 @@ export const Task_relationsScalarFieldEnum = {
 } as const
 
 export type Task_relationsScalarFieldEnum = (typeof Task_relationsScalarFieldEnum)[keyof typeof Task_relationsScalarFieldEnum]
+
+
+export const Task_erp_linksScalarFieldEnum = {
+  id: 'id',
+  task_id: 'task_id',
+  record_type: 'record_type',
+  record_id: 'record_id',
+  created_at: 'created_at',
+  created_by: 'created_by'
+} as const
+
+export type Task_erp_linksScalarFieldEnum = (typeof Task_erp_linksScalarFieldEnum)[keyof typeof Task_erp_linksScalarFieldEnum]
 
 
 export const Task_membersScalarFieldEnum = {

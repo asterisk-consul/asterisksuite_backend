@@ -92,8 +92,11 @@ export class FilesService {
 
   private buildResponse(fileRecord: any, photo: any, isImage: boolean, deduplicated: boolean) {
     return {
-      id: fileRecord.id,
+      // `id` identifies the entity_photos association (the DELETE endpoint key).
+      // `file_id` / `file_uuid` identify the shared physical file.
+      id: photo.id,
       photo_id: photo.id,
+      file_id: fileRecord.id,
       file_uuid: fileRecord.id,
       url: isImage
         ? `/api/media/files/${fileRecord.id}/medium`
@@ -412,8 +415,8 @@ export class FilesService {
   }
 
   findPhotoAssociation(photoId: string) {
-    return this.prisma.entity_photos.findUnique({
-      where: { id: photoId },
+    return this.prisma.entity_photos.findFirst({
+      where: { id: photoId, deleted_at: null },
       select: { entity_type: true, entity_id: true },
     });
   }
@@ -699,27 +702,24 @@ export class FilesService {
   }
 
   async getStoredFile(fileUuid: string, variant: 'original' | 'full' | 'medium' | 'thumb' = 'original') {
-    const record = await this.prisma.files.findFirst({ where: { id: fileUuid, deleted_at: null } });
-    if (!record) {
-      const physical = this.getPhysicalFileMetadata(fileUuid);
-      if (!physical) return null;
-      const requestedPath = variant === 'original' ? physical.filePath : this.getFilePath(fileUuid, variant) || physical.filePath;
-      return {
-        record: { mime_type: physical.mimeType, file_name: physical.fileName },
-        filePath: requestedPath,
-      };
-    }
-    const originalPathExists = !!record.file_path && fs.existsSync(record.file_path);
-    if (variant === 'original' && originalPathExists) return { record, filePath: record.file_path };
-    if (variant === 'original') {
-      const physical = this.getPhysicalFileMetadata(fileUuid);
-      return { record, filePath: physical?.filePath || record.file_path };
-    }
-    const variantPath = this.getFilePath(fileUuid, variant);
-    if (variantPath) return { record, filePath: variantPath };
-    if (originalPathExists) return { record, filePath: record.file_path };
-    const physical = this.getPhysicalFileMetadata(fileUuid);
-    return { record, filePath: physical?.filePath || record.file_path };
+    const record = await this.prisma.files.findUnique({ where: { id: fileUuid } });
+    if (record?.deleted_at) return null;
+
+    const variantPath = variant === 'original' ? null : this.getFilePath(fileUuid, variant);
+    const savedPath = record?.file_path && fs.existsSync(record.file_path) ? record.file_path : null;
+    const filePath = variantPath || savedPath || this.getOriginalFilePath(fileUuid) || this.getFilePath(fileUuid, 'full');
+    if (!filePath) return null;
+
+    const extension = path.extname(filePath).toLowerCase();
+    const originalMimeType = record?.mime_type === 'application/octet-stream' ? null : record?.mime_type;
+    const mimeType = variantPath ? 'image/webp' : originalMimeType || MIME_BY_EXTENSION[extension];
+    return {
+      record: {
+        file_name: record?.file_name || `Comprobante${extension}`,
+        mime_type: mimeType || 'application/octet-stream',
+      },
+      filePath,
+    };
   }
 
   async findByEntity(entityType: string, entityId: string) {
@@ -730,6 +730,7 @@ export class FilesService {
         entity_type: entityType,
         entity_id: entityId,
         deleted_at: null,
+        files: { deleted_at: null },
       },
       include: {
         files: true,
@@ -737,44 +738,36 @@ export class FilesService {
       orderBy: { created_at: 'asc' },
     });
 
-    // Una asociación puede seguir activa aunque el archivo ya se haya eliminado.
-    // En ese caso no debe aparecer como adjunto disponible para la entidad.
-    const fileRecords = photos.length
-      ? await this.prisma.files.findMany({
-          where: { id: { in: photos.map((p) => p.file_id) }, deleted_at: null },
-        })
-      : [];
-    const fileMap = new Map(fileRecords.map((file) => [file.id, file]));
-    const active = photos.filter((photo) => fileMap.has(photo.file_id));
-
-    return active.map((p) => {
-      const storedFile = fileMap.get(p.file_id) || p.files;
-      let fileSize = Number(storedFile?.file_size) || 0;
-      if (!fileSize && storedFile?.file_path) {
+    return photos.map((p) => {
+      const storedFile = p.files;
+      let fileSize = Number(storedFile.file_size) || 0;
+      if (!fileSize && storedFile.file_path) {
         try {
           fileSize = fs.statSync(storedFile.file_path).size;
         } catch {
           // El archivo puede pertenecer a un almacenamiento externo o ya no existir.
         }
       }
-      const needsPhysicalMetadata = !fileSize || !storedFile?.mime_type || !storedFile?.file_name;
-      const pathExists = !!storedFile?.file_path && fs.existsSync(storedFile.file_path);
-      const physical = needsPhysicalMetadata && !pathExists ? this.getPhysicalFileMetadata(p.file_id) : null;
+      const mimeTypeFromRecord = storedFile.mime_type === 'application/octet-stream' ? null : storedFile.mime_type;
+      const needsPhysicalMetadata = !fileSize || !mimeTypeFromRecord || !storedFile.file_name;
+      const extension = path.extname(storedFile.file_name || storedFile.file_path).toLowerCase();
+      const physical = needsPhysicalMetadata && !fs.existsSync(storedFile.file_path) ? this.getPhysicalFileMetadata(p.file_id) : null;
       if (!fileSize) fileSize = physical?.fileSize || 0;
+      const mimeType = mimeTypeFromRecord || MIME_BY_EXTENSION[extension] || physical?.mimeType || 'application/octet-stream';
+      const isImage = mimeType.startsWith('image/');
 
       return {
         id: p.id,
+        photo_id: p.id,
         photo_type: p.photo_type,
         file_id: p.file_id,
-        url: (storedFile?.mime_type || physical?.mimeType)?.startsWith('image/')
-          ? `/api/media/files/${p.file_id}/medium`
-          : `/api/media/files/${p.file_id}/view`,
+        url: `/api/media/files/${p.file_id}/${isImage ? 'medium' : 'view'}`,
         download_url: `/api/media/files/${p.file_id}/download`,
-        thumb_url: (storedFile?.mime_type || physical?.mimeType)?.startsWith('image/') ? `/api/media/files/${p.file_id}/thumb` : null,
-        medium_url: (storedFile?.mime_type || physical?.mimeType)?.startsWith('image/') ? `/api/media/files/${p.file_id}/medium` : null,
-        file_name: storedFile?.file_name || physical?.fileName || 'Comprobante adjunto',
+        thumb_url: isImage ? `/api/media/files/${p.file_id}/thumb` : null,
+        medium_url: isImage ? `/api/media/files/${p.file_id}/medium` : null,
+        file_name: storedFile.file_name || physical?.fileName || 'Archivo adjunto',
         file_size: fileSize,
-        mime_type: storedFile?.mime_type || physical?.mimeType || 'application/octet-stream',
+        mime_type: mimeType,
       };
     });
   }
@@ -854,22 +847,32 @@ export class FilesService {
   }
 
   async deletePhoto(photoId: string, userId?: string) {
-    const photo = await this.prisma.entity_photos.findUnique({
-      where: { id: photoId },
+    const photo = await this.prisma.entity_photos.findFirst({
+      where: { id: photoId, deleted_at: null },
     });
 
     if (!photo) {
-      throw new BadRequestException('Foto no encontrada');
+      throw new NotFoundException('El adjunto ya no está en la lista');
     }
 
-    // Soft delete - registra quién y cuándo
-    await this.prisma.entity_photos.update({
-      where: { id: photoId },
+    // Una misma asociación puede haberse duplicado por cargas simultáneas.
+    // Al quitar el adjunto, se desactivan todas las filas de ese archivo para esta entidad.
+    const deletedAssociations = await this.prisma.entity_photos.updateMany({
+      where: {
+        entity_type: photo.entity_type,
+        entity_id: photo.entity_id,
+        file_id: photo.file_id,
+        deleted_at: null,
+      },
       data: {
         deleted_at: new Date(),
         deleted_by: userId || null,
       },
     });
+
+    if (deletedAssociations.count === 0) {
+      throw new NotFoundException('El adjunto ya no está en la lista');
+    }
 
     const activeReferences = await this.prisma.entity_photos.count({
       where: { file_id: photo.file_id, deleted_at: null },
@@ -894,6 +897,7 @@ export class FilesService {
 
     return {
       success: true,
+      deleted_associations: deletedAssociations.count,
       file_retained: activeReferences > 0,
       purge_after_days: activeReferences > 0 ? null : this.retentionDays,
     };

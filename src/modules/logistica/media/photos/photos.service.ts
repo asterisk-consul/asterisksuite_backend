@@ -19,19 +19,4 @@ export class PhotosService {
       },
     });
   }
-
-  findByEntity(entityType: string, entityId: string) {
-    return this.prisma.entity_photos.findMany({
-      where: {
-        entity_type: entityType,
-        entity_id: entityId,
-      },
-      include: {
-        files: true,
-      },
-      orderBy: {
-        created_at: 'desc',
-      },
-    });
-  }
 }

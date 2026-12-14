@@ -1,4 +1,4 @@
-import { Controller, Post, Get, Body, Param, UseGuards } from '@nestjs/common';
+import { Controller, Post, Body, UseGuards } from '@nestjs/common';
 import { PhotosService } from './photos.service';
 import { CreatePhotoDto } from './dto/create-photo.dto';
 import { JwtAuthGuard } from '@/auth/jwt/jwt-auth.guard';
@@ -13,14 +13,5 @@ export class PhotosController {
   @Post()
   create(@Body() dto: CreatePhotoDto) {
     return this.service.create(dto);
-  }
-
-  @RequirePermissions('media.read')
-  @Get(':entityType/:entityId')
-  findByEntity(
-    @Param('entityType') entityType: string,
-    @Param('entityId') entityId: string,
-  ) {
-    return this.service.findByEntity(entityType, entityId);
   }
 }

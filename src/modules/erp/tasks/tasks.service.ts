@@ -1797,7 +1797,7 @@ export class TasksService {
     const task = await tenant.tasks.findFirst({ where: { id: taskId, deleted_at: null }, select: { id: true } });
     if (!task) throw new NotFoundException('Tarea no encontrada');
     const search = query.search?.trim();
-    const linkedId = search?.match(/[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}/i)?.[0];
+    const linkedId = search?.match(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i)?.[0];
     const keyMatch = search?.match(/\b([a-z0-9]{1,8})-?(\d{1,9})\b/i);
     const searchConditions: any[] = [];
     if (search) searchConditions.push({ title: { contains: search, mode: 'insensitive' } });

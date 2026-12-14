@@ -2,6 +2,7 @@ import {
   Controller,
   Post,
   Get,
+  Header,
   Delete,
   Param,
   Body,
@@ -91,6 +92,9 @@ export class FilesController {
       }
       await this.filesService.assertTransferAttachmentTarget(entityId, user.id);
     }
+    if (entityType === 'document') {
+      await this.assertPermission(user, req, 'media.upload');
+    }
     return this.filesService.upload(file, entityType, entityId, photoType, user?.id);
   }
 
@@ -144,7 +148,7 @@ export class FilesController {
       return res.status(404).json({ message: 'Archivo no encontrado' });
     }
     res.set({
-      'Content-Type': 'image/webp',
+      'Content-Type': stored.record.mime_type,
       'Content-Length': fs.statSync(stored.filePath).size.toString(),
       'Cache-Control': 'private, max-age=3600',
     });
@@ -165,7 +169,7 @@ export class FilesController {
       return res.status(404).json({ message: 'Archivo no encontrado' });
     }
     res.set({
-      'Content-Type': 'image/webp',
+      'Content-Type': stored.record.mime_type,
       'Content-Length': fs.statSync(stored.filePath).size.toString(),
       'Cache-Control': 'private, max-age=3600',
     });
@@ -174,6 +178,7 @@ export class FilesController {
 
   // ─── Get photos by entity ────────────────────────────
   @Get('photos/:entityType/:entityId')
+  @Header('Cache-Control', 'private, no-store')
   async findByEntity(
     @Param('entityType') entityType: string,
     @Param('entityId') entityId: string,
@@ -235,6 +240,12 @@ export class FilesController {
         if (!permissionContext.can('cash_box_transfers.create')) throw new ForbiddenException('No tienes permisos para quitar comprobantes de transferencias');
       }
       await this.filesService.assertTransferAttachmentTarget(photo.entity_id, user.id);
+    }
+    if (photo?.entity_type === 'intake') {
+      await this.assertPermission(user, req, 'intake.upload');
+    }
+    if (photo?.entity_type === 'document') {
+      await this.assertPermission(user, req, 'media.upload');
     }
     return this.filesService.deletePhoto(photoId, user?.id);
   }
