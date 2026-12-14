@@ -92,11 +92,14 @@ function fixture() {
   };
   const prisma = {
     getClientForCurrentContext: () => db,
+    getRuntimeMemoryDiagnostics: () => ({}),
     getDefaultClient: () => ({ companies: { findMany: async ({ where }) => where.id ? [] : [{ id: a, schema_name: 'test' }] } }),
     withTemporaryTenantClient: async (_, callback) => callback(db),
   };
   const api = new TasksController(new TasksService(prisma as any, {} as any, {} as any));
-  const scheduler = new TaskTimerScheduler(prisma as any, { hasModuleOrLegacyAccess: async () => true } as any);
+  const scheduler = new TaskTimerScheduler(prisma as any, {
+    getEffectiveModules: async () => ({ modules: [{ code: 'CRM', state: 'ENABLED' }] }),
+  } as any);
   return {
     api, scheduler,
     waitForThreeClosers() {
@@ -187,6 +190,8 @@ scenario('applies pause and continuity to the selected timer only', async ({ api
 scenario('records only one work log when two manual finishes compete with the scheduler', async ({ api, scheduler, logged, waitForThreeClosers }) => {
   const first = await api.openTaskTimer(a, user);
   const second = await api.openTaskTimer(b, user);
+  at(45);
+  await api.confirmTaskTimerForTask(a, { timer_key: first!.timer_key }, user);
   at(60);
   waitForThreeClosers();
   const finish = () => api.finishTaskTimerForTask(a, { timer_key: first!.timer_key }, user);

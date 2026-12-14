@@ -8,7 +8,7 @@ import { randomUUID } from 'node:crypto';
 import { findAdvanceDocuments } from '../src/modules/erp/payments/advance-eligibility';
 import { AdvanceAssistanceService } from '../src/modules/erp/payments/advance-assistance.service';
 import { PaymentsService } from '../src/modules/erp/payments/payments.service';
-import { AdvanceRemindersScheduler } from '../src/modules/erp/payments/advance-reminders.scheduler';
+import { AdvanceRemindersJob } from '../src/modules/erp/payments/advance-reminders.job';
 import { Prisma } from '../src/generated/prisma/client';
 
 const cluster = resolve('../tmp/dember_sql_test_pg').replaceAll('\\','/');
@@ -104,7 +104,7 @@ async function main() {
       user_notifications: { deleteMany: async ({where}: any) => sql("DELETE FROM tenant.user_notifications WHERE type='ADVANCE_REMINDER' AND ($1::uuid IS NULL OR target_id=$1) AND NOT (recipient_user_id=ANY($2::uuid[]))",[where.target_id ?? null,where.recipient_user_id?.notIn ?? []]) },
     };
     orm.$transaction = async (fn: any) => { await sql('BEGIN'); try { const result = await fn(orm); await sql('COMMIT'); return result } catch(e) { await sql('ROLLBACK'); throw e } };
-    const scheduler = new AdvanceRemindersScheduler({ getDefaultClient: () => ({ company_users: { findFirst: async () => ({user_id:user,role:'OWNER'}), findMany: async () => [] } }) } as any,{} as any);
+    const scheduler = new AdvanceRemindersJob({ getDefaultClient: () => ({ company_users: { findFirst: async () => ({user_id:user,role:'OWNER'}), findMany: async () => [] } }) } as any,{} as any);
     await scheduler.processTenant(orm,randomUUID(),new Date('2026-12-01T12:00:00Z'));
     assert.equal(Number((await sql('SELECT count(*) FROM tenant.user_notifications')).rows[0].count),0);
     await scheduler.processTenant(orm,randomUUID(),new Date('2026-12-08T12:00:00Z'));

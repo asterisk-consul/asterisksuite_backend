@@ -57,6 +57,7 @@ export class TenantMiddleware implements NestMiddleware {
     if (cached && cached.expiresAt > now) {
       return { tenantDb: cached.tenantDb, companyId: cached.companyId };
     }
+    if (cached) this.tenantCache.delete(subdomain);
 
     const company = await this.prisma.getDefaultClient().companies.findFirst({
       where: {
@@ -75,6 +76,12 @@ export class TenantMiddleware implements NestMiddleware {
 
     const tenantDb = `${subdomain}_db`;
 
+    if (this.tenantCache.size >= 500) {
+      for (const [key, entry] of this.tenantCache) {
+        if (entry.expiresAt <= now) this.tenantCache.delete(key);
+      }
+      if (this.tenantCache.size >= 500) this.tenantCache.delete(this.tenantCache.keys().next().value!);
+    }
     this.tenantCache.set(subdomain, {
       tenantDb,
       companyId: company.id,

@@ -41,19 +41,21 @@ function createPublicClient() {
 // ✅ Cliente para tablas TENANT (products, taxes, transfer_rates...)
 // Cada tenant tiene su propia DB con schema "tenant" fijo
 // Audit → escribe en tenant.audit_logs via audit_logs
-function createTenantClient(tenantDb: string) {
+function createTenantPool(tenantDb: string) {
   // ✅ URL dinámica — cambia la base de datos por tenant
   const connectionString = `${DATABASE_URL_BASE}${tenantDb}`;
   // resultado: "postgresql://user:pass@host:5432/empresaa_db"
 
-  const pool = new Pool({
+  return new Pool({
     connectionString,
     options: `-c search_path="tenant",public`,
     max: Number(process.env.TENANT_DB_POOL_MAX ?? 2),
     idleTimeoutMillis: 30_000,
     connectionTimeoutMillis: 5_000,
   });
+}
 
+function createTenantClient(tenantDb: string, pool = createTenantPool(tenantDb)) {
   // ✅ "tenant" coincide con @@schema("tenant") en tenant.prisma
   const adapter = new PrismaPg(pool, { schema: 'tenant' });
   const raw = new PrismaClient({ adapter });
@@ -83,6 +85,8 @@ export class PrismaService implements OnModuleInit, OnModuleDestroy {
   private readonly tenantIdleTtlMs = Number(process.env.TENANT_CLIENT_IDLE_TTL_MS ?? 5 * 60 * 1000);
   private readonly tenantClientCacheMax = Math.max(1, Number(process.env.TENANT_CLIENT_CACHE_MAX ?? 8));
   private cleanupTimer?: NodeJS.Timeout;
+  private readonly temporaryPools = new Set<Pool>();
+  private readonly temporary = { created: 0, active: 0, closed: 0, closeFailures: 0, skipped: 0 };
 
   // Cliente fijo para public
   private readonly defaultClient: ExtendedClient;
@@ -175,13 +179,35 @@ export class PrismaService implements OnModuleInit, OnModuleDestroy {
   public async withTemporaryTenantClient<T>(
     tenantDb: string,
     work: (client: ExtendedClient) => Promise<T>,
+    preflight?: { needed: (pool: Pool) => Promise<boolean>; empty: T },
   ): Promise<T> {
-    const { client, pool } = createTenantClient(tenantDb);
+    const pool = createTenantPool(tenantDb);
+    this.temporaryPools.add(pool);
+    let client: ExtendedClient | undefined;
     try {
+      if (preflight && !(await preflight.needed(pool))) {
+        this.temporary.skipped++;
+        return preflight.empty;
+      }
+      client = createTenantClient(tenantDb, pool).client;
+      this.temporary.created++;
+      this.temporary.active++;
       return await work(client);
     } finally {
-      await (client as unknown as PrismaClient).$disconnect();
-      await pool.end();
+      try {
+        try {
+          if (client) await (client as unknown as PrismaClient).$disconnect();
+        } finally {
+          await pool.end();
+        }
+        if (client) this.temporary.closed++;
+      } catch (error) {
+        this.temporary.closeFailures++;
+        throw error;
+      } finally {
+        if (client) this.temporary.active--;
+        this.temporaryPools.delete(pool);
+      }
     }
   }
 
@@ -192,6 +218,7 @@ export class PrismaService implements OnModuleInit, OnModuleDestroy {
    */
   public getPoolDiagnostics() {
     const tenantPools = [...this.tenantPoolCache.values()];
+    const temporaryPools = [...this.temporaryPools];
     const now = Date.now();
     const idleSeconds = [...this.tenantLastUsed.values()].map((lastUsed) =>
       Math.max(0, Math.round((now - lastUsed) / 1000)),
@@ -200,6 +227,13 @@ export class PrismaService implements OnModuleInit, OnModuleDestroy {
 
     return {
       tenantClients: this.tenantClientCache.size,
+      temporaryClients: { ...this.temporary },
+      temporaryPools: {
+        active: temporaryPools.length,
+        total: temporaryPools.reduce((n, pool) => n + pool.totalCount, 0),
+        idle: temporaryPools.reduce((n, pool) => n + pool.idleCount, 0),
+        waiting: temporaryPools.reduce((n, pool) => n + pool.waitingCount, 0),
+      },
       tenantClientCacheMax: this.tenantClientCacheMax,
       tenantClientTtlSeconds: Math.round(this.tenantIdleTtlMs / 1000),
       oldestTenantIdleSeconds: idleSeconds.length ? Math.max(...idleSeconds) : null,
@@ -221,6 +255,8 @@ export class PrismaService implements OnModuleInit, OnModuleDestroy {
     const memory = process.memoryUsage();
     const mb = (bytes: number) => Math.round((bytes / 1024 / 1024) * 10) / 10;
     return {
+      pid: process.pid,
+      at: new Date().toISOString(),
       rssMb: mb(memory.rss),
       heapUsedMb: mb(memory.heapUsed),
       heapTotalMb: mb(memory.heapTotal),
@@ -256,8 +292,11 @@ export class PrismaService implements OnModuleInit, OnModuleDestroy {
       this.tenantLastUsed.delete(tenantDb);
 
       try {
-        if (client) await (client as unknown as PrismaClient).$disconnect();
-        await pool.end();
+        try {
+          if (client) await (client as unknown as PrismaClient).$disconnect();
+        } finally {
+          await pool.end();
+        }
         released += 1;
         if (overflow > 0) overflow -= 1;
       } catch (error) {

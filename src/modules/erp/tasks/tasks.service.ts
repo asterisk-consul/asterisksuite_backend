@@ -6,7 +6,7 @@ import { NotificationsService } from '@/modules/notifications/notifications.serv
 import { WhatsAppNotificationsService } from '@/modules/notifications/whatsapp-notifications.service';
 import type { AuthUser } from '@/auth/types/auth-user.interface';
 import { indexProfileIdentities, profileIdentitySelection, withAvatar } from '@/auth/profile-avatar-url';
-import { elapsedTimerSeconds, finalizeActiveTaskTimer, timerExpiry, timerIdentity, timerInclude, timerState, type TaskTimer, type TimerIdentity } from './task-timer.utils';
+import { CONTINUATION_PROMPT_LEAD_SECONDS, elapsedTimerSeconds, finalizeActiveTaskTimer, timerExpiry, timerIdentity, timerInclude, timerState, type TaskTimer, type TimerIdentity } from './task-timer.utils';
 import { readTaskHistory, recordTaskHistory } from './task-history';
 import { CreateTaskBoardDto, CreateTaskCategoryDto, CreateTaskChecklistDto, CreateTaskChecklistItemDto, CreateTaskColumnDto, CreateTaskCommentDto, CreateTaskDto, CreateTaskExternalShareDto, CreateTaskLabelDto, CreateTaskManualWorkLogDto, CreateTaskRelationDto, CreateTaskSubtaskDto, FinishTaskTimerDto, MoveAllTasksDto, MoveTaskColumnDto, ReactToTaskCommentDto, SetTaskCompletionDto, TASK_COMMENT_REACTION_EMOJIS, TaskBoardQueryDto, TaskColumnPreferencesDto, TaskMemberInputDto, TaskPriorityDto, TaskRelationCandidatesQueryDto, TaskWorkLogInputDto, UpdateTaskBoardDto, UpdateTaskBoardSettingsDto, UpdateTaskCategoryDto, UpdateTaskChecklistItemDto, UpdateTaskCommentDto, UpdateTaskLabelDto, UpdateTaskDto } from './dto/task.dto';
 
@@ -1366,7 +1366,7 @@ export class TasksService {
 
     const elapsedSeconds = elapsedTimerSeconds(timer);
     const maxSeconds = timer.task.board.task_timer_max_hours * 3600;
-    const promptAtSeconds = maxSeconds - 15 * 60;
+    const promptAtSeconds = maxSeconds - CONTINUATION_PROMPT_LEAD_SECONDS;
     if (timerExpiry(timer, elapsedSeconds)) {
       await finalizeActiveTaskTimer(this.tenant, timerIdentity(timer), { expired: true });
       throw new BadRequestException(elapsedSeconds >= maxSeconds

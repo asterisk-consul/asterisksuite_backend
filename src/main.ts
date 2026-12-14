@@ -1,5 +1,6 @@
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module.js';
+import { MemoryDiagnosticsService } from './prisma/memory-diagnostics.service.js';
 import { ValidationPipe, Logger, BadRequestException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { RequestContextInterceptor } from './common/interceptors/request-context.interceptor.js';
@@ -14,6 +15,10 @@ async function bootstrap() {
   const config = app.get(ConfigService);
 
   app.setGlobalPrefix('api');
+  const diagnosticsInterval = Number(config.get('MEMORY_DIAGNOSTICS_INTERVAL_MS'));
+  if (Number.isFinite(diagnosticsInterval) && diagnosticsInterval >= 10_000) {
+    app.use(app.get(MemoryDiagnosticsService).trackRequest);
+  }
 
   // ✅ Aumentar límite de body para uploads (50MB)
   app.use(express.json({ limit: '50mb' }));

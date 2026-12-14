@@ -7,6 +7,7 @@ async function runExchangeSync() {
   let failedTenants = 0;
 
   try {
+    const before = prisma.getRuntimeMemoryDiagnostics();
     const snapshot = await exchange.fetchRateSnapshot();
     const allowedTenants = (process.env.SCHEDULER_TENANT_DATABASES ?? '')
       .split(',')
@@ -23,6 +24,7 @@ async function runExchangeSync() {
 
     console.info(JSON.stringify({
       event: 'exchange_worker_started',
+      before,
       pid: process.pid,
       tenantCount: companies.length,
       memory: memorySnapshot(),
@@ -61,6 +63,7 @@ async function runExchangeSync() {
 
     console.info(JSON.stringify({
       event: 'exchange_worker_finished',
+      runtime: prisma.getRuntimeMemoryDiagnostics(),
       pid: process.pid,
       tenantCount: companies.length,
       failedTenants,

@@ -8,6 +8,7 @@ export class WhatsAppNotificationsScheduler {
   private readonly logger = new Logger(WhatsAppNotificationsScheduler.name);
   private delivering = false;
   private scanningAccounts = false;
+  private purging = false;
 
   constructor(
     private readonly db: PrismaService,
@@ -18,12 +19,14 @@ export class WhatsAppNotificationsScheduler {
   async deliverQueuedNotifications() {
     if (!this.whatsApp.isDeliveryEnabled() || this.delivering) return;
     this.delivering = true;
+    const before = this.diagnosticSnapshot();
     try {
       await this.whatsApp.deliverNextBatch();
     } catch (error) {
       this.logger.warn(`No se pudo procesar la cola de WhatsApp: ${this.errorText(error)}`);
     } finally {
       this.delivering = false;
+      if (before) this.logRun('whatsapp_delivery', before);
     }
   }
 
@@ -31,6 +34,7 @@ export class WhatsAppNotificationsScheduler {
   async enqueueAgedAccountNotifications() {
     if (!this.whatsApp.isDeliveryEnabled() || this.scanningAccounts) return;
     this.scanningAccounts = true;
+    const before = this.diagnosticSnapshot();
     const startedAt = Date.now();
     let companiesProcessed = 0;
     let companiesFailed = 0;
@@ -86,18 +90,40 @@ export class WhatsAppNotificationsScheduler {
       this.logger.error(`Falló el recorrido de saldos para WhatsApp: ${this.errorText(error)}`);
     } finally {
       this.scanningAccounts = false;
+      if (before) this.logRun('whatsapp_accounts', before);
     }
   }
 
-  @Cron('0 3 * * *', { timeZone: 'America/Argentina/Buenos_Aires' })
+  @Cron('10 3 * * *', { timeZone: 'America/Argentina/Buenos_Aires' })
   async purgeCompletedOutbox() {
-    if (!this.whatsApp.isDeliveryEnabled()) return;
+    if (!this.whatsApp.isDeliveryEnabled() || this.purging) return;
+    this.purging = true;
+    const before = this.diagnosticSnapshot();
     try {
       const deleted = await this.whatsApp.purgeOldOutboxRows();
       if (deleted) this.logger.log(`Se depuraron ${deleted} avisos WhatsApp con más de 90 días.`);
     } catch (error) {
       this.logger.warn(`No se pudo depurar la cola de WhatsApp: ${this.errorText(error)}`);
+    } finally {
+      this.purging = false;
+      if (before) this.logRun('whatsapp_purge', before);
     }
+  }
+
+  private diagnosticSnapshot() {
+    return Number(process.env.MEMORY_DIAGNOSTICS_INTERVAL_MS) >= 10_000
+      ? { rss: process.memoryUsage.rss(), at: Date.now() } : undefined;
+  }
+
+  private logRun(scheduler: string, before: { rss: number; at: number }) {
+    const rss = process.memoryUsage.rss();
+    // Evitar dos registros voluminosos cada diez segundos con la cola vacía.
+    if (scheduler === 'whatsapp_delivery' && Math.abs(rss - before.rss) < 10 * 1024 * 1024
+      && Date.now() - before.at < 1000) return;
+    this.logger.log(JSON.stringify({
+      event: 'scheduler_complete', scheduler, durationMs: Date.now() - before.at,
+      rssBeforeMb: before.rss / 1024 / 1024, runtime: this.db.getRuntimeMemoryDiagnostics(),
+    }));
   }
 
   private argentinaDate() {

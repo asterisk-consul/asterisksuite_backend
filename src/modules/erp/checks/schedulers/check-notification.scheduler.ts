@@ -114,7 +114,7 @@ export class CheckNotificationScheduler {
     }
   }
 
-  @Cron('0 9 * * *', { timeZone: 'America/Argentina/Buenos_Aires' })
+  @Cron('5 9 * * *', { timeZone: 'America/Argentina/Buenos_Aires' })
   async sendCheckNotifications() {
     if (this.running) {
       this.logger.warn('La revisión anterior de cheques todavía está en ejecución; se omite esta corrida');

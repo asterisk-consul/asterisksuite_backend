@@ -129,7 +129,9 @@ export class FilesService {
         ? candidate.file_path
         : this.getOriginalFilePath(candidate.id);
       if (!physicalPath) continue;
-      const candidateHash = crypto.createHash('sha256').update(fs.readFileSync(physicalPath)).digest('hex');
+      const hash = crypto.createHash('sha256');
+      for await (const chunk of fs.createReadStream(physicalPath)) hash.update(chunk);
+      const candidateHash = hash.digest('hex');
       try {
         await this.prisma.files.update({
           where: { id: candidate.id },
