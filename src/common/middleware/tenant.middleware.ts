@@ -109,7 +109,9 @@ export class TenantMiddleware implements NestMiddleware {
     }
 
     // 3. Hostname
-    const rawHost = (req.hostname || req.headers.host || '').split(':')[0];
+    const rawHost = (req.hostname || req.headers.host || '').split(':')[0].toLowerCase();
+    if (rawHost === 'apidev.asterisksuite.cloud') return null;
+
     const parts = rawHost.split('.');
 
     if (parts.length < 3) {

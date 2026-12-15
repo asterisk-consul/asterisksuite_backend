@@ -30,6 +30,8 @@ export const RBAC_PERMISSIONS = [
   { code: 'users.assign_roles', description: 'Asignar roles a usuarios' },
   { code: 'users.read_permissions', description: 'Ver permisos efectivos de un usuario' },
   { code: 'audit.read', description: 'Ver la auditoría de cambios de la empresa' },
+  { code: 'arca.read', description: 'Consultar el estado y la configuración de ARCA' },
+  { code: 'arca.connections.manage', description: 'Administrar credenciales, pruebas y punto de venta de ARCA' },
 
   // ─── Master Data - Products ────────────────────────────────
   { code: 'products.read', description: 'Ver productos' },
@@ -510,7 +512,7 @@ export const RBAC_ROLES = [
     description: 'Acceso a módulos de negocio sin administración de roles',
     is_system: true,
     permissionCodes: RBAC_PERMISSIONS.filter(
-      (p) => !p.code.startsWith('roles.') && !p.code.startsWith('users.') && !p.code.startsWith('permissions.') && !p.code.startsWith('management_reports.') && p.code !== 'audit.read',
+      (p) => !p.code.startsWith('roles.') && !p.code.startsWith('users.') && !p.code.startsWith('permissions.') && !p.code.startsWith('management_reports.') && !p.code.startsWith('arca.') && p.code !== 'audit.read',
     ).map((p) => p.code),
   },
   {
@@ -589,7 +591,7 @@ export const RBAC_ROLES = [
     name: 'Observador',
     description: 'Solo lectura',
     is_system: true,
-    permissionCodes: RBAC_PERMISSIONS.filter((p) => p.code.endsWith('.read') && !p.code.startsWith('management_reports.') && p.code !== 'audit.read').map((p) => p.code),
+    permissionCodes: RBAC_PERMISSIONS.filter((p) => p.code.endsWith('.read') && !p.code.startsWith('management_reports.') && !p.code.startsWith('arca.') && p.code !== 'audit.read').map((p) => p.code),
   },
   {
     code: 'capturist',

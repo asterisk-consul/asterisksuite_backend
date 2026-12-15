@@ -20,7 +20,7 @@ export class ArcaSettingsService {
   ) {}
 
   async getSettings(userId: string) {
-    const companyId = await this.requireCompanyAdmin(userId);
+    const companyId = await this.requireArcaAccess(userId);
     const settings = await this.db.getDefaultClient().company_arca_settings.findUnique({
       where: { company_id: companyId },
     });
@@ -28,7 +28,7 @@ export class ArcaSettingsService {
   }
 
   async saveCredentials(userId: string, issuerCuitRaw: string, certificateFile?: Express.Multer.File, privateKeyFile?: Express.Multer.File) {
-    const companyId = await this.requireCompanyAdmin(userId);
+    const companyId = await this.requireArcaAccess(userId, true);
     const issuerCuit = issuerCuitRaw?.replace(/\D/g, '') || '';
     if (!CUIT_PATTERN.test(issuerCuit)) throw new BadRequestException('Ingresá el CUIT emisor de 11 dígitos, sin guiones.');
     if (!certificateFile || !privateKeyFile) {
@@ -98,7 +98,7 @@ export class ArcaSettingsService {
   }
 
   async testConnection(userId: string) {
-    const companyId = await this.requireCompanyAdmin(userId);
+    const companyId = await this.requireArcaAccess(userId, true);
     if (this.companiesUnderTest.has(companyId)) {
       throw new ConflictException('Ya hay una prueba de conexión con ARCA en curso para esta empresa.');
     }
@@ -149,7 +149,7 @@ export class ArcaSettingsService {
   }
 
   async simulateConnection(userId: string) {
-    await this.requireCompanyAdmin(userId);
+    await this.requireArcaAccess(userId, true);
     if (!this.isSimulationEnabled()) {
       throw new ForbiddenException('La simulación de ARCA solo está habilitada fuera de producción y con ARCA_HOMOLOGATION_MOCK_ENABLED=true.');
     }
@@ -176,7 +176,7 @@ export class ArcaSettingsService {
   }
 
   async selectPointOfSale(userId: string, pointOfSale: number | null) {
-    const companyId = await this.requireCompanyAdmin(userId);
+    const companyId = await this.requireArcaAccess(userId, true);
     if (pointOfSale !== null && (!Number.isInteger(pointOfSale) || pointOfSale < 1 || pointOfSale > 99999)) {
       throw new BadRequestException('El punto de venta debe ser un número entre 1 y 99999.');
     }
@@ -225,17 +225,14 @@ export class ArcaSettingsService {
     return ticket;
   }
 
-  private async requireCompanyAdmin(userId: string) {
+  private async requireArcaAccess(userId: string, requireWrite = false) {
     const companyId = getCurrentCompanyId();
     if (!companyId) throw new BadRequestException('No se pudo determinar la empresa actual.');
     const membership = await this.db.getDefaultClient().company_users.findUnique({
       where: { company_id_user_id: { company_id: companyId, user_id: userId } },
-      select: { role: true, company: { select: { deleted_at: true } } },
+      select: { company: { select: { deleted_at: true } } },
     });
     if (!membership || membership.company.deleted_at) throw new ForbiddenException('No tenés acceso a esta empresa.');
-    if (membership.role !== 'OWNER' && membership.role !== 'ADMIN') {
-      throw new ForbiddenException('Solo OWNER o ADMIN pueden configurar la conexión con ARCA.');
-    }
     const arcaModule = await this.platformModules.getModule(companyId, 'ARCA');
     if (!arcaModule?.enabled) {
       throw new ForbiddenException({
@@ -246,6 +243,13 @@ export class ArcaSettingsService {
         module: 'ARCA',
         moduleState: arcaModule?.state ?? 'DISABLED',
         reason: arcaModule?.reason ?? 'Un administrador de plataforma debe habilitarlo para esta empresa.',
+      });
+    }
+    if (requireWrite && arcaModule.readOnly) {
+      throw new ForbiddenException({
+        statusCode: 403,
+        code: 'MODULE_READ_ONLY',
+        message: 'El módulo ARCA está disponible únicamente para consulta.',
       });
     }
     return companyId;

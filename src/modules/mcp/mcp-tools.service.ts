@@ -1,6 +1,7 @@
 import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { McpServer, ResourceTemplate } from '@modelcontextprotocol/sdk/server/mcp.js';
 import * as z from 'zod/v4';
+import { createHash } from 'node:crypto';
 import { readFile, stat } from 'node:fs/promises';
 import { PrismaService } from '@/prisma/prisma.service';
 import { PermissionContextBuilder } from '@/access-control/authorization/permission-context.builder';
@@ -55,7 +56,6 @@ export class McpToolsService {
     if (identity.scopes.includes('erp:read')) server.registerTool('get_company', {
       title: 'Ver empresa conectada',
       description: 'Devuelve el nombre e identificador de la empresa que el usuario autorizó para esta conexión.',
-      _meta: { 'openai/profile': true },
       inputSchema: {},
       annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
     }, async () => {
@@ -65,6 +65,32 @@ export class McpToolsService {
       });
       if (!company) throw new NotFoundException('La empresa conectada ya no está disponible');
       return textResult(company);
+    });
+
+    server.registerTool('get_profile', {
+      title: 'Identificar la conexión de Asterisk Suite',
+      description: 'Devuelve la identidad de la conexión autenticada y el nombre de su empresa.',
+      inputSchema: {},
+      outputSchema: z.strictObject({
+        id: z.string().min(1),
+        name: z.string(),
+      }),
+      annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
+      _meta: {
+        'openai/profile': true,
+        securitySchemes: [{ type: 'oauth2', scopes: [] }],
+      },
+    }, async () => {
+      const company = await this.db.getDefaultClient().companies.findFirst({
+        where: { id: identity.companyId, deleted_at: null },
+        select: { name: true },
+      });
+      if (!company) throw new NotFoundException('La empresa conectada ya no está disponible');
+      const profile = {
+        id: createHash('sha256').update(`asterisk-suite-profile:${identity.userId}:${identity.companyId}`).digest('hex'),
+        name: company.name,
+      };
+      return { ...textResult(profile), structuredContent: profile };
     });
 
     if (identity.scopes.includes('erp:read') && hasMasterData && can('products.read')) {

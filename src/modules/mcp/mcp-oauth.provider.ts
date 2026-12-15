@@ -366,8 +366,6 @@ export class McpOAuthProvider implements OAuthServerProvider, OAuthRegisteredCli
       grantId: grant.id,
       clientId: grant.client_id,
       scope: scopes.join(' '),
-      aud: this.normalizeUrl(resource),
-      iss: this.issuerUrl.href,
     }, {
       secret: this.accessTokenSecret,
       expiresIn: ACCESS_TOKEN_SECONDS,

@@ -4,7 +4,8 @@ import { JwtAuthGuard } from '@/auth/jwt/jwt-auth.guard';
 import { CurrentUser } from '@/auth/decorators/current-user.decorator';
 import type { AuthUser } from '@/auth/types/auth-user.interface';
 import { AllowCompanyAdmins } from '@/access-control/decorators/allow-company-admins.decorator';
-import { RequirePermissions } from '@/access-control/decorators/require-permissions.decorator';
+import { RequireAnyPermission, RequirePermissions } from '@/access-control/decorators/require-permissions.decorator';
+import { PermissionsGuard } from '@/access-control/guards/permissions.guard';
 import { ArcaSettingsService } from './arca-settings.service';
 
 type ArcaCredentialFiles = {
@@ -12,19 +13,20 @@ type ArcaCredentialFiles = {
   private_key?: Express.Multer.File[];
 };
 
-@UseGuards(JwtAuthGuard)
+@UseGuards(JwtAuthGuard, PermissionsGuard)
 @AllowCompanyAdmins()
-@RequirePermissions('companies.update')
 @Controller('erp/arca/settings')
 export class ArcaSettingsController {
   constructor(private readonly service: ArcaSettingsService) {}
 
   @Get()
+  @RequireAnyPermission('arca.read', 'arca.connections.manage')
   getSettings(@CurrentUser() user: AuthUser) {
     return this.service.getSettings(user.id);
   }
 
   @Post('credentials')
+  @RequirePermissions('arca.connections.manage')
   @UseInterceptors(FileFieldsInterceptor(
     [
       { name: 'certificate', maxCount: 1 },
@@ -46,16 +48,19 @@ export class ArcaSettingsController {
   }
 
   @Post('test')
+  @RequirePermissions('arca.connections.manage')
   testConnection(@CurrentUser() user: AuthUser) {
     return this.service.testConnection(user.id);
   }
 
   @Post('simulate-test')
+  @RequirePermissions('arca.connections.manage')
   simulateConnection(@CurrentUser() user: AuthUser) {
     return this.service.simulateConnection(user.id);
   }
 
   @Patch('point-of-sale')
+  @RequirePermissions('arca.connections.manage')
   selectPointOfSale(@CurrentUser() user: AuthUser, @Body('point_of_sale') pointOfSale?: number | null) {
     return this.service.selectPointOfSale(user.id, pointOfSale ?? null);
   }
