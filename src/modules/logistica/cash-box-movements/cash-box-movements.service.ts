@@ -177,9 +177,9 @@ export class CashBoxMovementsService {
 
     return this.prisma.cash_box_movements.findMany({
       where,
-      // Show the most recently created movement first. `date` can be backdated
-      // or shared by many entries, so it is not a reliable posting-order key.
-      orderBy: [{ created_at: 'desc' }, { id: 'desc' }],
+      // La fecha efectiva determina el histórico. Los otros campos desempatan
+      // movimientos con la misma fecha de impacto.
+      orderBy: [{ date: 'desc' }, { created_at: 'desc' }, { id: 'desc' }],
       include: {
         employee: { select: { id: true, first_name: true, last_name: true } },
         payment: { select: { status: true } },

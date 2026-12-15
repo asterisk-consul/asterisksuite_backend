@@ -6,6 +6,7 @@ import { OpenSessionDto } from './dto/open-session.dto';
 import { CloseSessionDto } from './dto/close-session.dto';
 import { ForceCloseSessionDto } from './dto/force-close-session.dto';
 import { DeleteCashBoxDto } from './dto/delete-cash-box.dto';
+import { getCashBoxOpeningSeed } from './cash-box-opening-seed';
 
 @Injectable()
 export class CashBoxesService {
@@ -634,7 +635,15 @@ export class CashBoxesService {
   async recalculate(cashBoxId: string, prisma: any = this.prisma) {
     const box = await prisma.cash_boxes.findUnique({
       where: { id: cashBoxId },
-      include: { balances: true },
+      include: {
+        balances: true,
+        sessions: {
+          where: { deleted_at: null },
+          orderBy: [{ opened_at: 'asc' }, { id: 'asc' }],
+          take: 1,
+          select: { id: true, opened_at: true, opening_balance: true },
+        },
+      },
     });
     if (!box) throw new NotFoundException('Caja no encontrada');
 
@@ -644,7 +653,10 @@ export class CashBoxesService {
       orderBy: [{ date: 'asc' }, { created_at: 'asc' }, { id: 'asc' }],
     });
 
-    const balanceByCurrency = new Map<string, number>();
+    const currency = box.currency_code ?? 'ARS';
+    const balanceByCurrency = new Map<string, number>([
+      [currency, getCashBoxOpeningSeed(box.sessions[0], movements, currency)],
+    ]);
     for (const m of movements) {
       const cur = m.currency_code;
       const before = balanceByCurrency.get(cur) ?? 0;
