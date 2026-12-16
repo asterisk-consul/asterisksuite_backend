@@ -222,6 +222,8 @@ export const ModelName = {
   sales_flow_settings: 'sales_flow_settings',
   sales_partner_share_assignments: 'sales_partner_share_assignments',
   commercial_operations: 'commercial_operations',
+  seller_groups: 'seller_groups',
+  seller_group_members: 'seller_group_members',
   task_boards: 'task_boards',
   task_board_columns: 'task_board_columns',
   tasks: 'tasks',
@@ -275,6 +277,7 @@ export const ModelName = {
   current_account_entries: 'current_account_entries',
   current_account_small_balance_limits: 'current_account_small_balance_limits',
   document_balance_adjustments: 'document_balance_adjustments',
+  user_interface_guides: 'user_interface_guides',
   warehouse_stock: 'warehouse_stock',
   stock_reservations: 'stock_reservations',
   stock_reservation_allocations: 'stock_reservation_allocations',
@@ -3520,6 +3523,27 @@ export const Commercial_operationsScalarFieldEnum = {
 export type Commercial_operationsScalarFieldEnum = (typeof Commercial_operationsScalarFieldEnum)[keyof typeof Commercial_operationsScalarFieldEnum]
 
 
+export const Seller_groupsScalarFieldEnum = {
+  id: 'id',
+  code: 'code',
+  name: 'name',
+  created_at: 'created_at',
+  updated_at: 'updated_at'
+} as const
+
+export type Seller_groupsScalarFieldEnum = (typeof Seller_groupsScalarFieldEnum)[keyof typeof Seller_groupsScalarFieldEnum]
+
+
+export const Seller_group_membersScalarFieldEnum = {
+  id: 'id',
+  group_id: 'group_id',
+  employee_id: 'employee_id',
+  partner_id: 'partner_id'
+} as const
+
+export type Seller_group_membersScalarFieldEnum = (typeof Seller_group_membersScalarFieldEnum)[keyof typeof Seller_group_membersScalarFieldEnum]
+
+
 export const Task_boardsScalarFieldEnum = {
   id: 'id',
   name: 'name',
@@ -4656,6 +4680,15 @@ export const Document_balance_adjustmentsScalarFieldEnum = {
 } as const
 
 export type Document_balance_adjustmentsScalarFieldEnum = (typeof Document_balance_adjustmentsScalarFieldEnum)[keyof typeof Document_balance_adjustmentsScalarFieldEnum]
+
+
+export const User_interface_guidesScalarFieldEnum = {
+  user_id: 'user_id',
+  resolution: 'resolution',
+  updated_at: 'updated_at'
+} as const
+
+export type User_interface_guidesScalarFieldEnum = (typeof User_interface_guidesScalarFieldEnum)[keyof typeof User_interface_guidesScalarFieldEnum]
 
 
 export const Warehouse_stockScalarFieldEnum = {

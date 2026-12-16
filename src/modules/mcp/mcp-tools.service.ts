@@ -6,6 +6,7 @@ import { readFile, stat } from 'node:fs/promises';
 import { PrismaService } from '@/prisma/prisma.service';
 import { PermissionContextBuilder } from '@/access-control/authorization/permission-context.builder';
 import { DocumentAccessService } from '@/access-control/services/document-access.service';
+import { DocumentsSalesService } from '@/modules/erp/documents-sales/documents_sales.services';
 import { DocumentsPurchasesService } from '@/modules/erp/documents-purchases/documents_purchases.service';
 import { FilesService } from '@/modules/logistica/media/files/files.service';
 import { PlatformModulesService } from '@/modules/core/platform-modules/platform-modules.service';
@@ -23,6 +24,7 @@ export class McpToolsService {
     private readonly permissions: PermissionContextBuilder,
     private readonly documentAccess: DocumentAccessService,
     private readonly purchases: DocumentsPurchasesService,
+    private readonly sales: DocumentsSalesService,
     private readonly files: FilesService,
     private readonly platformModules: PlatformModulesService,
   ) {}
@@ -327,6 +329,77 @@ export class McpToolsService {
         },
         annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
       }, async (input) => textResult(await this.createPurchaseInvoiceDraft(identity, input)));
+    }
+
+    const salesCreateCategories = hasSales
+      ? await this.documentAccess.allowedCategories(identity.userId, identity.companyRole, 'sales', 'create')
+      : [];
+    if (hasSales && identity.scopes.includes('sales:drafts.write')
+      && (salesCreateCategories === undefined || salesCreateCategories.includes('ORDER'))) {
+      server.registerTool('list_sales_order_types', {
+        title: 'Ver tipos de orden de venta',
+        description: 'Lista los tipos activos de orden de venta que podés crear.',
+        inputSchema: {},
+        annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
+      }, async () => textResult(await this.prisma.document_types.findMany({
+        where: { direction: 1, category: 'ORDER', active: true, deleted_at: null },
+        select: { id: true, code: true, description: true, letter_type: true },
+        orderBy: { description: 'asc' },
+        take: 100,
+      })));
+
+      server.registerTool('create_sales_order', {
+        title: 'Crear orden de venta en borrador',
+        description: 'Guarda una orden de venta únicamente como borrador. No confirma ni cobra la orden. Usá el tipo de list_sales_order_types y los IDs de cliente y productos del ERP. Revisá los datos solicitados antes de crearla.',
+        inputSchema: {
+          document_type_id: z.string().uuid(),
+          customer_id: z.string().uuid().describe('ID del cliente'),
+          date: z.string().date().describe('Fecha de emisión YYYY-MM-DD'),
+          delivery_date: z.string().date().optional().describe('Fecha de entrega YYYY-MM-DD'),
+          delivery_address: z.string().trim().max(300).optional(),
+          currency_code: z.string().trim().min(3).max(10).default('ARS'),
+          description: z.string().trim().max(500).optional(),
+          items: z.array(z.object({
+            product_id: z.string().uuid(),
+            quantity: z.number().positive(),
+            unit_price: z.number().min(0),
+            discount_percentage: z.number().min(0).max(100).default(0),
+          })).min(1).max(100),
+        },
+        annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
+      }, async (input) => {
+        await this.documentAccess.assertDocumentType(identity.userId, identity.companyRole, 'sales', input.document_type_id, 'create');
+        const type = await this.prisma.document_types.findFirst({
+          where: { id: input.document_type_id, direction: 1, category: 'ORDER', active: true, deleted_at: null },
+          select: { id: true },
+        });
+        if (!type) throw new NotFoundException('Tipo de orden de venta no disponible');
+        const customer = await this.prisma.business_parties.findFirst({
+          where: { id: input.customer_id, active: true, deleted_at: null, type: 'CUSTOMER' },
+          select: { id: true },
+        });
+        if (!customer) throw new NotFoundException('Cliente activo no encontrado');
+        const ids = [...new Set(input.items.map(item => item.product_id))];
+        const products = await this.prisma.products.findMany({
+          where: { id: { in: ids }, active: true, deleted_at: null, usage_type: { in: ['SALE', 'BOTH'] } },
+          select: { id: true },
+        });
+        if (products.length !== ids.length) throw new NotFoundException('Uno o más productos no están habilitados para venta');
+        const document = await this.sales.create({
+          document_type_id: input.document_type_id,
+          party_id: input.customer_id,
+          date: input.date,
+          confirmed_delivery_date: input.delivery_date,
+          delivery_address: input.delivery_address,
+          currency_code: input.currency_code.toUpperCase(),
+          descrip: input.description,
+          items: input.items,
+        }, identity.userId);
+        return textResult({
+          document: { id: document.id, number: document.number, status: document.status, total: document.total, currency_code: document.currency_code },
+          message: 'Orden guardada en borrador. Revisala en Ventas antes de confirmarla.',
+        });
+      });
     }
 
     return server;

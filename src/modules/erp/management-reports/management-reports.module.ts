@@ -1,3 +1,5 @@
+import { SellerGroupsService } from './seller-groups.service';
+import { SellerGroupsController } from './seller-groups.controller';
 import { Module } from '@nestjs/common';
 import { PrismaModule } from '@/prisma/prisma.module';
 import { AccessControlModule } from '@/access-control/access-control.module';
@@ -9,8 +11,8 @@ import { SalesLedgerReportService } from './sales-ledger-report.service';
 
 @Module({
   imports: [PrismaModule, AccessControlModule],
-  controllers: [ManagementReportsController],
-  providers: [ManagementReportsService, FinancialResultsReportService, SalesProductsReportService, SalesLedgerReportService],
+  controllers: [ManagementReportsController, SellerGroupsController],
+  providers: [SellerGroupsService, ManagementReportsService, FinancialResultsReportService, SalesProductsReportService, SalesLedgerReportService],
   exports: [ManagementReportsService, FinancialResultsReportService, SalesProductsReportService, SalesLedgerReportService],
 })
 export class ManagementReportsModule {}

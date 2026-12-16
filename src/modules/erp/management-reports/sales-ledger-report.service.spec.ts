@@ -1,4 +1,4 @@
-import { SalesLedgerReportService, salesLedgerSellerGroup } from './sales-ledger-report.service';
+import { SalesLedgerReportService } from './sales-ledger-report.service';
 import { SalesLedgerReportDto } from './dto/sales-ledger-report.dto';
 import { validate } from 'class-validator';
 import * as XLSX from 'xlsx';
@@ -6,18 +6,16 @@ import * as XLSX from 'xlsx';
 jest.mock('@/prisma/prisma.service', () => ({ PrismaService: class {} }));
 
 describe('SalesLedgerReportService metadata', () => {
-  it.each([
-    ['SOFIA  AMBROGIO', 'SILLAS_HOTELERAS'],
-    ['Sofía Ambrogio', 'SILLAS_HOTELERAS'],
-    ['VALENTIN RASETTI', 'DISMO'],
-    ['Valentín Rasetti', 'DISMO'],
-    ['Juan Pérez', 'DISMO'],
-    ['Ventas Mercado Libre', 'MERCADO_LIBRE'],
-    ['Juan Mercado Libre', 'MERCADO_LIBRE'],
-    ['MERCADO  LIBRE', 'MERCADO_LIBRE'],
-    ['Sin vendedor', null],
-  ])('groups %s as %s', (name, expected) => {
-    expect(salesLedgerSellerGroup(name)).toBe(expected);
+  it('filters by configured employee and partner membership', () => {
+    const service = new SalesLedgerReportService({} as never);
+    const where = (service as any).buildWhere(
+      { from: new Date('2026-11-01'), to: new Date('2026-12-01') },
+      { seller_group: 'GRUPO_NUEVO' }, 'Avanzia',
+      [{ employee_id: 'employee-id', partner_id: null }, { employee_id: null, partner_id: 'partner-id' }],
+    );
+    expect(where.AND).toContainEqual({ orden_venta_doc: { is: { OR: [
+      { seller_id: { in: ['employee-id'] } }, { seller_partner_id: { in: ['partner-id'] } },
+    ] } } });
   });
 
   it('totals all filtered documents by currency, beyond the visible page', async () => {

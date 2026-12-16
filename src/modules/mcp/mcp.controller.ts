@@ -35,7 +35,7 @@ export class McpController {
     } catch {
       return this.unauthorized(res);
     }
-    if (!authInfo.scopes.some((scope) => ['erp:read', 'intake:files.read', 'purchases:drafts.write'].includes(scope))) {
+    if (!authInfo.scopes.some((scope) => ['erp:read', 'intake:files.read', 'purchases:drafts.write', 'sales:drafts.write'].includes(scope))) {
       return res.status(403).json({ message: 'El token no tiene alcances compatibles con el servidor MCP.' });
     }
 
@@ -120,7 +120,7 @@ export class McpController {
   private unauthorized(res: Response) {
     const resourceUrl = new URL(this.config.getOrThrow<string>('MCP_PUBLIC_URL'));
     const metadataUrl = getOAuthProtectedResourceMetadataUrl(resourceUrl);
-    res.setHeader('WWW-Authenticate', `Bearer resource_metadata="${metadataUrl}", scope="erp:read intake:files.read purchases:drafts.write"`);
+    res.setHeader('WWW-Authenticate', `Bearer resource_metadata="${metadataUrl}", scope="erp:read intake:files.read purchases:drafts.write sales:drafts.write"`);
     res.setHeader('Cache-Control', 'no-store');
     return res.status(401).json({ message: 'Se requiere un token OAuth válido para el servidor MCP.' });
   }

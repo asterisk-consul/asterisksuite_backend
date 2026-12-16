@@ -10,6 +10,21 @@ const MAX_COLUMNS = 250;
 export class UserPreferencesService {
   constructor(private readonly db: PrismaService) {}
 
+  async getInterfaceGuide(userId: string) {
+    return this.db.getDefaultClient().user_interface_guides.findUnique({
+      where: { user_id: userId }, select: { resolution: true },
+    });
+  }
+
+  async saveInterfaceGuide(userId: string, resolution: 'completed' | 'dismissed') {
+    return this.db.getDefaultClient().user_interface_guides.upsert({
+      where: { user_id: userId },
+      create: { user_id: userId, resolution },
+      update: { resolution },
+      select: { resolution: true },
+    });
+  }
+
   private get companyId(): string {
     const companyId = requestContext.getStore()?.companyId;
     if (!companyId) throw new BadRequestException('No se pudo resolver la empresa activa.');

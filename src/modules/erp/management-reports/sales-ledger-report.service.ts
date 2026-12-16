@@ -16,21 +16,6 @@ type DateRange = { from: Date; to: Date };
 type SellerGroup = 'SILLAS_HOTELERAS' | 'DISMO' | 'MERCADO_LIBRE';
 type FilterOptionKey = 'company_name' | 'point_of_sale' | 'document_reference' | 'seller_name' | 'seller_group' | 'customer_name' | 'product_names' | 'status_label';
 
-export function salesLedgerSellerGroup(name: string): SellerGroup | null {
-  const normalized = name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().replace(/\s+/g, ' ').toLocaleLowerCase('es');
-  if (normalized.includes('mercado libre')) return 'MERCADO_LIBRE';
-  const firstName = normalized.split(/\s+/)[0];
-  if (firstName === 'sofia') return 'SILLAS_HOTELERAS';
-  if (firstName === 'valentin' || firstName === 'juan') return 'DISMO';
-  return null;
-}
-
-function sellerGroupLabel(group: SellerGroup | null | undefined) {
-  return group === 'SILLAS_HOTELERAS' ? 'Sillas hoteleras'
-    : group === 'DISMO' ? 'Dismo'
-      : group === 'MERCADO_LIBRE' ? 'Mercado Libre' : 'Sin grupo';
-}
-
 function compareCandidates(left: Candidate, right: Candidate) {
   const dateDifference = right.date.getTime() - left.date.getTime();
   if (dateDifference) return dateDifference;
@@ -93,7 +78,11 @@ export class SalesLedgerReportService {
       const company = membership.company;
       const subdomain = company.subdomain!;
       const result = await this.db.withTemporaryTenantClient(`${subdomain}_db`, async (client) => {
-        const where = this.buildWhere(range, dto, company.name);
+        const groupMembers = dto.seller_group ? await client.seller_group_members.findMany({
+          where: { group: { code: dto.seller_group } },
+          select: { employee_id: true, partner_id: true },
+        }) : [];
+        const where = this.buildWhere(range, dto, company.name, groupMembers);
         const total = await client.documents.count({ where });
         const take = Math.min(total, candidateLimit);
         if (take === 0) return { total, rows: [] as any[] };
@@ -162,6 +151,7 @@ export class SalesLedgerReportService {
     }
 
     const rowsById = new Map<string, Record<string, unknown>>();
+    const groupLabels: Record<string, string> = {};
     const totalsByCurrency = new Map<string, { total_cents: number; commission_base_cents: number; paid_cents: number }>();
     const filterOptions = Object.fromEntries(
       (['company_name', 'point_of_sale', 'document_reference', 'seller_name', 'seller_group', 'customer_name', 'product_names', 'status_label'] as FilterOptionKey[])
@@ -182,6 +172,7 @@ export class SalesLedgerReportService {
           for (const row of rows) {
             if (selectedIds.has(String(row.id))) rowsById.set(String(row.id), row);
             if (!includeMetadata) continue;
+            if (row.seller_group) groupLabels[String(row.seller_group)] = String(row.seller_group_name);
             const currency = String(row.currency_code);
             const totals = totalsByCurrency.get(currency) ?? { total_cents: 0, commission_base_cents: 0, paid_cents: 0 };
             totals.total_cents += Math.round(Number(row.total_amount) * 100);
@@ -221,6 +212,7 @@ export class SalesLedgerReportService {
       items: selected.map((candidate) => rowsById.get(candidate.id)).filter(Boolean),
       ...(includeMetadata ? {
         metadata: {
+          seller_group_labels: groupLabels,
           covered_rows: candidates.length,
           complete: totalRows <= MAX_REPORT_ROWS,
           totals: [...totalsByCurrency].sort(([left], [right]) => left.localeCompare(right)).map(([currency_code, cents]) => ({
@@ -250,7 +242,7 @@ export class SalesLedgerReportService {
       Documento: row.document_reference,
       'Punto de venta': row.point_of_sale ?? '',
       Vendedor: row.seller_name,
-      'Grupo de vendedor': sellerGroupLabel(row.seller_group),
+      'Grupo de vendedor': row.seller_group_name ?? 'Sin grupo',
       Cliente: row.customer_name,
       Estado: getStatusLabel(row.category, row.status),
       'Estado de cobro': row.payment_state === 'PAID' ? 'Pagado' : row.payment_state === 'PARTIAL' ? 'Parcial' : 'Sin cobrar',
@@ -332,7 +324,7 @@ export class SalesLedgerReportService {
       'Filtrar por': byCollection ? 'Fecha de cobro' : 'Fecha del documento',
       Empresas: report.criteria.companies || dto.company_ids.length,
       Vendedor: dto.seller?.join(' · ') || 'Todos',
-      'Grupo de vendedor': dto.seller_group ? sellerGroupLabel(dto.seller_group) : 'Todos',
+      'Grupo de vendedor': dto.seller_group ?? 'Todos',
       'Punto de venta': dto.point_of_sale?.join(' · ') || 'Todos',
       Cliente: dto.customer?.join(' · ') || 'Todos',
       Documento: dto.document_reference?.join(' · ') || 'Todos',
@@ -352,7 +344,7 @@ export class SalesLedgerReportService {
     };
   }
 
-  private buildWhere(range: DateRange, dto: SalesLedgerReportDto, companyName: string) {
+  private buildWhere(range: DateRange, dto: SalesLedgerReportDto, companyName: string, groupMembers: Array<{ employee_id: string | null; partner_id: string | null }> = []) {
     const search = dto.search?.trim() ?? '';
     const searchMatchesCompany = search && companyName.toLocaleLowerCase('es').includes(search.toLocaleLowerCase('es'));
     const statusTerms = this.filterTerms(dto.status_search).map((term) => term.toLocaleLowerCase('es'));
@@ -444,30 +436,9 @@ export class SalesLedgerReportService {
       });
     }
     if (dto.seller_group) {
-      const marketNameMatches = { OR: [
-        { AND: [
-          { first_name: { contains: 'mercado', mode: 'insensitive' } },
-          { first_name: { contains: 'libre', mode: 'insensitive' } },
-        ] },
-        { AND: [
-          { last_name: { contains: 'mercado', mode: 'insensitive' } },
-          { last_name: { contains: 'libre', mode: 'insensitive' } },
-        ] },
-        { AND: [
-          { first_name: { contains: 'mercado', mode: 'insensitive' } },
-          { last_name: { contains: 'libre', mode: 'insensitive' } },
-        ] },
-      ] };
-      const nameMatches = dto.seller_group === 'MERCADO_LIBRE'
-        ? marketNameMatches
-        : { AND: [{ OR: (dto.seller_group === 'SILLAS_HOTELERAS' ? ['Sofia', 'Sofía'] : ['Valentin', 'Valentín', 'Juan'])
-          .flatMap((name) => [
-            { first_name: { equals: name, mode: 'insensitive' } },
-            { first_name: { startsWith: `${name} `, mode: 'insensitive' } },
-          ]) }, { NOT: marketNameMatches }] };
       filters.push({ orden_venta_doc: { is: { OR: [
-        { seller_partner: { is: nameMatches } },
-        { seller_partner_id: null, seller: { is: nameMatches } },
+        { seller_id: { in: groupMembers.flatMap(m => m.employee_id ? [m.employee_id] : []) } },
+        { seller_partner_id: { in: groupMembers.flatMap(m => m.partner_id ? [m.partner_id] : []) } },
       ] } } });
     }
     for (const term of this.filterTerms(dto.document_reference)) {
@@ -624,8 +595,8 @@ export class SalesLedgerReportService {
         business_parties: { select: { name: true } },
         orden_venta_doc: {
           select: {
-            seller: { select: { first_name: true, last_name: true } },
-            seller_partner: { select: { first_name: true, last_name: true } },
+            seller: { select: { id: true, first_name: true, last_name: true } },
+            seller_partner: { select: { id: true, first_name: true, last_name: true } },
           },
         },
         document_items: {
@@ -649,6 +620,15 @@ export class SalesLedgerReportService {
         },
       },
     });
+    const sellerIds = roots.flatMap(root => root.orden_venta_doc?.seller ? [root.orden_venta_doc.seller.id] : []);
+    const partnerIds = roots.flatMap(root => root.orden_venta_doc?.seller_partner ? [root.orden_venta_doc.seller_partner.id] : []);
+    const memberships = await client.seller_group_members.findMany({
+      where: { OR: [{ employee_id: { in: sellerIds } }, { partner_id: { in: partnerIds } }] },
+      select: { employee_id: true, partner_id: true, group: { select: { code: true, name: true } } },
+    });
+    const groupBySeller = new Map<string, { code: string; name: string }>(memberships.map(member => [
+      member.partner_id ? 'P:' + member.partner_id : 'E:' + member.employee_id, member.group,
+    ] as const));
     const rootById = new Map<string, any>(roots.map((row: any) => [row.id, row]));
 
     const linkedInvoices = orderIds.length
@@ -880,6 +860,7 @@ export class SalesLedgerReportService {
         .map((payment: any) => ({ ...payment, applied_to: [...payment.applied_to] }))
         .sort((left: any, right: any) => left.date.localeCompare(right.date) || left.number - right.number);
       const seller = root.orden_venta_doc?.seller_partner ?? root.orden_venta_doc?.seller;
+      const sellerGroup = seller ? groupBySeller.get((root.orden_venta_doc?.seller_partner ? 'P:' : 'E:') + seller.id) : undefined;
       const sellerName = seller ? `${seller.first_name ?? ''} ${seller.last_name ?? ''}`.trim() : '';
       const products = root.document_items
         .filter((item: any) => !applyCommissionableProducts || isCommissionableForReport(item))
@@ -914,7 +895,8 @@ export class SalesLedgerReportService {
         point_of_sale: root.document_sequences?.point_of_sale ?? null,
         date: root.date.toISOString().slice(0, 10),
         seller_name: sellerName || 'Sin vendedor',
-        seller_group: salesLedgerSellerGroup(sellerName),
+        seller_group: sellerGroup?.code ?? null,
+        seller_group_name: sellerGroup?.name ?? null,
         customer_name: root.business_parties?.name ?? 'Sin cliente',
         status: root.status,
         currency_code: currencyCode,

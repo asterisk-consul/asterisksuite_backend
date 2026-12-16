@@ -20,7 +20,7 @@ import {
 import { PrismaService } from '@/prisma/prisma.service';
 import { PlatformModulesService } from '@/modules/core/platform-modules/platform-modules.service';
 
-export const MCP_SCOPES = ['erp:read', 'intake:files.read', 'purchases:drafts.write'] as const;
+export const MCP_SCOPES = ['erp:read', 'intake:files.read', 'purchases:drafts.write', 'sales:drafts.write'] as const;
 export type McpScope = (typeof MCP_SCOPES)[number];
 
 export interface McpIdentity {
@@ -226,6 +226,10 @@ export class McpOAuthProvider implements OAuthServerProvider, OAuthRegisteredCli
     const scopes = [...new Set((pending.requested_scopes as string[]).map(String))];
     if (!scopes.length || scopes.some((scope) => !(MCP_SCOPES as readonly string[]).includes(scope))) {
       throw new InvalidScopeError('La solicitud incluye permisos MCP no admitidos');
+    }
+    if (scopes.includes('sales:drafts.write')
+      && !(await this.platformModules.hasModuleOrLegacyAccess(companyId, 'SALES'))) {
+      throw new AccessDeniedError('El plan de esta empresa no incluye Ventas para crear borradores por MCP.');
     }
     if (scopes.includes('purchases:drafts.write')
       && !(await this.platformModules.hasModuleOrLegacyAccess(companyId, 'PURCHASES'))) {

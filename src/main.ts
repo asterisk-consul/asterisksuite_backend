@@ -112,7 +112,7 @@ async function bootstrap() {
       baseUrl: resourceUrl,
       resourceServerUrl: resourceUrl,
       resourceName: 'Asterisk Suite ERP',
-      scopesSupported: ['erp:read', 'intake:files.read', 'purchases:drafts.write'],
+      scopesSupported: ['erp:read', 'intake:files.read', 'purchases:drafts.write', 'sales:drafts.write'],
     }));
     logger.log(`MCP OAuth habilitado para ${resourceUrl.href}`);
   }

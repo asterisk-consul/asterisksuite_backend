@@ -1,0 +1,8 @@
+model user_interface_guides {
+  user_id    String   @id @db.Uuid
+  resolution String   @db.VarChar(20)
+  updated_at DateTime @updatedAt @db.Timestamp(6)
+  user       users    @relation(fields: [user_id], references: [id], onDelete: Cascade)
+
+  @@schema("public")
+}

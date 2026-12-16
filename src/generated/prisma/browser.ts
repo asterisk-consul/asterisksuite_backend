@@ -875,6 +875,16 @@ export type sales_partner_share_assignments = Prisma.sales_partner_share_assignm
  */
 export type commercial_operations = Prisma.commercial_operationsModel
 /**
+ * Model seller_groups
+ *
+ */
+export type seller_groups = Prisma.seller_groupsModel
+/**
+ * Model seller_group_members
+ *
+ */
+export type seller_group_members = Prisma.seller_group_membersModel
+/**
  * Model task_boards
  *
  */
@@ -1139,6 +1149,11 @@ export type current_account_small_balance_limits = Prisma.current_account_small_
  *
  */
 export type document_balance_adjustments = Prisma.document_balance_adjustmentsModel
+/**
+ * Model user_interface_guides
+ *
+ */
+export type user_interface_guides = Prisma.user_interface_guidesModel
 /**
  * Model warehouse_stock
  *

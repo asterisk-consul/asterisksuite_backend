@@ -282,6 +282,7 @@ model users {
   companyUsers            company_users[]
   externalTaskShares      task_external_share_users[]
   tablePreferences        user_table_preferences[]
+  interfaceGuide          user_interface_guides?
   mcpGrants               mcp_oauth_grants[]
   platformAdminAssignment platform_admin_assignments?  @relation("platform_admin_user")
   platformAdminGrants     platform_admin_assignments[] @relation("platform_admin_granted_by")

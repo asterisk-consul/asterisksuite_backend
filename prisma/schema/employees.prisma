@@ -31,6 +31,7 @@ model employees {
   cash_boxes             cash_boxes[]
   movements              cash_box_movements[]
   sales_ordenes          orden_venta_documents[]
+  seller_group_members seller_group_members[]
   commission_assignments sales_commission_assignments[]
   maintenance_labor      maintenance_labor[]
 
@@ -63,6 +64,7 @@ model partners {
   deleted_by String?   @db.Uuid
 
   party                   business_parties?                 @relation(fields: [party_id], references: [id])
+  seller_group_members seller_group_members[]
   commission_assignments  sales_commission_assignments[]
   sales_share_assignments sales_partner_share_assignments[]
   sales_ordenes           orden_venta_documents[]
