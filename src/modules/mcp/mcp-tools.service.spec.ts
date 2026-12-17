@@ -22,6 +22,7 @@ describe('MCP tool permissions', () => {
   const purchaseCreate = jest.fn().mockResolvedValue({ id, status: 0, total: 4000 });
   const salesCreate = jest.fn().mockResolvedValue({ id, status: 0, total: 4000 });
   const taskCreate = jest.fn().mockResolvedValue({ id });
+  const subtaskCreate = jest.fn().mockResolvedValue({ id });
 
   beforeEach(() => jest.clearAllMocks());
 
@@ -34,6 +35,7 @@ describe('MCP tool permissions', () => {
     const prisma = {
       document_types: { findFirst },
       business_parties: { findFirst },
+      tasks: { findFirst: jest.fn().mockResolvedValue({ board_id: id, column_id: id, party_id: null }) },
       products: { count: jest.fn().mockResolvedValue(1), findMany: jest.fn().mockResolvedValue([{ id }]) },
       companies: { findFirst: jest.fn().mockResolvedValue({ name: 'Empresa de prueba' }) },
     };
@@ -49,7 +51,7 @@ describe('MCP tool permissions', () => {
       } as any,
       { create: purchaseCreate } as any,
       { create: salesCreate, applyOrderAmountVisibility: (document: unknown) => document } as any,
-      { createTask: taskCreate } as any,
+      { createTask: taskCreate, createSubtask: subtaskCreate } as any,
       {} as any,
       { hasModuleOrLegacyAccess: async () => true } as any,
     );
@@ -134,6 +136,14 @@ describe('MCP tool permissions', () => {
       expect(salesCreate).toHaveBeenCalledWith(expect.objectContaining({ party_id: id, items: expect.any(Array) }), id);
       expect(purchaseCreate).toHaveBeenCalledWith(expect.objectContaining({ party_id: id, ref: '0001-00000001' }), id);
       expect(taskCreate).toHaveBeenCalledWith(id, expect.objectContaining({ title: 'Hacer seguimiento' }), { id });
+      const subtask = await client.callTool({
+        name: 'create_crm_task',
+        arguments: { title: 'Calcular costos', parent_task_id: id, category_id: id, estimated_minutes: 45, priority: 'LOW' },
+      });
+      expect(subtask.isError).not.toBe(true);
+      expect(subtaskCreate).toHaveBeenCalledWith(id, expect.objectContaining({
+        title: 'Calcular costos', category_id: id, remaining_minutes: 45, priority: 'LOW',
+      }), { id });
     });
   });
 });

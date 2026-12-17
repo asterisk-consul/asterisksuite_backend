@@ -1760,7 +1760,7 @@ export class TasksService {
     });
   }
 
-  async createSubtask(parentTaskId: string, dto: CreateTaskSubtaskDto, user: AuthUser) {
+  async createSubtask(parentTaskId: string, dto: CreateTaskSubtaskDto, user: Pick<AuthUser, 'id'>) {
     const tenant = this.tenant;
     await this.validateCategory(dto.category_id);
     const parent = await tenant.tasks.findFirst({
@@ -1782,7 +1782,10 @@ export class TasksService {
           party_id: parent.party_id,
           category_id: dto.category_id ?? null,
           title: dto.title.trim(),
-          priority: TaskPriority.NORMAL,
+          priority: (dto.priority ?? TaskPriorityDto.NORMAL) as TaskPriority,
+          description: dto.description?.trim() || null,
+          due_at: dto.due_at ? new Date(dto.due_at) : null,
+          remaining_minutes: dto.remaining_minutes ?? null,
           position: (maxPosition._max.position ?? -1) + 1,
           completed_at: parent.column.is_closed ? new Date() : null,
           created_by: user.id,
@@ -1996,6 +1999,7 @@ export class TasksService {
           party_id: partyId ?? null,
           category_id: dto.category_id ?? null,
           assigned_to: dto.assigned_to ?? null,
+          remaining_minutes: dto.remaining_minutes ?? null,
           start_at: dto.start_at ? new Date(dto.start_at) : null,
           due_at: dto.due_at ? new Date(dto.due_at) : null,
           position: (maxPosition._max.position ?? -1) + 1,

@@ -121,6 +121,12 @@ export class UpdateTaskBoardDto {
 }
 
 export class CreateTaskDto {
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(525600)
+  remaining_minutes?: number | null;
+
   @IsString()
   @MinLength(2)
   @MaxLength(200)
@@ -373,6 +379,25 @@ export class CreateTaskChecklistDto {
 }
 
 export class CreateTaskSubtaskDto {
+  @IsOptional()
+  @IsString()
+  @MaxLength(50000)
+  description?: string;
+
+  @IsOptional()
+  @IsEnum(TaskPriorityDto)
+  priority?: TaskPriorityDto;
+
+  @IsOptional()
+  @IsDateString()
+  due_at?: string;
+
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(525600)
+  remaining_minutes?: number;
+
   @IsString()
   @MinLength(2)
   @MaxLength(200)

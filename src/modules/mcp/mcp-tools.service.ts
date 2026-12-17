@@ -541,7 +541,9 @@ export class McpToolsService {
           },
           select: {
             id: true, board_id: true, task_number: true, title: true, priority: true,
-            due_at: true, completed_at: true, assigned_to: true,
+            due_at: true, completed_at: true, assigned_to: true, parent_task_id: true,
+            category_id: true, remaining_minutes: true,
+            category: { select: { id: true, name: true } },
             column: { select: { id: true, name: true } },
           },
           orderBy: [{ updated_at: 'desc' }, { id: 'asc' }],
@@ -577,18 +579,57 @@ export class McpToolsService {
       due_at: z.iso.datetime({ offset: true }).nullable().optional().describe('Vencimiento ISO 8601 con zona horaria'),
       assigned_to: z.string().uuid().nullable().optional(),
       column_id: z.string().uuid(),
+      category_id: z.string().uuid().nullable().optional(),
+      estimated_minutes: z.number().int().min(0).max(525600).nullable().optional()
+        .describe('Tiempo restante estimado en minutos, guardado como remaining_minutes. No registra horas trabajadas.'),
     };
     const actor = { id: identity.userId };
+    if (canReadTasks) {
+      server.registerTool('list_crm_task_categories', {
+        title: 'Ver categorías de tareas del CRM',
+        description: 'Lista categorías activas para asignarlas a una tarea.',
+        inputSchema: {},
+        annotations: readOnly,
+        _meta: oauth('erp:read'),
+      }, async () => textResult(await this.prisma.task_categories.findMany({
+        where: { active: true }, select: { id: true, name: true }, orderBy: { name: 'asc' }, take: 200,
+      })));
+    }
     if (hasCrm && can('tasks.create')) {
       server.registerTool('create_crm_task', {
         title: 'Crear una tarea en el CRM',
-        description: 'Crea una tarea en el tablero y columna indicados. Consultá los tableros, columnas y responsables disponibles para resolver sus IDs.',
-        inputSchema: { board_id: z.string().uuid(), ...taskFields, party_id: z.string().uuid().optional() },
+        description: 'Crea una tarea. Para una subtarea indicá parent_task_id. Hereda el tablero, columna y cliente de la tarea principal. estimated_minutes indica el tiempo restante estimado.',
+        inputSchema: {
+          board_id: z.string().uuid().optional(),
+          ...taskFields,
+          column_id: taskFields.column_id.optional(),
+          parent_task_id: z.string().uuid().optional(),
+          party_id: z.string().uuid().optional(),
+        },
         annotations: createsRecord,
         _meta: oauth('crm:tasks.write'),
-      }, async ({ board_id, ...task }) => identity.scopes.includes('crm:tasks.write')
-        ? textResult(await this.tasks.createTask(board_id, task, actor))
-        : requestScope('crm:tasks.write'));
+      }, async ({ board_id, parent_task_id, estimated_minutes, ...task }) => {
+        if (!identity.scopes.includes('crm:tasks.write')) return requestScope('crm:tasks.write');
+        if (parent_task_id) {
+          const parent = await this.prisma.tasks.findFirst({
+            where: { id: parent_task_id, deleted_at: null },
+            select: { board_id: true, column_id: true, party_id: true },
+          });
+          if (!parent) throw new NotFoundException('Tarea principal no encontrada');
+          if ((board_id && board_id !== parent.board_id) || (task.column_id && task.column_id !== parent.column_id)
+            || (task.party_id && task.party_id !== parent.party_id) || task.assigned_to) {
+            throw new Error('Las subtareas heredan tablero, columna y cliente. Asigná un responsable después de crearla.');
+          }
+          return textResult(await this.tasks.createSubtask(parent_task_id, {
+            title: task.title, description: task.description, category_id: task.category_id,
+            priority: task.priority, due_at: task.due_at ?? undefined, remaining_minutes: estimated_minutes ?? undefined,
+          }, actor));
+        }
+        if (!board_id || !task.column_id) throw new Error('Indicá tablero y columna para crear una tarea principal');
+        return textResult(await this.tasks.createTask(board_id, {
+          ...task, column_id: task.column_id, remaining_minutes: estimated_minutes,
+        }, actor));
+      });
     }
     if (hasCrm && can('tasks.update')) {
       server.registerTool('update_crm_task', {
