@@ -20,6 +20,17 @@ const MAX_CONCURRENT_MCP_FILE_READS = 3;
 const oauth = (scope: McpScope) => ({ securitySchemes: [{ type: 'oauth2', scopes: [scope] }] });
 const readOnly = { readOnlyHint: true, destructiveHint: false, openWorldHint: false };
 const createsRecord = { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false };
+const asteriskIcon = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160">
+  <rect width="160" height="160" rx="32" fill="#171717"/>
+  <g fill="#FFFFFF" transform="translate(80 80)">
+    <rect x="-9" y="-58" width="18" height="43" rx="9"/>
+    <rect x="-9" y="-58" width="18" height="43" rx="9" transform="rotate(60)"/>
+    <rect x="-9" y="-58" width="18" height="43" rx="9" transform="rotate(120)"/>
+    <rect x="-9" y="-58" width="18" height="43" rx="9" transform="rotate(180)"/>
+    <rect x="-9" y="-58" width="18" height="43" rx="9" transform="rotate(240)"/>
+    <rect x="-9" y="-58" width="18" height="43" rx="9" transform="rotate(300)"/>
+  </g>
+</svg>`;
 
 @Injectable()
 export class McpToolsService {
@@ -42,7 +53,16 @@ export class McpToolsService {
 
   async createServer(identity: McpIdentity, resourceUrl: URL) {
     const server = new McpServer(
-      { name: 'asterisk-suite', version: '1.0.0' },
+      {
+        name: 'asterisk-suite',
+        title: 'Asterisk Suite',
+        version: process.env.MCP_SERVER_VERSION || '0.200.0-alpha',
+        icons: [{
+          src: `data:image/svg+xml;base64,${Buffer.from(asteriskIcon).toString('base64')}`,
+          mimeType: 'image/svg+xml',
+          sizes: ['any'],
+        }],
+      },
       {
         capabilities: { tools: {}, resources: {} },
         instructions: 'Esta conexión representa a un usuario dentro de una sola empresa. Usá get_connection_capabilities para diagnosticar acciones que no aparecen. Las órdenes de venta y facturas de compra que crees quedan en borrador para su revisión en Asterisk Suite. Para compras, usá la herramienta de Capturas si hay un original cargado, o la herramienta manual si el usuario te dio los datos.',
