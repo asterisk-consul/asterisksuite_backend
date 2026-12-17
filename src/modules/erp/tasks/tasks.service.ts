@@ -1962,7 +1962,7 @@ export class TasksService {
     return { id: created.id };
   }
 
-  async createTask(boardId: string, dto: CreateTaskDto, user: AuthUser) {
+  async createTask(boardId: string, dto: CreateTaskDto, user: Pick<AuthUser, 'id'>) {
     const tenant = this.tenant;
     const context = this.context();
     const board = await tenant.task_boards.findFirst({ where: { id: boardId, active: true, deleted_at: null }, select: { id: true, party_id: true } });
@@ -2117,7 +2117,7 @@ export class TasksService {
     return result;
   }
 
-  async updateTask(taskId: string, dto: UpdateTaskDto, user: AuthUser) {
+  async updateTask(taskId: string, dto: UpdateTaskDto, user: Pick<AuthUser, 'id'>) {
     const tenant = this.tenant;
     const context = this.context();
     const task = await tenant.tasks.findFirst({ where: { id: taskId, deleted_at: null }, select: { id: true, title: true, description: true, priority: true, party_id: true, assigned_to: true, category_id: true, start_at: true, due_at: true, created_by: true, board_id: true, column_id: true, position: true, column: { select: { name: true } }, members: { select: { user_id: true, role: true } }, labels: { select: { label_id: true } }, board: { select: { party_id: true, require_work_log_on_transition: true } } } });

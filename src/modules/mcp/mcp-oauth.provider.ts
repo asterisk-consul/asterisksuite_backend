@@ -20,7 +20,7 @@ import {
 import { PrismaService } from '@/prisma/prisma.service';
 import { PlatformModulesService } from '@/modules/core/platform-modules/platform-modules.service';
 
-export const MCP_SCOPES = ['erp:read', 'intake:files.read', 'purchases:drafts.write', 'sales:drafts.write'] as const;
+export const MCP_SCOPES = ['erp:read', 'intake:files.read', 'purchases:drafts.write', 'sales:drafts.write', 'crm:tasks.write'] as const;
 export type McpScope = (typeof MCP_SCOPES)[number];
 
 export interface McpIdentity {
@@ -202,7 +202,7 @@ export class McpOAuthProvider implements OAuthServerProvider, OAuthRegisteredCli
     };
   }
 
-  async approveAuthorization(requestId: string, userId: string, companyId: string) {
+  async approveAuthorization(requestId: string, userId: string, companyId: string, selectedScopes?: string[]) {
     const now = new Date();
     const pending = await this.prisma.mcp_oauth_pending_authorizations.findFirst({
       where: { id: requestId, consumed_at: null, expires_at: { gt: now } },
@@ -223,23 +223,14 @@ export class McpOAuthProvider implements OAuthServerProvider, OAuthRegisteredCli
       throw new AccessDeniedError('Las conexiones MCP no están incluidas en el plan de esta empresa.');
     }
 
-    const scopes = [...new Set((pending.requested_scopes as string[]).map(String))];
-    if (!scopes.length || scopes.some((scope) => !(MCP_SCOPES as readonly string[]).includes(scope))) {
-      throw new InvalidScopeError('La solicitud incluye permisos MCP no admitidos');
+    const requestedScopes = pending.requested_scopes as string[];
+    if (selectedScopes !== undefined && !Array.isArray(selectedScopes)) {
+      throw new InvalidScopeError('Los permisos elegidos no son válidos');
     }
-    if (scopes.includes('sales:drafts.write')
-      && !(await this.platformModules.hasModuleOrLegacyAccess(companyId, 'SALES'))) {
-      throw new AccessDeniedError('El plan de esta empresa no incluye Ventas para crear borradores por MCP.');
+    const scopes = [...new Set(selectedScopes ?? requestedScopes)];
+    if (!scopes.length || scopes.some((scope) => !requestedScopes.includes(scope) || !(MCP_SCOPES as readonly string[]).includes(scope))) {
+      throw new InvalidScopeError('Elegí uno o más permisos solicitados por esta conexión');
     }
-    if (scopes.includes('purchases:drafts.write')
-      && !(await this.platformModules.hasModuleOrLegacyAccess(companyId, 'PURCHASES'))) {
-      throw new AccessDeniedError('El plan de esta empresa no incluye Compras para crear borradores por MCP.');
-    }
-    if (scopes.includes('intake:files.read')
-      && !(await this.platformModules.hasModuleOrLegacyAccess(companyId, 'PURCHASES'))) {
-      throw new AccessDeniedError('El plan de esta empresa no incluye Compras para consultar capturas de facturas por MCP.');
-    }
-
     const activeGrants = await this.prisma.mcp_oauth_grants.count({
       where: { user_id: userId, company_id: companyId, revoked_at: null },
     });

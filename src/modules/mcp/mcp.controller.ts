@@ -7,7 +7,7 @@ import { JwtAuthGuard } from '@/auth/jwt/jwt-auth.guard';
 import type { AuthUser } from '@/auth/types/auth-user.interface';
 import { requestContext } from '@/common/context/request-context';
 import { ConfigService } from '@nestjs/config';
-import { McpOAuthProvider } from './mcp-oauth.provider';
+import { MCP_SCOPES, McpOAuthProvider, type McpIdentity } from './mcp-oauth.provider';
 import { McpToolsService } from './mcp-tools.service';
 import { PlatformModulesService } from '@/modules/core/platform-modules/platform-modules.service';
 
@@ -35,14 +35,11 @@ export class McpController {
     } catch {
       return this.unauthorized(res);
     }
-    if (!authInfo.scopes.some((scope) => ['erp:read', 'intake:files.read', 'purchases:drafts.write', 'sales:drafts.write'].includes(scope))) {
+    if (!MCP_SCOPES.some((scope) => authInfo.scopes.includes(scope))) {
       return res.status(403).json({ message: 'El token no tiene alcances compatibles con el servidor MCP.' });
     }
 
-    const identity = authInfo.extra as unknown as {
-      userId: string; companyId: string; companyRole: string; grantId: string;
-      clientId: string; scopes: string[]; tenantDb: string;
-    };
+    const identity = authInfo.extra as unknown as McpIdentity;
     if (!(await this.platformModules.hasModuleOrLegacyAccess(identity.companyId, 'MCP'))) {
       return res.status(403).json({ message: 'Las conexiones MCP no están habilitadas para esta empresa.' });
     }
@@ -77,13 +74,13 @@ export class McpController {
   @UseGuards(JwtAuthGuard)
   async approveAuthorization(
     @Param('requestId') requestId: string,
-    @Body('company_id') companyId: string,
+    @Body() body: { company_id?: string; scopes?: string[] },
     @CurrentUser() user: AuthUser,
     @Res() res: Response,
   ) {
-    if (!companyId) throw new UnauthorizedException('Seleccioná la empresa para esta conexión');
+    if (!body?.company_id) throw new UnauthorizedException('Seleccioná la empresa para esta conexión');
     await this.ensureMcpEnabled();
-    const result = await this.oauth.approveAuthorization(requestId, user.id, companyId);
+    const result = await this.oauth.approveAuthorization(requestId, user.id, body.company_id, body.scopes);
     res.setHeader('Cache-Control', 'no-store');
     return res.json({ redirect_url: result.redirectUrl, company_id: result.companyId, company_role: result.companyRole });
   }
@@ -120,7 +117,7 @@ export class McpController {
   private unauthorized(res: Response) {
     const resourceUrl = new URL(this.config.getOrThrow<string>('MCP_PUBLIC_URL'));
     const metadataUrl = getOAuthProtectedResourceMetadataUrl(resourceUrl);
-    res.setHeader('WWW-Authenticate', `Bearer resource_metadata="${metadataUrl}", scope="erp:read intake:files.read purchases:drafts.write sales:drafts.write"`);
+    res.setHeader('WWW-Authenticate', `Bearer resource_metadata="${metadataUrl}", scope="${MCP_SCOPES.join(' ')}"`);
     res.setHeader('Cache-Control', 'no-store');
     return res.status(401).json({ message: 'Se requiere un token OAuth válido para el servidor MCP.' });
   }

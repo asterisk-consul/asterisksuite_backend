@@ -1,4 +1,4 @@
-import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { McpServer, ResourceTemplate } from '@modelcontextprotocol/sdk/server/mcp.js';
 import * as z from 'zod/v4';
 import { createHash } from 'node:crypto';
@@ -8,12 +8,17 @@ import { PermissionContextBuilder } from '@/access-control/authorization/permiss
 import { DocumentAccessService } from '@/access-control/services/document-access.service';
 import { DocumentsSalesService } from '@/modules/erp/documents-sales/documents_sales.services';
 import { DocumentsPurchasesService } from '@/modules/erp/documents-purchases/documents_purchases.service';
+import { TasksService } from '@/modules/erp/tasks/tasks.service';
+import { TaskPriorityDto } from '@/modules/erp/tasks/dto/task.dto';
 import { FilesService } from '@/modules/logistica/media/files/files.service';
 import { PlatformModulesService } from '@/modules/core/platform-modules/platform-modules.service';
-import type { McpIdentity } from './mcp-oauth.provider';
+import type { McpIdentity, McpScope } from './mcp-oauth.provider';
 
 const MAX_MCP_FILE_BYTES = 5 * 1024 * 1024;
 const MAX_CONCURRENT_MCP_FILE_READS = 3;
+const oauth = (scope: McpScope) => ({ securitySchemes: [{ type: 'oauth2', scopes: [scope] }] });
+const readOnly = { readOnlyHint: true, destructiveHint: false, openWorldHint: false };
+const createsRecord = { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false };
 
 @Injectable()
 export class McpToolsService {
@@ -25,6 +30,7 @@ export class McpToolsService {
     private readonly documentAccess: DocumentAccessService,
     private readonly purchases: DocumentsPurchasesService,
     private readonly sales: DocumentsSalesService,
+    private readonly tasks: TasksService,
     private readonly files: FilesService,
     private readonly platformModules: PlatformModulesService,
   ) {}
@@ -38,7 +44,7 @@ export class McpToolsService {
       { name: 'asterisk-suite', version: '1.0.0' },
       {
         capabilities: { tools: {}, resources: {} },
-        instructions: 'Esta conexión representa a un usuario dentro de una sola empresa. Consultá los datos usando las herramientas disponibles. Para facturas, leé el original de Capturas y creá solo un borrador; una persona debe revisarlo y confirmarlo en Asterisk Suite.',
+        instructions: 'Esta conexión representa a un usuario dentro de una sola empresa. Usá get_connection_capabilities para diagnosticar acciones que no aparecen. Las órdenes de venta y facturas de compra que crees quedan en borrador para su revisión en Asterisk Suite. Para compras, usá la herramienta de Capturas si hay un original cargado, o la herramienta manual si el usuario te dio los datos.',
         maxToolInputElements: 500,
       },
     );
@@ -47,12 +53,14 @@ export class McpToolsService {
       ? null
       : await this.permissions.build(identity.userId);
     const can = (permission: string) => identity.companyRole === 'OWNER' || Boolean(context?.can(permission));
+    const canViewOrderAmounts = identity.companyRole === 'ADMIN' || can('sales.orders.view_amounts');
     const textResult = (value: unknown) => ({ content: [{ type: 'text' as const, text: JSON.stringify(value, null, 2) }] });
-    const [hasMasterData, hasInventory, hasPurchases, hasSales] = await Promise.all([
+    const [hasMasterData, hasInventory, hasPurchases, hasSales, hasCrm] = await Promise.all([
       this.platformModules.hasModuleOrLegacyAccess(identity.companyId, 'MASTER_DATA'),
       this.platformModules.hasModuleOrLegacyAccess(identity.companyId, 'INVENTORY'),
       this.platformModules.hasModuleOrLegacyAccess(identity.companyId, 'PURCHASES'),
       this.platformModules.hasModuleOrLegacyAccess(identity.companyId, 'SALES'),
+      this.platformModules.hasModuleOrLegacyAccess(identity.companyId, 'CRM'),
     ]);
 
     if (identity.scopes.includes('erp:read')) server.registerTool('get_company', {
@@ -226,7 +234,14 @@ export class McpToolsService {
         annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
       }, async ({ query, limit }) => {
         const rows = await this.searchDocuments(1, query, limit, salesReadCategories);
-        return textResult(rows);
+        return textResult(rows.map(row => {
+          const visible = this.sales.applyOrderAmountVisibility(row, canViewOrderAmounts);
+          return {
+            ...row,
+            subtotal: visible.subtotal, total: visible.total, paid_amount: visible.paid_amount,
+            total_taxes: visible.amounts_visible === false ? null : row.total_taxes,
+          };
+        }));
       });
     }
 
@@ -281,35 +296,69 @@ export class McpToolsService {
       : [];
     const canCreateInvoice = hasPurchases
       && identity.scopes.includes('purchases:drafts.write')
-      && (purchaseCreateCategories === undefined || purchaseCreateCategories.includes('INVOICE'))
-      && can('intake.process');
+      && (purchaseCreateCategories === undefined || purchaseCreateCategories.includes('INVOICE'));
     if (canCreateInvoice) {
       server.registerTool('list_purchase_invoice_types', {
         title: 'Ver tipos de factura de compra',
         description: 'Lista tipos activos de factura de compra que el usuario puede crear.',
         inputSchema: {},
-        annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
-      }, async () => {
-        const types = await this.prisma.document_types.findMany({
-          where: { direction: -1, category: 'INVOICE', active: true, deleted_at: null },
-          select: { id: true, code: true, description: true, letter_type: true, document_sequences: { select: { id: true, name: true } } },
-          orderBy: { description: 'asc' },
-        });
-        const allowed: typeof types = [];
-        for (const type of types) {
-          try {
-            await this.documentAccess.assertDocumentType(identity.userId, identity.companyRole, 'purchases', type.id, 'create');
-            allowed.push(type);
-          } catch (error) {
-            if (!(error instanceof ForbiddenException)) throw error;
-          }
-        }
-        return textResult(allowed);
-      });
+        annotations: readOnly,
+        _meta: oauth('purchases:drafts.write'),
+      }, async () => textResult(await this.prisma.document_types.findMany({
+        where: { direction: -1, category: 'INVOICE', active: true, deleted_at: null },
+        select: { id: true, code: true, description: true, letter_type: true, document_sequences: { select: { id: true, name: true } } },
+        orderBy: [{ description: 'asc' }, { id: 'asc' }],
+        take: 100,
+      })));
 
+      server.registerTool('create_manual_purchase_invoice_draft', {
+        title: 'Cargar una factura de compra manualmente',
+        description: 'Crea un borrador de factura de compra con los datos que ingresó el usuario. Usá los tipos de list_purchase_invoice_types y los IDs reales de proveedor y productos. Si hay una captura con el original, usá create_purchase_invoice_draft para vincularla.',
+        inputSchema: {
+          document_type_id: z.string().uuid(),
+          supplier_id: z.string().uuid(),
+          invoice_date: z.string().date(),
+          invoice_number: z.string().trim().min(1).max(50),
+          currency_code: z.string().trim().min(3).max(10).default('ARS'),
+          supplier_total: z.number().nonnegative().optional(),
+          description: z.string().trim().max(500).optional(),
+          items: z.array(z.object({
+            product_id: z.string().uuid(),
+            quantity: z.number().positive(),
+            unit_price: z.number().nonnegative(),
+            discount_percentage: z.number().min(0).max(100).default(0),
+          })).min(1).max(100),
+        },
+        annotations: createsRecord,
+        _meta: oauth('purchases:drafts.write'),
+      }, async (input) => {
+        await this.assertPurchaseInvoice(identity, input.document_type_id, input.supplier_id);
+        const ids = [...new Set(input.items.map(item => item.product_id))];
+        const products = await this.prisma.products.count({
+          where: { id: { in: ids }, active: true, deleted_at: null, usage_type: { in: ['PURCHASE', 'BOTH'] } },
+        });
+        if (products !== ids.length) throw new NotFoundException('Uno o más productos no están habilitados para compra');
+        const document = await this.purchases.create({
+          document_type_id: input.document_type_id,
+          party_id: input.supplier_id,
+          date: input.invoice_date,
+          ref: input.invoice_number,
+          currency_code: input.currency_code.toUpperCase(),
+          supplier_total: input.supplier_total,
+          descrip: input.description,
+          items: input.items,
+        }, identity.userId);
+        return textResult({
+          document: { id: document.id, number: document.number, status: document.status, total: document.total, currency_code: document.currency_code },
+          message: 'Factura guardada en borrador. Revisala en Compras antes de confirmarla.',
+        });
+      });
+    }
+
+    if (canCreateInvoice && can('intake.process')) {
       server.registerTool('create_purchase_invoice_draft', {
         title: 'Crear borrador de factura de compra',
-      description: 'Crea una factura de compra en BORRADOR, adjunta los archivos de una captura y la marca como procesada. No confirma el comprobante ni genera pagos o movimientos de stock. Guarda el detalle completo leído en las notas de la captura, ya que los renglones del ERP se asocian a productos; revisá el borrador y el original antes de confirmar.',
+        description: 'Crea un borrador de factura de compra, adjunta los archivos de una captura y la marca como procesada. Revisá el borrador, el original y el detalle leído que queda en las notas de la captura.',
         inputSchema: {
           intake_id: z.string().uuid().describe('ID de una captura propia o asignada, listada previamente por list_invoice_uploads'),
           document_type_id: z.string().uuid().describe('Tipo de factura devuelto por list_purchase_invoice_types'),
@@ -327,20 +376,23 @@ export class McpToolsService {
             discount_percentage: z.number().min(0).max(100).optional(),
           })).min(1).max(100).describe('Renglones extraídos. No inventes datos que no sean legibles.'),
         },
-        annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
+        annotations: createsRecord,
+        _meta: oauth('purchases:drafts.write'),
       }, async (input) => textResult(await this.createPurchaseInvoiceDraft(identity, input)));
     }
 
     const salesCreateCategories = hasSales
       ? await this.documentAccess.allowedCategories(identity.userId, identity.companyRole, 'sales', 'create')
       : [];
-    if (hasSales && identity.scopes.includes('sales:drafts.write')
-      && (salesCreateCategories === undefined || salesCreateCategories.includes('ORDER'))) {
+    const canCreateSalesOrder = hasSales && identity.scopes.includes('sales:drafts.write')
+      && (salesCreateCategories === undefined || salesCreateCategories.includes('ORDER'));
+    if (canCreateSalesOrder) {
       server.registerTool('list_sales_order_types', {
         title: 'Ver tipos de orden de venta',
         description: 'Lista los tipos activos de orden de venta que podés crear.',
         inputSchema: {},
-        annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
+        annotations: readOnly,
+        _meta: oauth('sales:drafts.write'),
       }, async () => textResult(await this.prisma.document_types.findMany({
         where: { direction: 1, category: 'ORDER', active: true, deleted_at: null },
         select: { id: true, code: true, description: true, letter_type: true },
@@ -366,7 +418,8 @@ export class McpToolsService {
             discount_percentage: z.number().min(0).max(100).default(0),
           })).min(1).max(100),
         },
-        annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
+        annotations: createsRecord,
+        _meta: oauth('sales:drafts.write'),
       }, async (input) => {
         await this.documentAccess.assertDocumentType(identity.userId, identity.companyRole, 'sales', input.document_type_id, 'create');
         const type = await this.prisma.document_types.findFirst({
@@ -395,14 +448,173 @@ export class McpToolsService {
           descrip: input.description,
           items: input.items,
         }, identity.userId);
+        const visible = this.sales.applyOrderAmountVisibility(document, canViewOrderAmounts);
         return textResult({
-          document: { id: document.id, number: document.number, status: document.status, total: document.total, currency_code: document.currency_code },
+          document: { id: visible.id, number: visible.number, status: visible.status, total: visible.total, currency_code: visible.currency_code },
           message: 'Orden guardada en borrador. Revisala en Ventas antes de confirmarla.',
         });
       });
     }
 
+    const canReadTasks = hasCrm && identity.scopes.includes('erp:read') && can('tasks.read');
+    const canWriteTasks = hasCrm && identity.scopes.includes('crm:tasks.write');
+    if (canReadTasks) {
+      server.registerTool('list_crm_task_boards', {
+        title: 'Ver tableros de tareas del CRM',
+        description: 'Lista los tableros activos. Usá el ID del tablero para buscar tareas o elegir una columna.',
+        inputSchema: { offset: z.number().int().min(0).max(10000).default(0) },
+        annotations: readOnly,
+        _meta: oauth('erp:read'),
+      }, async ({ offset }) => textResult(await this.tasks.getBoards(offset, 30)));
+
+      server.registerTool('list_crm_task_columns', {
+        title: 'Ver columnas de un tablero del CRM',
+        description: 'Lista las columnas de un tablero para crear o mover una tarea.',
+        inputSchema: { board_id: z.string().uuid() },
+        annotations: readOnly,
+        _meta: oauth('erp:read'),
+      }, async ({ board_id }) => textResult(await this.tasks.getBoardColumns(board_id)));
+
+      server.registerTool('search_crm_tasks', {
+        title: 'Buscar tareas del CRM',
+        description: 'Busca tareas por título o número dentro de un tablero activo. Devuelve hasta 30 resultados por página.',
+        inputSchema: {
+          board_id: z.string().uuid(),
+          query: z.string().trim().min(1).max(120).optional(),
+          offset: z.number().int().min(0).max(10000).default(0),
+        },
+        annotations: readOnly,
+        _meta: oauth('erp:read'),
+      }, async ({ board_id, query, offset }) => {
+        const taskNumber = query && /^(?:[a-z0-9]{1,8}-)?\d{1,9}$/i.test(query)
+          ? Number(query.split('-').at(-1))
+          : undefined;
+        return textResult(await this.prisma.tasks.findMany({
+          where: {
+            board_id, deleted_at: null, board: { active: true, deleted_at: null },
+            ...(query ? { OR: [
+              { title: { contains: query, mode: 'insensitive' } },
+              ...(taskNumber === undefined ? [] : [{ task_number: taskNumber }]),
+            ] } : {}),
+          },
+          select: {
+            id: true, board_id: true, task_number: true, title: true, priority: true,
+            due_at: true, completed_at: true, assigned_to: true,
+            column: { select: { id: true, name: true } },
+          },
+          orderBy: [{ updated_at: 'desc' }, { id: 'asc' }],
+          skip: offset,
+          take: 30,
+        }));
+      });
+
+      server.registerTool('search_crm_task_members', {
+        title: 'Buscar responsables de tareas del CRM',
+        description: 'Busca usuarios activos de la empresa por nombre para asignarles una tarea.',
+        inputSchema: { query: z.string().trim().min(1).max(120) },
+        annotations: readOnly,
+        _meta: oauth('erp:read'),
+      }, async ({ query }) => {
+        const members = await this.db.getDefaultClient().company_users.findMany({
+          where: {
+            company_id: identity.companyId,
+            user: { active: true, deleted_at: null, name: { contains: query, mode: 'insensitive' } },
+          },
+          select: { user: { select: { id: true, name: true } } },
+          orderBy: [{ user: { name: 'asc' } }, { user_id: 'asc' }],
+          take: 30,
+        });
+        return textResult(members.map(({ user }) => user));
+      });
+    }
+
+    const taskFields = {
+      title: z.string().trim().min(2).max(200),
+      description: z.string().trim().max(5000).optional(),
+      priority: z.enum(TaskPriorityDto).optional(),
+      due_at: z.iso.datetime({ offset: true }).nullable().optional().describe('Vencimiento ISO 8601 con zona horaria'),
+      assigned_to: z.string().uuid().nullable().optional(),
+      column_id: z.string().uuid(),
+    };
+    const actor = { id: identity.userId };
+    if (canWriteTasks && can('tasks.create')) {
+      server.registerTool('create_crm_task', {
+        title: 'Crear una tarea en el CRM',
+        description: 'Crea una tarea en el tablero y columna indicados. Consultá los tableros, columnas y responsables disponibles para resolver sus IDs.',
+        inputSchema: { board_id: z.string().uuid(), ...taskFields, party_id: z.string().uuid().optional() },
+        annotations: createsRecord,
+        _meta: oauth('crm:tasks.write'),
+      }, async ({ board_id, ...task }) => textResult(await this.tasks.createTask(board_id, task, actor)));
+    }
+    if (canWriteTasks && can('tasks.update')) {
+      server.registerTool('update_crm_task', {
+        title: 'Editar o mover una tarea del CRM',
+        description: 'Cambia los campos indicados de una tarea. Una columna nueva debe pertenecer al mismo tablero. Si el tablero requiere registrar trabajo al mover, usá work_log con minutos reales informados por el usuario.',
+        inputSchema: {
+          task_id: z.string().uuid(),
+          ...taskFields,
+          title: taskFields.title.optional(),
+          column_id: taskFields.column_id.optional(),
+          work_log: z.object({
+            minutes: z.number().int().min(1).max(525600),
+            description: z.string().trim().max(500).optional(),
+          }).optional(),
+        },
+        annotations: createsRecord,
+        _meta: oauth('crm:tasks.write'),
+      }, async ({ task_id, ...changes }) => textResult(await this.tasks.updateTask(task_id, changes, actor)));
+    }
+
+    server.registerTool('get_connection_capabilities', {
+      title: 'Revisar permisos de la conexión',
+      description: 'Identifica qué operaciones principales están habilitadas y si falta el módulo, el alcance OAuth o el permiso del usuario.',
+      inputSchema: {},
+      annotations: readOnly,
+      _meta: { securitySchemes: [{ type: 'oauth2', scopes: [] }] },
+    }, async () => {
+      const capability = (moduleEnabled: boolean, scope: McpScope, userAllowed: boolean) => ({
+        available: moduleEnabled && identity.scopes.includes(scope) && userAllowed,
+        module_enabled: moduleEnabled,
+        oauth_scope: scope,
+        oauth_granted: identity.scopes.includes(scope),
+        user_allowed: moduleEnabled ? userAllowed : null,
+      });
+      const company = await this.db.getDefaultClient().companies.findFirst({
+        where: { id: identity.companyId, deleted_at: null },
+        select: { name: true, subdomain: true },
+      });
+      const orderAllowed = salesCreateCategories === undefined || salesCreateCategories.includes('ORDER');
+      const invoiceAllowed = purchaseCreateCategories === undefined || purchaseCreateCategories.includes('INVOICE');
+      return textResult({
+        company,
+        tools: {
+          create_sales_order: capability(hasSales, 'sales:drafts.write', orderAllowed),
+          create_manual_purchase_invoice_draft: capability(hasPurchases, 'purchases:drafts.write', invoiceAllowed),
+          create_purchase_invoice_draft: capability(hasPurchases, 'purchases:drafts.write', invoiceAllowed && can('intake.process')),
+          search_crm_tasks: capability(hasCrm, 'erp:read', can('tasks.read')),
+          create_crm_task: capability(hasCrm, 'crm:tasks.write', can('tasks.create')),
+          update_crm_task: capability(hasCrm, 'crm:tasks.write', can('tasks.update')),
+        },
+      });
+    });
+
     return server;
+  }
+
+  private async assertPurchaseInvoice(identity: McpIdentity, typeId: string, supplierId: string) {
+    await this.documentAccess.assertDocumentType(identity.userId, identity.companyRole, 'purchases', typeId, 'create');
+    const [type, supplier] = await Promise.all([
+      this.prisma.document_types.findFirst({
+        where: { id: typeId, direction: -1, category: 'INVOICE', active: true, deleted_at: null },
+        select: { id: true },
+      }),
+      this.prisma.business_parties.findFirst({
+        where: { id: supplierId, deleted_at: null, active: true, type: { in: ['SUPPLIER', 'SERVICE_PROVIDER'] } },
+        select: { id: true },
+      }),
+    ]);
+    if (!type) throw new NotFoundException('Tipo de factura de compra no disponible');
+    if (!supplier) throw new NotFoundException('El tercero seleccionado no es un proveedor activo');
   }
 
   private async searchDocuments(
@@ -433,7 +645,7 @@ export class McpToolsService {
       select: {
         id: true, number: true, ref: true, date: true, status: true, currency_code: true,
         subtotal: true, total_taxes: true, total: true, paid_amount: true, descrip: true,
-        document_types: { select: { code: true, description: true, category: true, direction: true } },
+        document_types: { select: { code: true, description: true, category: true, direction: true, hidden_amount_statuses: true } },
         business_parties: { select: { id: true, name: true, business_names: true, tax_id: true } },
       },
     });
@@ -521,17 +733,13 @@ export class McpToolsService {
       items: Array<{ product_id?: string; description?: string; quantity: number; unit_price: number; discount_percentage?: number }>;
     },
   ) {
-    await this.documentAccess.assertDocumentType(identity.userId, identity.companyRole, 'purchases', input.document_type_id, 'create');
-    const [intake, supplier, attachments] = await Promise.all([
+    await this.assertPurchaseInvoice(identity, input.document_type_id, input.supplier_id);
+    const [intake, attachments] = await Promise.all([
       this.prisma.intake_records.findFirst({ where: { id: input.intake_id, deleted_at: null }, select: { id: true, status: true, notes: true, created_by: true, assigned_to: true, target_type: true, target_id: true } }),
-      this.prisma.business_parties.findFirst({ where: { id: input.supplier_id, deleted_at: null, active: true }, select: { id: true, type: true } }),
       this.prisma.entity_photos.findMany({ where: { entity_type: 'intake', entity_id: input.intake_id, deleted_at: null }, select: { file_id: true, photo_type: true } }),
     ]);
     if (!intake || (intake.created_by !== identity.userId && intake.assigned_to !== identity.userId)) {
       throw new NotFoundException('No se encontró una captura propia o asignada');
-    }
-    if (!supplier || !['SUPPLIER', 'SERVICE_PROVIDER'].includes(supplier.type)) {
-      throw new NotFoundException('El tercero seleccionado no es un proveedor activo');
     }
     if (intake.status === 'COMPLETED' && intake.target_type === 'PURCHASE_DOCUMENT' && intake.target_id) {
       const existing = await this.prisma.documents.findFirst({ where: { id: intake.target_id, deleted_at: null }, select: { id: true, number: true, status: true, total: true, currency_code: true } });

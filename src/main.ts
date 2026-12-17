@@ -7,7 +7,7 @@ import { RequestContextInterceptor } from './common/interceptors/request-context
 import * as express from 'express';
 import * as path from 'path';
 import { mcpAuthRouter } from '@modelcontextprotocol/sdk/server/auth/router.js';
-import { McpOAuthProvider } from './modules/mcp/mcp-oauth.provider.js';
+import { MCP_SCOPES, McpOAuthProvider } from './modules/mcp/mcp-oauth.provider.js';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
@@ -112,7 +112,7 @@ async function bootstrap() {
       baseUrl: resourceUrl,
       resourceServerUrl: resourceUrl,
       resourceName: 'Asterisk Suite ERP',
-      scopesSupported: ['erp:read', 'intake:files.read', 'purchases:drafts.write', 'sales:drafts.write'],
+      scopesSupported: [...MCP_SCOPES],
     }));
     logger.log(`MCP OAuth habilitado para ${resourceUrl.href}`);
   }
