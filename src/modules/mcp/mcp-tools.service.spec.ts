@@ -23,6 +23,8 @@ describe('MCP tool permissions', () => {
   const salesCreate = jest.fn().mockResolvedValue({ id, status: 0, total: 4000 });
   const taskCreate = jest.fn().mockResolvedValue({ id });
 
+  beforeEach(() => jest.clearAllMocks());
+
   async function withClient(
     scopes: string[],
     permissions: string[],
@@ -51,7 +53,7 @@ describe('MCP tool permissions', () => {
       {} as any,
       { hasModuleOrLegacyAccess: async () => true } as any,
     );
-    const server = await subject.createServer({ ...baseIdentity, scopes });
+    const server = await subject.createServer({ ...baseIdentity, scopes }, new URL('https://api.example.com/api/mcp'));
     const client = new Client({ name: 'mcp-test', version: '1.0.0' });
     const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
     try {
@@ -65,15 +67,38 @@ describe('MCP tool permissions', () => {
     }
   }
 
-  it('keeps older grants limited and explains the missing sales scope', async () => {
+  it('advertises permitted tools with older grants and requests consent before writing', async () => {
     await withClient(baseIdentity.scopes, ['sales.create', 'purchases.create', 'intake.process', 'tasks.create'], async (client, names) => {
       expect(names).toContain('create_purchase_invoice_draft');
-      expect(names).not.toContain('create_sales_order');
-      expect(names).not.toContain('create_crm_task');
+      expect(names).toContain('create_sales_order');
+      expect(names).toContain('create_crm_task');
       const result = await client.callTool({ name: 'get_connection_capabilities', arguments: {} });
       expect(result).toMatchObject({
         content: [{ type: 'text', text: expect.stringContaining('"oauth_granted": false') }],
       });
+      const sale = await client.callTool({
+        name: 'create_sales_order',
+        arguments: {
+          document_type_id: id, customer_id: id, date: '2026-12-17',
+          items: [{ product_id: id, quantity: 20, unit_price: 200 }],
+        },
+      });
+      expect(sale).toMatchObject({
+        isError: true,
+        _meta: { 'mcp/www_authenticate': [
+          expect.stringContaining('scope="erp:read purchases:drafts.write sales:drafts.write"'),
+        ] },
+      });
+      const task = await client.callTool({
+        name: 'create_crm_task',
+        arguments: { title: 'Hacer seguimiento', board_id: id, column_id: id },
+      });
+      expect(task).toMatchObject({
+        isError: true,
+        _meta: { 'mcp/www_authenticate': [expect.stringContaining('crm:tasks.write')] },
+      });
+      expect(salesCreate).not.toHaveBeenCalled();
+      expect(taskCreate).not.toHaveBeenCalled();
     });
   });
 

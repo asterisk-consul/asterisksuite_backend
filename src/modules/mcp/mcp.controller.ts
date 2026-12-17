@@ -51,7 +51,7 @@ export class McpController {
       userId: identity.userId,
       ip: req.ip,
     }, async () => {
-      const server = await this.tools.createServer(identity);
+      const server = await this.tools.createServer(identity, this.oauth.resourceUrl);
       const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined });
       try {
         await server.connect(transport);

@@ -1,5 +1,6 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { McpServer, ResourceTemplate } from '@modelcontextprotocol/sdk/server/mcp.js';
+import { getOAuthProtectedResourceMetadataUrl } from '@modelcontextprotocol/sdk/server/auth/router.js';
 import * as z from 'zod/v4';
 import { createHash } from 'node:crypto';
 import { readFile, stat } from 'node:fs/promises';
@@ -39,7 +40,7 @@ export class McpToolsService {
     return this.db.getClientForCurrentContext();
   }
 
-  async createServer(identity: McpIdentity) {
+  async createServer(identity: McpIdentity, resourceUrl: URL) {
     const server = new McpServer(
       { name: 'asterisk-suite', version: '1.0.0' },
       {
@@ -55,6 +56,19 @@ export class McpToolsService {
     const can = (permission: string) => identity.companyRole === 'OWNER' || Boolean(context?.can(permission));
     const canViewOrderAmounts = identity.companyRole === 'ADMIN' || can('sales.orders.view_amounts');
     const textResult = (value: unknown) => ({ content: [{ type: 'text' as const, text: JSON.stringify(value, null, 2) }] });
+    const requestScope = (scope: McpScope) => {
+      const metadataUrl = getOAuthProtectedResourceMetadataUrl(resourceUrl);
+      const scopes = [...new Set([...identity.scopes, scope])].join(' ');
+      return {
+        isError: true,
+        content: [{ type: 'text' as const, text: 'Autorizá esta acción en Asterisk Suite y volvé a intentarlo.' }],
+        _meta: {
+          'mcp/www_authenticate': [
+            `Bearer resource_metadata="${metadataUrl}", scope="${scopes}", error="insufficient_scope", error_description="Authorize this action in Asterisk Suite"`,
+          ],
+        },
+      };
+    };
     const [hasMasterData, hasInventory, hasPurchases, hasSales, hasCrm] = await Promise.all([
       this.platformModules.hasModuleOrLegacyAccess(identity.companyId, 'MASTER_DATA'),
       this.platformModules.hasModuleOrLegacyAccess(identity.companyId, 'INVENTORY'),
@@ -295,7 +309,6 @@ export class McpToolsService {
       ? await this.documentAccess.allowedCategories(identity.userId, identity.companyRole, 'purchases', 'create')
       : [];
     const canCreateInvoice = hasPurchases
-      && identity.scopes.includes('purchases:drafts.write')
       && (purchaseCreateCategories === undefined || purchaseCreateCategories.includes('INVOICE'));
     if (canCreateInvoice) {
       server.registerTool('list_purchase_invoice_types', {
@@ -304,12 +317,15 @@ export class McpToolsService {
         inputSchema: {},
         annotations: readOnly,
         _meta: oauth('purchases:drafts.write'),
-      }, async () => textResult(await this.prisma.document_types.findMany({
-        where: { direction: -1, category: 'INVOICE', active: true, deleted_at: null },
-        select: { id: true, code: true, description: true, letter_type: true, document_sequences: { select: { id: true, name: true } } },
-        orderBy: [{ description: 'asc' }, { id: 'asc' }],
-        take: 100,
-      })));
+      }, async () => {
+        if (!identity.scopes.includes('purchases:drafts.write')) return requestScope('purchases:drafts.write');
+        return textResult(await this.prisma.document_types.findMany({
+          where: { direction: -1, category: 'INVOICE', active: true, deleted_at: null },
+          select: { id: true, code: true, description: true, letter_type: true, document_sequences: { select: { id: true, name: true } } },
+          orderBy: [{ description: 'asc' }, { id: 'asc' }],
+          take: 100,
+        }));
+      });
 
       server.registerTool('create_manual_purchase_invoice_draft', {
         title: 'Cargar una factura de compra manualmente',
@@ -332,6 +348,7 @@ export class McpToolsService {
         annotations: createsRecord,
         _meta: oauth('purchases:drafts.write'),
       }, async (input) => {
+        if (!identity.scopes.includes('purchases:drafts.write')) return requestScope('purchases:drafts.write');
         await this.assertPurchaseInvoice(identity, input.document_type_id, input.supplier_id);
         const ids = [...new Set(input.items.map(item => item.product_id))];
         const products = await this.prisma.products.count({
@@ -378,13 +395,15 @@ export class McpToolsService {
         },
         annotations: createsRecord,
         _meta: oauth('purchases:drafts.write'),
-      }, async (input) => textResult(await this.createPurchaseInvoiceDraft(identity, input)));
+      }, async (input) => identity.scopes.includes('purchases:drafts.write')
+        ? textResult(await this.createPurchaseInvoiceDraft(identity, input))
+        : requestScope('purchases:drafts.write'));
     }
 
     const salesCreateCategories = hasSales
       ? await this.documentAccess.allowedCategories(identity.userId, identity.companyRole, 'sales', 'create')
       : [];
-    const canCreateSalesOrder = hasSales && identity.scopes.includes('sales:drafts.write')
+    const canCreateSalesOrder = hasSales
       && (salesCreateCategories === undefined || salesCreateCategories.includes('ORDER'));
     if (canCreateSalesOrder) {
       server.registerTool('list_sales_order_types', {
@@ -393,12 +412,15 @@ export class McpToolsService {
         inputSchema: {},
         annotations: readOnly,
         _meta: oauth('sales:drafts.write'),
-      }, async () => textResult(await this.prisma.document_types.findMany({
-        where: { direction: 1, category: 'ORDER', active: true, deleted_at: null },
-        select: { id: true, code: true, description: true, letter_type: true },
-        orderBy: { description: 'asc' },
-        take: 100,
-      })));
+      }, async () => {
+        if (!identity.scopes.includes('sales:drafts.write')) return requestScope('sales:drafts.write');
+        return textResult(await this.prisma.document_types.findMany({
+          where: { direction: 1, category: 'ORDER', active: true, deleted_at: null },
+          select: { id: true, code: true, description: true, letter_type: true },
+          orderBy: { description: 'asc' },
+          take: 100,
+        }));
+      });
 
       server.registerTool('create_sales_order', {
         title: 'Crear orden de venta en borrador',
@@ -421,6 +443,7 @@ export class McpToolsService {
         annotations: createsRecord,
         _meta: oauth('sales:drafts.write'),
       }, async (input) => {
+        if (!identity.scopes.includes('sales:drafts.write')) return requestScope('sales:drafts.write');
         await this.documentAccess.assertDocumentType(identity.userId, identity.companyRole, 'sales', input.document_type_id, 'create');
         const type = await this.prisma.document_types.findFirst({
           where: { id: input.document_type_id, direction: 1, category: 'ORDER', active: true, deleted_at: null },
@@ -457,7 +480,6 @@ export class McpToolsService {
     }
 
     const canReadTasks = hasCrm && identity.scopes.includes('erp:read') && can('tasks.read');
-    const canWriteTasks = hasCrm && identity.scopes.includes('crm:tasks.write');
     if (canReadTasks) {
       server.registerTool('list_crm_task_boards', {
         title: 'Ver tableros de tareas del CRM',
@@ -537,16 +559,18 @@ export class McpToolsService {
       column_id: z.string().uuid(),
     };
     const actor = { id: identity.userId };
-    if (canWriteTasks && can('tasks.create')) {
+    if (hasCrm && can('tasks.create')) {
       server.registerTool('create_crm_task', {
         title: 'Crear una tarea en el CRM',
         description: 'Crea una tarea en el tablero y columna indicados. Consultá los tableros, columnas y responsables disponibles para resolver sus IDs.',
         inputSchema: { board_id: z.string().uuid(), ...taskFields, party_id: z.string().uuid().optional() },
         annotations: createsRecord,
         _meta: oauth('crm:tasks.write'),
-      }, async ({ board_id, ...task }) => textResult(await this.tasks.createTask(board_id, task, actor)));
+      }, async ({ board_id, ...task }) => identity.scopes.includes('crm:tasks.write')
+        ? textResult(await this.tasks.createTask(board_id, task, actor))
+        : requestScope('crm:tasks.write'));
     }
-    if (canWriteTasks && can('tasks.update')) {
+    if (hasCrm && can('tasks.update')) {
       server.registerTool('update_crm_task', {
         title: 'Editar o mover una tarea del CRM',
         description: 'Cambia los campos indicados de una tarea. Una columna nueva debe pertenecer al mismo tablero. Si el tablero requiere registrar trabajo al mover, usá work_log con minutos reales informados por el usuario.',
@@ -562,7 +586,9 @@ export class McpToolsService {
         },
         annotations: createsRecord,
         _meta: oauth('crm:tasks.write'),
-      }, async ({ task_id, ...changes }) => textResult(await this.tasks.updateTask(task_id, changes, actor)));
+      }, async ({ task_id, ...changes }) => identity.scopes.includes('crm:tasks.write')
+        ? textResult(await this.tasks.updateTask(task_id, changes, actor))
+        : requestScope('crm:tasks.write'));
     }
 
     server.registerTool('get_connection_capabilities', {
@@ -578,6 +604,9 @@ export class McpToolsService {
         oauth_scope: scope,
         oauth_granted: identity.scopes.includes(scope),
         user_allowed: moduleEnabled ? userAllowed : null,
+        ...(moduleEnabled && userAllowed && !identity.scopes.includes(scope)
+          ? { authorization_required: true }
+          : {}),
       });
       const company = await this.db.getDefaultClient().companies.findFirst({
         where: { id: identity.companyId, deleted_at: null },
