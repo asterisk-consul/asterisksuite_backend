@@ -867,3 +867,15 @@ export const PermissionEffect = {
 } as const
 
 export type PermissionEffect = (typeof PermissionEffect)[keyof typeof PermissionEffect]
+
+
+export const TaskSalesStage = {
+  NEW: 'NEW',
+  CONTACT: 'CONTACT',
+  PROPOSAL: 'PROPOSAL',
+  NEGOTIATION: 'NEGOTIATION',
+  WON: 'WON',
+  LOST: 'LOST'
+} as const
+
+export type TaskSalesStage = (typeof TaskSalesStage)[keyof typeof TaskSalesStage]

@@ -2176,6 +2176,9 @@ export class PaymentsService {
                 party_id: true,
                 date: true,
                 currency_code: true,
+                exchange_rate: true,
+                rate_type: true,
+                ref: true,
                 business_parties: { select: { id: true, name: true } },
                 document_types: {
                   select: {
@@ -3959,9 +3962,9 @@ export class PaymentsService {
       data: { status: 'CANCELLED', updated_at: new Date(), updated_by: userId },
     });
 
-    // Revert documents
+    // Revert only applications that still belong to this payment.
     const paymentDocs = await this.prisma.payment_documents.findMany({
-      where: { payment_id: payment.id },
+      where: { payment_id: payment.id, deleted_at: null },
       orderBy: { created_at: 'asc' },
     });
 
@@ -3972,6 +3975,7 @@ export class PaymentsService {
           id: true,
           currency_code: true,
           exchange_rate: true,
+          paid_amount: true,
           converted_paid_amount: true,
         },
       });

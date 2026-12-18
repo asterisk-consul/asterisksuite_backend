@@ -3594,6 +3594,7 @@ export const TasksScalarFieldEnum = {
   title: 'title',
   description: 'description',
   priority: 'priority',
+  sales_stage: 'sales_stage',
   assigned_to: 'assigned_to',
   start_at: 'start_at',
   due_at: 'due_at',

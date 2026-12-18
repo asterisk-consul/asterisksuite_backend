@@ -7,6 +7,7 @@ import { PermissionsGuard } from '@/access-control/guards/permissions.guard';
 import { AllowCompanyAdmins } from '@/access-control/decorators/allow-company-admins.decorator';
 import { TasksService } from './tasks.service';
 import { TaskErpLinksService } from './task-erp-links.service';
+import { TaskSalesCandidatesQueryDto, TaskSalesPipelineQueryDto, UpdateTaskSalesStageDto } from './dto/task-sales.dto';
 import { CreateTaskBoardDto, CreateTaskCategoryDto, CreateTaskChecklistDto, CreateTaskChecklistItemDto, CreateTaskColumnDto, CreateTaskCommentDto, CreateTaskDto, CreateTaskErpLinkDto, CreateTaskExternalShareDto, CreateTaskLabelDto, CreateTaskManualWorkLogDto, CreateTaskRelationDto, CreateTaskSubtaskDto, FinishTaskTimerDto, FinishTaskTimerForTaskDto, MoveAllTasksDto, MoveTaskColumnDto, ReactToTaskCommentDto, SetTaskCompletionDto, TaskBoardQueryDto, TaskColumnPreferencesDto, TaskErpLinkCandidatesQueryDto, TaskMyTasksQueryDto, TaskNotificationSettingsDto, TaskPartyQueryDto, TaskRelationCandidatesQueryDto, TaskTimerKeyDto, UpdateTaskBoardDto, UpdateTaskBoardSettingsDto, UpdateTaskCategoryDto, UpdateTaskChecklistItemDto, UpdateTaskCommentDto, UpdateTaskLabelDto, UpdateTaskDto } from './dto/task.dto';
 
 @UseGuards(JwtAuthGuard)
@@ -182,6 +183,28 @@ export class TasksController {
   @RequirePermissions('tasks.read')
   getTaskFollowUps(@CurrentUser() user: AuthUser, @Query('days') days?: string) {
     return this.service.getTaskFollowUps(user.id, days === undefined ? 7 : Number(days));
+  }
+
+  @Get('sales/pipeline')
+  @RequirePermissions('tasks.read')
+  getSalesPipeline(@Query() query: TaskSalesPipelineQueryDto, @CurrentUser() user: AuthUser) {
+    return this.service.getSalesPipeline(query, user.id);
+  }
+
+  @Get('sales/candidates')
+  @RequirePermissions('tasks.read')
+  getSalesCandidates(@Query() query: TaskSalesCandidatesQueryDto) {
+    return this.service.getSalesCandidates(query.search);
+  }
+
+  @Patch(':taskId/sales-stage')
+  @RequirePermissions('tasks.update')
+  updateSalesStage(
+    @Param('taskId', ParseUUIDPipe) taskId: string,
+    @Body() dto: UpdateTaskSalesStageDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.service.updateSalesStage(taskId, dto.stage, user.id);
   }
 
   @Post('boards')

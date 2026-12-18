@@ -2,6 +2,8 @@ import { BadRequestException, ConflictException, ForbiddenException, Injectable,
 import { PrismaService } from '@/prisma/prisma.service';
 import { requestContext } from '@/common/context/request-context';
 import { Prisma, TaskPriority } from '@/generated/prisma/client';
+import { TaskSalesStage } from '@/generated/prisma/enums';
+import { TASK_SALES_STAGE_LABELS, TaskSalesPipelineQueryDto } from './dto/task-sales.dto';
 import { NotificationsService } from '@/modules/notifications/notifications.service';
 import { WhatsAppNotificationsService } from '@/modules/notifications/whatsapp-notifications.service';
 import type { AuthUser } from '@/auth/types/auth-user.interface';
@@ -16,6 +18,20 @@ const DEFAULT_COLUMNS = [
   { name: 'En revisión', color: 'warning', is_closed: false },
   { name: 'Finalizada', color: 'success', is_closed: true },
 ];
+
+const SALES_TASK_PAGE_SIZE = 8;
+const SALES_TASK_SELECT = {
+  id: true,
+  board_id: true,
+  task_number: true,
+  title: true,
+  due_at: true,
+  completed_at: true,
+  sales_stage: true,
+  board: { select: { name: true, task_key_prefix: true } },
+  party: { select: { id: true, name: true } },
+  column: { select: { name: true } },
+} satisfies Prisma.tasksSelect;
 
 const DEFAULT_TASK_CATEGORIES = [
   { name: 'Soporte', color: 'info' },
@@ -1100,6 +1116,92 @@ export class TasksService {
     };
   }
 
+  async getSalesPipeline(query: TaskSalesPipelineQueryDto, userId: string) {
+    const { stage, page = 1 } = query;
+    const tenant = this.tenant;
+    const filters = await this.buildBoardTaskWhere(query, userId);
+    const scope: Prisma.tasksWhereInput = {
+      ...filters,
+      board: { active: true, deleted_at: null },
+      column: { deleted_at: null },
+    };
+    const stages = stage ? [stage] : Object.values(TaskSalesStage);
+    const counts = await tenant.tasks.groupBy({
+      by: ['sales_stage'],
+      where: { ...scope, sales_stage: { in: stages } },
+      _count: { _all: true },
+    });
+    const countFor = (value: TaskSalesStage) => counts.find(row => row.sales_stage === value)?._count._all ?? 0;
+    const groups = await Promise.all(stages.map(async value => ({
+      stage: value,
+      total: countFor(value),
+      items: countFor(value) <= (page - 1) * SALES_TASK_PAGE_SIZE ? [] : await tenant.tasks.findMany({
+        where: { ...scope, sales_stage: value },
+        orderBy: [{ due_at: 'asc' }, { updated_at: 'desc' }, { id: 'asc' }],
+        skip: (page - 1) * SALES_TASK_PAGE_SIZE,
+        take: SALES_TASK_PAGE_SIZE,
+        select: SALES_TASK_SELECT,
+      }),
+    })));
+    return { groups };
+  }
+
+  async getSalesCandidates(search: string) {
+    const term = search.trim();
+    if (term.length < 2) return [];
+    const match: Prisma.tasksWhereInput[] = [
+      { title: { contains: term, mode: 'insensitive' } },
+      { party: { name: { contains: term, mode: 'insensitive' } } },
+    ];
+    for (let prefixLength = 1; prefixLength <= Math.min(term.length - 1, 8); prefixLength++) {
+      const prefix = term.slice(0, prefixLength);
+      const number = term.slice(prefixLength).replace(/^-/, '');
+      if (/^[a-z0-9]+$/i.test(prefix) && /^\d{1,9}$/.test(number)) {
+        match.push({ task_number: Number(number), board: { task_key_prefix: prefix.toUpperCase() } });
+      }
+    }
+    return this.tenant.tasks.findMany({
+      where: {
+        deleted_at: null,
+        sales_stage: null,
+        board: { active: true, deleted_at: null },
+        column: { deleted_at: null },
+        OR: match,
+      },
+      orderBy: [{ updated_at: 'desc' }, { id: 'asc' }],
+      take: 20,
+      select: SALES_TASK_SELECT,
+    });
+  }
+
+  async updateSalesStage(taskId: string, stage: TaskSalesStage | null, userId: string) {
+    return this.tenant.$transaction(async tx => {
+      const scope: Prisma.tasksWhereInput = {
+        id: taskId,
+        deleted_at: null,
+        board: { active: true, deleted_at: null },
+        column: { deleted_at: null },
+      };
+      const changed = await tx.tasks.updateMany({
+        where: {
+          ...scope,
+          ...(stage === null
+            ? { sales_stage: { not: null } }
+            : { OR: [{ sales_stage: null }, { sales_stage: { not: stage } }] }),
+        },
+        data: { sales_stage: stage, updated_by: userId },
+      });
+      if (changed.count) {
+        await recordTaskHistory(tx, taskId, userId, 'sales_stage_changed', stage === null
+          ? 'Quitó la tarea de Oportunidades'
+          : TASK_SALES_STAGE_LABELS[stage]);
+      }
+      const task = await tx.tasks.findFirst({ where: scope, select: SALES_TASK_SELECT });
+      if (!task) throw new NotFoundException('Tarea no encontrada');
+      return task;
+    });
+  }
+
   async getTasksByParty(partyId: string, limit = 100) {
     this.context();
     const tenant = this.db.getClientForCurrentContext();
@@ -1131,6 +1233,8 @@ export class TasksService {
         position: true,
         updated_at: true,
         completed_at: true,
+        sales_stage: true,
+        party: { select: { id: true, name: true } },
         board: { select: { name: true, task_key_prefix: true } },
         column: { select: { name: true, is_closed: true } },
         members: { select: { user_id: true, role: true } },
@@ -1996,6 +2100,7 @@ export class TasksService {
           title,
           description,
           priority: (dto.priority ?? TaskPriorityDto.NORMAL) as TaskPriority,
+          sales_stage: dto.sales_stage,
           party_id: partyId ?? null,
           category_id: dto.category_id ?? null,
           assigned_to: dto.assigned_to ?? null,
@@ -2308,7 +2413,7 @@ export class TasksService {
       select: {
         id: true, board_id: true, column_id: true, task_number: true, title: true, description: true, priority: true,
         assigned_to: true, start_at: true, due_at: true, remaining_minutes: true, position: true, created_at: true,
-        updated_at: true, completed_at: true, party: { select: { id: true, name: true } },
+        updated_at: true, completed_at: true, sales_stage: true, party: { select: { id: true, name: true } },
         board: { select: { name: true, task_key_prefix: true } },
         category: { select: { id: true, name: true, color: true, active: true } },
         members: { select: { user_id: true, role: true } },

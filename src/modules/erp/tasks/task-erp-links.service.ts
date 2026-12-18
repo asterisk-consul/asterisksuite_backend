@@ -7,7 +7,7 @@ import type { AuthUser } from '@/auth/types/auth-user.interface';
 import { recordTaskHistory } from './task-history';
 import type { CreateTaskErpLinkDto, TaskErpLinkCandidatesQueryDto } from './dto/task.dto';
 
-export type TaskErpRecordType = 'SALES_ORDER' | 'SALES_INVOICE' | 'PAYMENT' | 'CHECK';
+export type TaskErpRecordType = 'SALES_QUOTE' | 'SALES_ORDER' | 'SALES_INVOICE' | 'PAYMENT' | 'CHECK';
 
 type TaskErpRecord = {
   id: string;
@@ -20,6 +20,7 @@ type TaskErpRecord = {
   party_name: string | null;
   amount?: string | null;
   paid_amount?: string | null;
+  delivery_date?: Date | null;
   currency_code?: string | null;
   linked_tasks?: TaskErpLinkedTask[];
   already_linked_to_current_task?: boolean;
@@ -38,13 +39,15 @@ type TaskErpLinkedTask = {
 };
 
 const RECORD_LABELS: Record<TaskErpRecordType, string> = {
+  SALES_QUOTE: 'Presupuesto',
   SALES_ORDER: 'Orden de venta',
   SALES_INVOICE: 'Factura de venta',
   PAYMENT: 'Pago o cobro',
   CHECK: 'Cheque',
 };
 
-const DOCUMENT_STATUSES: Record<'ORDER' | 'INVOICE', Record<number, string>> = {
+const DOCUMENT_STATUSES: Record<'QUOTE' | 'ORDER' | 'INVOICE', Record<number, string>> = {
+  QUOTE: { 0: 'Borrador', 1: 'Enviado', 2: 'Aprobado', 3: 'Rechazado', 4: 'Vencido', 5: 'Convertido', 6: 'Anulado' },
   ORDER: { 0: 'Borrador', 1: 'Aprobada', 2: 'En preparación', 3: 'Lista para despacho', 4: 'Parcial entregada', 5: 'Entregada', 6: 'Facturada', 7: 'Cerrada', 8: 'Cancelada' },
   INVOICE: { 0: 'Borrador', 1: 'Pendiente', 2: 'Confirmada', 3: 'Anulada' },
 };
@@ -81,8 +84,8 @@ export class TaskErpLinksService {
   }
 
   private async assertRecordPermission(type: TaskErpRecordType, user: AuthUser, companyRole?: string) {
-    if (type === 'SALES_ORDER' || type === 'SALES_INVOICE') {
-      const category = type === 'SALES_ORDER' ? 'ORDER' : 'INVOICE';
+    if (type === 'SALES_QUOTE' || type === 'SALES_ORDER' || type === 'SALES_INVOICE') {
+      const category = type === 'SALES_QUOTE' ? 'QUOTE' : type === 'SALES_ORDER' ? 'ORDER' : 'INVOICE';
       if (!await this.documentAccess.can(user.id, companyRole, 'sales', category, 'read')) {
         throw new ForbiddenException('No tenés permiso para ver este tipo de documento de venta');
       }
@@ -96,27 +99,33 @@ export class TaskErpLinksService {
 
   private async findRecord(type: TaskErpRecordType, recordId: string, user: AuthUser, companyRole?: string, permissionChecked = false, expectedPartyId?: string | null): Promise<TaskErpRecord | null> {
     if (!permissionChecked) await this.assertRecordPermission(type, user, companyRole);
-    if (type === 'SALES_ORDER' || type === 'SALES_INVOICE') {
-      const category = type === 'SALES_ORDER' ? 'ORDER' : 'INVOICE';
+    if (type === 'SALES_QUOTE' || type === 'SALES_ORDER' || type === 'SALES_INVOICE') {
+      const category = type === 'SALES_QUOTE' ? 'QUOTE' : type === 'SALES_ORDER' ? 'ORDER' : 'INVOICE';
       const document = await this.prisma.documents.findFirst({
         where: { id: recordId, deleted_at: null, document_types: { is: { category, direction: 1 } } },
         select: {
           id: true, number: true, status: true, date: true, party_id: true,
+          total: true, paid_amount: true, currency_code: true, delivery_date: true,
           document_types: { select: { category: true } },
           business_parties: { select: { name: true } },
         },
       });
       if (!document) return null;
       const statusMap = DOCUMENT_STATUSES[category];
+      const showAmounts = category === 'INVOICE' || await this.documentAccess.canViewOrderAmounts(user.id, companyRole);
       return {
         id: document.id,
         type,
         title: `${RECORD_LABELS[type]} N.º ${document.number}`,
         status: statusMap[document.status] ?? `Estado ${document.status}`,
         date: document.date,
-        href: type === 'SALES_ORDER' ? `/erp/orders/${document.id}` : `/erp/sales/${document.id}`,
+        href: type === 'SALES_QUOTE' ? `/erp/budgets/${document.id}` : type === 'SALES_ORDER' ? `/erp/orders/${document.id}` : `/erp/sales/${document.id}`,
         party_id: document.party_id,
         party_name: document.business_parties?.name ?? null,
+        amount: showAmounts ? document.total.toString() : null,
+        paid_amount: showAmounts && category === 'INVOICE' ? document.paid_amount.toString() : null,
+        currency_code: showAmounts ? document.currency_code : null,
+        delivery_date: document.delivery_date,
       };
     }
 
@@ -173,8 +182,8 @@ export class TaskErpLinksService {
     const contains = search?.value;
     let records: TaskErpRecord[] = [];
 
-    if (query.type === 'SALES_ORDER' || query.type === 'SALES_INVOICE') {
-      const category = query.type === 'SALES_ORDER' ? 'ORDER' : 'INVOICE';
+    if (query.type === 'SALES_QUOTE' || query.type === 'SALES_ORDER' || query.type === 'SALES_INVOICE') {
+      const category = query.type === 'SALES_QUOTE' ? 'QUOTE' : query.type === 'SALES_ORDER' ? 'ORDER' : 'INVOICE';
       const documents = await this.prisma.documents.findMany({
         where: {
           deleted_at: null,

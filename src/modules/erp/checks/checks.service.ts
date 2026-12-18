@@ -1774,17 +1774,49 @@ export class ChecksService {
   }
 
   async remove(id: string, userId: string) {
-    const check = await this.findOne(id);
-    if (check.status === 'CLEARED') {
-      throw new BadRequestException('No se puede eliminar un cheque ya cobrado');
-    }
-
-    return this.prisma.checks.update({
-      where: { id },
-      data: {
-        deleted_at: new Date(),
-        deleted_by: userId,
-      },
+    return this.prisma.$transaction(async (tx) => {
+      const initial = await tx.checks.findFirst({
+        where: { id, deleted_at: null },
+        select: { payment_id: true, payment_allocations: { select: { payment_id: true } } },
+      });
+      if (!initial) throw new NotFoundException('Cheque no encontrado');
+      const paymentIds = [...new Set([
+        ...(initial.payment_id ? [initial.payment_id] : []),
+        ...initial.payment_allocations.map((allocation) => allocation.payment_id),
+      ])].sort();
+      // El flujo de recuperación del pago bloquea primero el pago y luego el cheque.
+      for (const paymentId of paymentIds) {
+        await tx.$queryRaw`SELECT id FROM tenant.payments WHERE id = ${paymentId}::uuid FOR UPDATE`;
+      }
+      await tx.$queryRaw`SELECT id FROM tenant.checks WHERE id = ${id}::uuid FOR UPDATE`;
+      const check = await tx.checks.findFirst({
+        where: { id, deleted_at: null },
+        select: { status: true, payment_id: true, payment_allocations: { select: { payment_id: true } } },
+      });
+      if (!check) throw new NotFoundException('Cheque no encontrado');
+      const currentIds = [...new Set([
+        ...(check.payment_id ? [check.payment_id] : []),
+        ...check.payment_allocations.map((allocation) => allocation.payment_id),
+      ])];
+      if (currentIds.some((paymentId) => !paymentIds.includes(paymentId))) {
+        throw new BadRequestException('El cheque cambió de pago. Volvé a intentar la eliminación.');
+      }
+      if (check.status === 'CLEARED') {
+        throw new BadRequestException('No se puede eliminar un cheque ya cobrado');
+      }
+      const activePayment = currentIds.length ? await tx.payments.findFirst({
+        where: { id: { in: currentIds }, deleted_at: null, status: { in: ['CONFIRMED', 'PAID'] } },
+        select: { id: true },
+      }) : null;
+      if (activePayment) {
+        throw new BadRequestException('El cheque está asociado a un pago vigente. Anulá el pago antes de eliminarlo.');
+      }
+      await tx.payment_checks.deleteMany({ where: { check_id: id } });
+      const now = new Date();
+      return tx.checks.update({
+        where: { id },
+        data: { payment_id: null, deleted_at: now, deleted_by: userId, updated_at: now, updated_by: userId },
+      });
     });
   }
 }

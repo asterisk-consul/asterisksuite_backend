@@ -1418,6 +1418,13 @@ export type EnumTaskPriorityFilter<$PrismaModel = never> = {
   not?: Prisma.NestedEnumTaskPriorityFilter<$PrismaModel> | $Enums.TaskPriority
 }
 
+export type EnumTaskSalesStageNullableFilter<$PrismaModel = never> = {
+  equals?: $Enums.TaskSalesStage | Prisma.EnumTaskSalesStageFieldRefInput<$PrismaModel> | null
+  in?: $Enums.TaskSalesStage[] | Prisma.ListEnumTaskSalesStageFieldRefInput<$PrismaModel> | null
+  notIn?: $Enums.TaskSalesStage[] | Prisma.ListEnumTaskSalesStageFieldRefInput<$PrismaModel> | null
+  not?: Prisma.NestedEnumTaskSalesStageNullableFilter<$PrismaModel> | $Enums.TaskSalesStage | null
+}
+
 export type EnumTaskPriorityWithAggregatesFilter<$PrismaModel = never> = {
   equals?: $Enums.TaskPriority | Prisma.EnumTaskPriorityFieldRefInput<$PrismaModel>
   in?: $Enums.TaskPriority[] | Prisma.ListEnumTaskPriorityFieldRefInput<$PrismaModel>
@@ -1426,6 +1433,16 @@ export type EnumTaskPriorityWithAggregatesFilter<$PrismaModel = never> = {
   _count?: Prisma.NestedIntFilter<$PrismaModel>
   _min?: Prisma.NestedEnumTaskPriorityFilter<$PrismaModel>
   _max?: Prisma.NestedEnumTaskPriorityFilter<$PrismaModel>
+}
+
+export type EnumTaskSalesStageNullableWithAggregatesFilter<$PrismaModel = never> = {
+  equals?: $Enums.TaskSalesStage | Prisma.EnumTaskSalesStageFieldRefInput<$PrismaModel> | null
+  in?: $Enums.TaskSalesStage[] | Prisma.ListEnumTaskSalesStageFieldRefInput<$PrismaModel> | null
+  notIn?: $Enums.TaskSalesStage[] | Prisma.ListEnumTaskSalesStageFieldRefInput<$PrismaModel> | null
+  not?: Prisma.NestedEnumTaskSalesStageNullableWithAggregatesFilter<$PrismaModel> | $Enums.TaskSalesStage | null
+  _count?: Prisma.NestedIntNullableFilter<$PrismaModel>
+  _min?: Prisma.NestedEnumTaskSalesStageNullableFilter<$PrismaModel>
+  _max?: Prisma.NestedEnumTaskSalesStageNullableFilter<$PrismaModel>
 }
 
 export type EnumBankChargeRuleTriggerFilter<$PrismaModel = never> = {
@@ -3161,6 +3178,13 @@ export type NestedEnumTaskPriorityFilter<$PrismaModel = never> = {
   not?: Prisma.NestedEnumTaskPriorityFilter<$PrismaModel> | $Enums.TaskPriority
 }
 
+export type NestedEnumTaskSalesStageNullableFilter<$PrismaModel = never> = {
+  equals?: $Enums.TaskSalesStage | Prisma.EnumTaskSalesStageFieldRefInput<$PrismaModel> | null
+  in?: $Enums.TaskSalesStage[] | Prisma.ListEnumTaskSalesStageFieldRefInput<$PrismaModel> | null
+  notIn?: $Enums.TaskSalesStage[] | Prisma.ListEnumTaskSalesStageFieldRefInput<$PrismaModel> | null
+  not?: Prisma.NestedEnumTaskSalesStageNullableFilter<$PrismaModel> | $Enums.TaskSalesStage | null
+}
+
 export type NestedEnumTaskPriorityWithAggregatesFilter<$PrismaModel = never> = {
   equals?: $Enums.TaskPriority | Prisma.EnumTaskPriorityFieldRefInput<$PrismaModel>
   in?: $Enums.TaskPriority[] | Prisma.ListEnumTaskPriorityFieldRefInput<$PrismaModel>
@@ -3169,6 +3193,16 @@ export type NestedEnumTaskPriorityWithAggregatesFilter<$PrismaModel = never> = {
   _count?: Prisma.NestedIntFilter<$PrismaModel>
   _min?: Prisma.NestedEnumTaskPriorityFilter<$PrismaModel>
   _max?: Prisma.NestedEnumTaskPriorityFilter<$PrismaModel>
+}
+
+export type NestedEnumTaskSalesStageNullableWithAggregatesFilter<$PrismaModel = never> = {
+  equals?: $Enums.TaskSalesStage | Prisma.EnumTaskSalesStageFieldRefInput<$PrismaModel> | null
+  in?: $Enums.TaskSalesStage[] | Prisma.ListEnumTaskSalesStageFieldRefInput<$PrismaModel> | null
+  notIn?: $Enums.TaskSalesStage[] | Prisma.ListEnumTaskSalesStageFieldRefInput<$PrismaModel> | null
+  not?: Prisma.NestedEnumTaskSalesStageNullableWithAggregatesFilter<$PrismaModel> | $Enums.TaskSalesStage | null
+  _count?: Prisma.NestedIntNullableFilter<$PrismaModel>
+  _min?: Prisma.NestedEnumTaskSalesStageNullableFilter<$PrismaModel>
+  _max?: Prisma.NestedEnumTaskSalesStageNullableFilter<$PrismaModel>
 }
 
 export type NestedEnumBankChargeRuleTriggerFilter<$PrismaModel = never> = {

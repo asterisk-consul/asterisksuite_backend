@@ -55,6 +55,7 @@ model tasks {
   title             String                   @db.VarChar(200)
   description       String?                  @db.Text
   priority          TaskPriority             @default(NORMAL)
+  sales_stage       TaskSalesStage?
   assigned_to       String?                  @db.Uuid
   start_at          DateTime?                @db.Timestamp(6)
   due_at            DateTime?                @db.Timestamp(6)
@@ -89,6 +90,18 @@ model tasks {
   @@index([category_id, updated_at])
   @@index([deleted_at, updated_at])
   @@index([parent_task_id, deleted_at])
+  @@index([sales_stage, deleted_at, due_at])
+  @@schema("tenant")
+}
+
+enum TaskSalesStage {
+  NEW
+  CONTACT
+  PROPOSAL
+  NEGOTIATION
+  WON
+  LOST
+
   @@schema("tenant")
 }
 

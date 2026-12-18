@@ -39,6 +39,7 @@ const MESSAGES = {
   relation_removed: 'quitó el vínculo con una tarea',
   erp_link_added: 'vinculó un registro del ERP',
   erp_link_removed: 'quitó un vínculo con el ERP',
+  sales_stage_changed: 'cambió la etapa comercial',
   attachment_added: 'agregó un adjunto',
   attachment_removed: 'eliminó un adjunto',
   subtask_added: 'creó una subtarea',

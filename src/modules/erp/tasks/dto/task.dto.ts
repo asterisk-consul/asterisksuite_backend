@@ -1,4 +1,5 @@
 import { IntersectionType } from '@nestjs/mapped-types';
+import { TaskSalesStage } from '@/generated/prisma/enums';
 import { Type } from 'class-transformer';
 import { IsArray, ArrayMaxSize, ArrayMinSize, ArrayUnique, IsBoolean, IsDateString, IsEnum, IsIn, IsInt, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min, MinLength, ValidateNested } from 'class-validator';
 
@@ -121,6 +122,10 @@ export class UpdateTaskBoardDto {
 }
 
 export class CreateTaskDto {
+  @IsOptional()
+  @IsEnum(TaskSalesStage)
+  sales_stage?: TaskSalesStage;
+
   @IsOptional()
   @IsInt()
   @Min(0)
@@ -426,8 +431,8 @@ export class TaskRelationCandidatesQueryDto {
 }
 
 export class TaskErpLinkCandidatesQueryDto {
-  @IsIn(['SALES_ORDER', 'SALES_INVOICE', 'PAYMENT', 'CHECK'])
-  type!: 'SALES_ORDER' | 'SALES_INVOICE' | 'PAYMENT' | 'CHECK';
+  @IsIn(['SALES_QUOTE', 'SALES_ORDER', 'SALES_INVOICE', 'PAYMENT', 'CHECK'])
+  type!: 'SALES_QUOTE' | 'SALES_ORDER' | 'SALES_INVOICE' | 'PAYMENT' | 'CHECK';
 
   @IsOptional()
   @IsString()
@@ -436,8 +441,8 @@ export class TaskErpLinkCandidatesQueryDto {
 }
 
 export class CreateTaskErpLinkDto {
-  @IsIn(['SALES_ORDER', 'SALES_INVOICE', 'PAYMENT', 'CHECK'])
-  type!: 'SALES_ORDER' | 'SALES_INVOICE' | 'PAYMENT' | 'CHECK';
+  @IsIn(['SALES_QUOTE', 'SALES_ORDER', 'SALES_INVOICE', 'PAYMENT', 'CHECK'])
+  type!: 'SALES_QUOTE' | 'SALES_ORDER' | 'SALES_INVOICE' | 'PAYMENT' | 'CHECK';
 
   @IsUUID()
   record_id!: string;

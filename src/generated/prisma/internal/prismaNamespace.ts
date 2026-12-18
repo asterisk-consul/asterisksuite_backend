@@ -21505,6 +21505,7 @@ export const TasksScalarFieldEnum = {
   title: 'title',
   description: 'description',
   priority: 'priority',
+  sales_stage: 'sales_stage',
   assigned_to: 'assigned_to',
   start_at: 'start_at',
   due_at: 'due_at',
@@ -23713,6 +23714,20 @@ export type EnumTaskPriorityFieldRefInput<$PrismaModel> = FieldRefInputType<$Pri
  */
 export type ListEnumTaskPriorityFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'TaskPriority[]'>
     
+
+
+/**
+ * Reference to a field of type 'TaskSalesStage'
+ */
+export type EnumTaskSalesStageFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'TaskSalesStage'>
+
+
+
+/**
+ * Reference to a field of type 'TaskSalesStage[]'
+ */
+export type ListEnumTaskSalesStageFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'TaskSalesStage[]'>
+
 
 
 /**
