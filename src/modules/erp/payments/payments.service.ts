@@ -1,5 +1,5 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
-import { PrismaService } from '@/prisma/prisma.service';
+import { PrismaService, type PrismaTransactionClient } from '@/prisma/prisma.service';
 import { assertCreditorPaymentConfirmation, type Allocation } from '../creditors/creditor-calculation';
 import { CreatePaymentDto } from './dto/create-payment.dto';
 import { UpdatePaymentDto } from './dto/update-payment.dto';
@@ -43,19 +43,6 @@ export class PaymentsService {
 
   private getCompanyId(): string | undefined {
     return getCurrentCompanyId();
-  }
-
-  private async withCreditorReversalLock(link: { loan_id: string; purpose: string }, action: () => Promise<any>) {
-    // Serializa con confirmaciones y ajustes del préstamo. El flujo existente
-    // conserva la reversión de caja/banco y actualiza el estado del pago.
-    return this.prisma.$transaction(async tx => {
-      await tx.$queryRaw`SELECT id FROM tenant.creditor_loans WHERE id = ${link.loan_id}::uuid FOR UPDATE`;
-      if (link.purpose === 'DISBURSEMENT') {
-        const active = await tx.creditor_loan_payments.count({ where: { loan_id: link.loan_id, purpose: 'REPAYMENT', payment: { deleted_at: null, status: { in: ['CONFIRMED', 'PAID'] } } } });
-        if (active) throw new BadRequestException('Primero anulá las devoluciones del préstamo antes de revertir su ingreso');
-      }
-      return action();
-    }, { timeout: 30_000 });
   }
 
   private validatePaymentInstrument(
@@ -1213,6 +1200,9 @@ export class PaymentsService {
         await tx.$queryRaw`SELECT id FROM tenant.documents WHERE id = ${documentId}::uuid FOR UPDATE`;
       }
       const activeAdjustments = await getDocumentBalanceAdjustmentTotals(tx, documentIds);
+      const activeCredits = payment.type === 'COLLECTION'
+        ? await getSalesCreditNoteTotalsByInvoice(tx, documentIds)
+        : await getPurchaseCreditNoteTotalsByInvoice(tx, documentIds);
       if (applicationsByOperation.size) {
         const operations = await tx.commercial_operations.findMany({
           where: { id: { in: [...applicationsByOperation.keys()] }, payment_document_basis: { in: ['ORDER', 'BOTH'] } },
@@ -1247,13 +1237,11 @@ export class PaymentsService {
         });
         if (!doc) throw new NotFoundException(`Documento ${pd.document_id} no encontrado`);
         const amountInDocumentCurrency = this.paymentAmountInDocumentCurrency(pd.amount_applied.toNumber(), payment, doc);
-        const adjustment = activeAdjustments.get(doc.id) ?? 0;
-        if (adjustment > 0) {
-          const pending = Number((Number(doc.total) - Number(doc.paid_amount)
-            - (documentCredits.get(doc.id) ?? 0) - adjustment).toFixed(2));
-          if (pending <= 0 || amountInDocumentCurrency > pending) {
-            throw new BadRequestException(`El ajuste del comprobante #${doc.number} cambió su pendiente. Revisá el importe aplicado.`);
-          }
+        // Dos borradores distintos pueden haber validado el mismo pendiente antes del bloqueo.
+        const pending = Number((Number(doc.total) - Number(doc.paid_amount)
+          - (activeCredits.get(doc.id) ?? 0) - (activeAdjustments.get(doc.id) ?? 0)).toFixed(2));
+        if (pending <= 0 || amountInDocumentCurrency > pending) {
+          throw new BadRequestException(`Cambió el pendiente del comprobante #${doc.number}. Revisá el importe aplicado.`);
         }
         const documentExchangeRate = doc.exchange_rate == null ? null : Number(doc.exchange_rate);
         const convertedPaidIncrement = doc.currency_code?.toUpperCase() === 'ARS'
@@ -1458,140 +1446,122 @@ export class PaymentsService {
   // ═══════════════════════════════════════════
 
   async markAsPaid(id: string, userId: string) {
-    const payment = await this.findOne(id);
-    if (payment.source_document_id) {
-      throw new BadRequestException('El crédito de saldo inicial no es un pago con dinero y no se marca como pagado');
-    }
-    if (payment.status !== 'CONFIRMED') {
-      throw new BadRequestException('Solo se pueden marcar como pagados pagos confirmados');
-    }
-
-    const paid = await this.prisma.payments.update({
-      where: { id },
-      data: {
-        status: 'PAID',
-        payment_date: new Date(),
-        updated_at: new Date(),
-        updated_by: userId,
-      },
+    return this.prisma.$transaction(async tx => {
+      await tx.$queryRaw`SELECT id FROM tenant.payments WHERE id = ${id}::uuid FOR UPDATE`;
+      const payment = await tx.payments.findFirst({
+        where: { id, deleted_at: null }, select: { status: true, source_document_id: true },
+      });
+      if (!payment) throw new NotFoundException('Pago no encontrado');
+      if (payment.source_document_id) {
+        throw new BadRequestException('El crédito de saldo inicial no es un pago con dinero y no se marca como pagado');
+      }
+      if (payment.status !== 'CONFIRMED') {
+        throw new BadRequestException('Solo se pueden marcar como pagados pagos confirmados');
+      }
+      const now = new Date();
+      const paid = await tx.payments.update({
+        where: { id },
+        data: { status: 'PAID', payment_date: now, updated_at: now, updated_by: userId },
+      });
+      await tx.treasury_obligations.updateMany({
+        where: { payment_id: id, deleted_at: null },
+        data: { status: 'PAID', paid_at: now, updated_at: now, updated_by: userId },
+      });
+      return paid;
     });
-    await this.prisma.treasury_obligations.updateMany({
-      where: { payment_id: id, deleted_at: null },
-      data: { status: 'PAID', paid_at: new Date(), updated_at: new Date(), updated_by: userId },
-    });
-    return paid;
   }
 
   // ═══════════════════════════════════════════
   // REJECT (reverse side effects)
   // ═══════════════════════════════════════════
 
-  async reject(id: string, userId: string, creditorLockHeld = false): Promise<any> {
-    if (!creditorLockHeld) {
-      const link = await this.prisma.creditor_loan_payments.findUnique({ where: { payment_id: id } });
-      if (link) return this.withCreditorReversalLock(link, () => this.reject(id, userId, true));
-    }
-    const payment = await this.findOne(id);
-    if (payment.source_document_id) {
-      throw new BadRequestException('Este crédito se anula desde el saldo inicial de origen, después de desasociar sus aplicaciones');
-    }
-    if (payment.status !== 'CONFIRMED') {
-      throw new BadRequestException('Solo se pueden rechazar pagos confirmados');
-    }
-
-    const sourceCompanyId = this.getCompanyId();
-    if (sourceCompanyId) await this.intercompanyTreasury.validateCanReverseUsage(sourceCompanyId, 'payment', payment.id, undefined, true);
-    await this.removePaymentBankCashMovements(payment, userId, true);
-    if (sourceCompanyId) await this.intercompanyTreasury.reverseUsage(sourceCompanyId, 'payment', payment.id, userId, undefined, true);
-    await this.reverseSideEffects(payment, userId);
-    await this.prisma.treasury_obligations.updateMany({
-      where: { payment_id: id, deleted_at: null },
-      data: { payment_id: null, status: 'READY', paid_at: null, updated_at: new Date(), updated_by: userId },
-    });
-
-    const rejected = await this.prisma.payments.update({
-      where: { id },
-      data: {
-        status: 'REVERSED',
-        updated_at: new Date(),
-        updated_by: userId,
-      },
-    });
-    await this.prisma.checks.updateMany({
-      where: { payment_id: id, deleted_at: null },
-      data: { payment_id: null, updated_at: new Date(), updated_by: userId },
-    });
-    if (payment.withholding_remittance_id) await this.prisma.withholding_remittances.updateMany({ where: { id: payment.withholding_remittance_id, status: 'PAID' }, data: { status: 'REGISTERED', paid_at: null, updated_by: userId } })
-    await this.refreshPaymentOperations(id);
-    return rejected;
+  async reject(id: string, userId: string) {
+    return this.reversePayment(id, userId, 'REVERSED', 'RETURN_TO_PORTFOLIO');
   }
 
-  // ═══════════════════════════════════════════
-  // REVERSE (cancel confirmed payment)
-  // ═══════════════════════════════════════════
+  async reverse(id: string, userId: string, checkAction: 'RETURN_TO_PORTFOLIO' | 'CANCEL' = 'RETURN_TO_PORTFOLIO') {
+    return this.reversePayment(id, userId, 'CANCELLED', checkAction);
+  }
 
-  async reverse(id: string, userId: string, checkAction: 'RETURN_TO_PORTFOLIO' | 'CANCEL' = 'RETURN_TO_PORTFOLIO', creditorLockHeld = false): Promise<any> {
-    if (!creditorLockHeld) {
-      const link = await this.prisma.creditor_loan_payments.findUnique({ where: { payment_id: id } });
-      if (link) return this.withCreditorReversalLock(link, () => this.reverse(id, userId, checkAction, true));
-    }
-    const payment = await this.findOne(id);
-    if (payment.source_document_id) {
-      throw new BadRequestException('Este crédito proviene de un saldo inicial. Para anularlo, anulá el saldo inicial después de desasociar sus aplicaciones.');
-    }
-    if (payment.status === 'DRAFT') {
-      throw new BadRequestException('No se puede anular un pago en borrador. Use eliminar.');
-    }
-    if (payment.status === 'CANCELLED') {
-      throw new BadRequestException('El pago ya está anulado');
-    }
-
-    const cardTransactions = payment.credit_card_transactions ?? [];
-    for (const transaction of cardTransactions) {
-      if (transaction.clearing_status === 'CLEARED') {
-        throw new BadRequestException(
-          'La operación de tarjeta ya impactó en banco y debe revertirse primero desde su liquidación',
-        );
-      }
-      await this.creditCardsService.assertPurchaseCanBeReversed(transaction.id);
-    }
-
+  private async reversePayment(
+    id: string, userId: string, status: 'CANCELLED' | 'REVERSED', checkAction: 'RETURN_TO_PORTFOLIO' | 'CANCEL',
+  ) {
     const sourceCompanyId = this.getCompanyId();
-    if (sourceCompanyId) await this.intercompanyTreasury.validateCanReverseUsage(sourceCompanyId, 'payment', payment.id, undefined, true);
-    await this.removePaymentBankCashMovements(payment, userId, true);
-    if (sourceCompanyId) await this.intercompanyTreasury.reverseUsage(sourceCompanyId, 'payment', payment.id, userId, undefined, true);
-    await this.reverseSideEffects(payment, userId, checkAction);
-    await this.prisma.treasury_obligations.updateMany({
-      where: { payment_id: id, deleted_at: null },
-      data: { payment_id: null, status: 'READY', paid_at: null, updated_at: new Date(), updated_by: userId },
-    });
-    for (const transaction of cardTransactions) {
-      await this.prisma.credit_card_installments.updateMany({
-        where: { transaction_id: transaction.id, deleted_at: null },
-        data: { deleted_at: new Date(), deleted_by: userId, updated_at: new Date(), updated_by: userId },
+    return this.prisma.$transaction(async tx => {
+      await tx.$queryRaw`SELECT id FROM tenant.payments WHERE id = ${id}::uuid FOR UPDATE`;
+      const payment = await tx.payments.findFirst({
+        where: { id, deleted_at: null },
+        include: {
+          creditor_loan_payment: { select: { loan_id: true, purpose: true } },
+          tenders: { where: { deleted_at: null }, select: { method: true } },
+          credit_card_transactions: { where: { deleted_at: null }, select: { id: true, clearing_status: true } },
+        },
       });
-      await this.creditCardsService.removePurchaseFromStatements(transaction.id, userId);
-      await this.prisma.credit_card_transactions.update({
-        where: { id: transaction.id },
-        data: { clearing_status: 'FAILED', updated_by: userId },
-      });
-    }
+      if (!payment) throw new NotFoundException('Pago no encontrado');
+      if (payment.source_document_id) {
+        throw new BadRequestException('Este crédito se anula desde el saldo inicial de origen, después de desasociar sus aplicaciones');
+      }
+      if (status === 'REVERSED' && payment.status !== 'CONFIRMED') {
+        throw new BadRequestException('Solo se pueden rechazar pagos confirmados');
+      }
+      if (payment.status !== 'CONFIRMED' && payment.status !== 'PAID') {
+        throw new BadRequestException('Solo se pueden anular pagos confirmados o pagados');
+      }
+      const link = payment.creditor_loan_payment;
+      if (link) {
+        await tx.$queryRaw`SELECT id FROM tenant.creditor_loans WHERE id = ${link.loan_id}::uuid FOR UPDATE`;
+        if (link.purpose === 'DISBURSEMENT') {
+          const active = await tx.creditor_loan_payments.count({
+            where: { loan_id: link.loan_id, purpose: 'REPAYMENT', payment: { deleted_at: null, status: { in: ['CONFIRMED', 'PAID'] } } },
+          });
+          if (active) throw new BadRequestException('Primero anulá las devoluciones del préstamo antes de revertir su ingreso');
+        }
+      }
 
-    const reversed = await this.prisma.payments.update({
-      where: { id },
-      data: {
-        status: 'CANCELLED',
-        updated_at: new Date(),
-        updated_by: userId,
-      },
-    });
-    await this.prisma.checks.updateMany({
-      where: { payment_id: id, deleted_at: null },
-      data: { payment_id: null, updated_at: new Date(), updated_by: userId },
-    });
-    if (payment.withholding_remittance_id) await this.prisma.withholding_remittances.updateMany({ where: { id: payment.withholding_remittance_id, status: 'PAID' }, data: { status: 'REGISTERED', paid_at: null, updated_by: userId } })
-    await this.refreshPaymentOperations(id);
-    return reversed;
+      const cardTransactions = status === 'CANCELLED' ? payment.credit_card_transactions : [];
+      for (const transaction of cardTransactions) {
+        if (transaction.clearing_status === 'CLEARED') {
+          throw new BadRequestException('La operación de tarjeta ya impactó en banco y debe revertirse primero desde su liquidación');
+        }
+        await this.creditCardsService.assertPurchaseCanBeReversed(transaction.id, tx);
+      }
+      if (sourceCompanyId) await this.intercompanyTreasury.validateCanReverseUsage(sourceCompanyId, 'payment', id, undefined, true);
+      if (payment.party_id) {
+        await tx.$queryRaw`SELECT id FROM tenant.current_accounts WHERE party_id = ${payment.party_id}::uuid FOR UPDATE`;
+      }
+      const reversed = await tx.payments.update({
+        where: { id }, data: { status, updated_at: new Date(), updated_by: userId },
+      });
+      await this.reverseSideEffects(tx, payment, userId, checkAction);
+      await tx.treasury_obligations.updateMany({
+        where: { payment_id: id, deleted_at: null },
+        data: { payment_id: null, status: 'READY', paid_at: null, updated_at: new Date(), updated_by: userId },
+      });
+      for (const transaction of cardTransactions) {
+        await tx.credit_card_installments.updateMany({
+          where: { transaction_id: transaction.id, deleted_at: null },
+          data: { deleted_at: new Date(), deleted_by: userId, updated_at: new Date(), updated_by: userId },
+        });
+        await this.creditCardsService.removePurchaseFromStatements(transaction.id, userId, tx);
+        await tx.credit_card_transactions.update({
+          where: { id: transaction.id },
+          data: { clearing_status: 'FAILED', updated_by: userId },
+        });
+      }
+      await tx.checks.updateMany({
+        where: { payment_id: id, deleted_at: null },
+        data: { payment_id: null, updated_at: new Date(), updated_by: userId },
+      });
+      if (payment.withholding_remittance_id) {
+        await tx.withholding_remittances.updateMany({
+          where: { id: payment.withholding_remittance_id, status: 'PAID' },
+          data: { status: 'REGISTERED', paid_at: null, updated_by: userId },
+        });
+      }
+      await this.refreshPaymentOperations(id, tx);
+      if (sourceCompanyId) await this.intercompanyTreasury.reverseUsage(sourceCompanyId, 'payment', id, userId, undefined, true);
+      return reversed;
+    }, { timeout: 30_000, maxWait: 10_000 });
   }
 
   async reopenAsDraft(id: string, userId: string) {
@@ -1647,7 +1617,7 @@ export class PaymentsService {
         );
       }
 
-      const documentIds = [...new Set(payment.documents.map((document) => document.document_id))].sort();
+      const documentIds = [...new Set<string>(payment.documents.map((document) => document.document_id))].sort();
       for (const documentId of documentIds) {
         await tx.$queryRaw`SELECT id FROM tenant.documents WHERE id = ${documentId}::uuid FOR UPDATE`;
       }
@@ -1709,70 +1679,11 @@ export class PaymentsService {
         data: { status: 'CALCULATED', updated_at: now, updated_by: userId },
       });
 
-      // Reconstruye el saldo por las aplicaciones que siguen confirmadas o pagadas.
-      // La reversión queda como historial y no vuelve a descontarse al abrir el borrador.
       for (const documentId of documentIds) {
-        const document = await tx.documents.findFirst({
-          where: { id: documentId, deleted_at: null },
-          select: { id: true, currency_code: true, exchange_rate: true },
-        });
-        if (!document) {
-          throw new BadRequestException('No se puede recuperar el pago porque uno de sus comprobantes fue eliminado');
-        }
-
-        let paidAmount = 0;
-        let cursorId: string | undefined;
-        const batchSize = 250;
-        while (true) {
-          const allocations = await tx.payment_documents.findMany({
-            where: {
-              document_id: documentId,
-              deleted_at: null,
-              payment_id: { not: id },
-              payment: {
-                is: { deleted_at: null, status: { in: ['CONFIRMED', 'PAID'] } },
-              },
-            },
-            orderBy: { id: 'asc' },
-            take: batchSize,
-            ...(cursorId ? { cursor: { id: cursorId }, skip: 1 } : {}),
-            select: {
-              id: true,
-              amount_applied: true,
-              payment: { select: { currency_code: true, exchange_rate: true } },
-            },
-          });
-          for (const allocation of allocations) {
-            paidAmount += this.paymentAmountInDocumentCurrency(
-              allocation.amount_applied.toNumber(),
-              allocation.payment,
-              document,
-            );
-          }
-          if (allocations.length < batchSize) break;
-          cursorId = allocations[allocations.length - 1].id;
-        }
-
-        paidAmount = Number(paidAmount.toFixed(2));
-        const documentExchangeRate = document.exchange_rate == null ? null : Number(document.exchange_rate);
-        const convertedPaidAmount = document.currency_code?.toUpperCase() === 'ARS'
-          ? paidAmount
-          : documentExchangeRate && documentExchangeRate > 0
-            ? Number((paidAmount * documentExchangeRate).toFixed(2))
-            : null;
-        await tx.documents.update({
-          where: { id: documentId },
-          data: {
-            paid_amount: paidAmount,
-            converted_paid_amount: convertedPaidAmount,
-            updated_at: now,
-            updated_by: userId,
-          },
-        });
+        await this.rebuildDocumentPaidAmount(tx, documentId, userId);
       }
-    });
-
-    await this.refreshPaymentOperations(id);
+      await this.refreshPaymentOperations(id, tx);
+    }, { timeout: 30_000 });
     return this.findOne(id);
   }
 
@@ -3324,8 +3235,8 @@ export class PaymentsService {
     }
   }
 
-  private async refreshPaymentOperations(paymentId: string) {
-    const links = await this.prisma.payment_documents.findMany({
+  private async refreshPaymentOperations(paymentId: string, tx?: PrismaTransactionClient) {
+    const links = await (tx ?? this.prisma).payment_documents.findMany({
       where: { payment_id: paymentId, deleted_at: null },
       select: { document: { select: { commercial_operation_id: true } } },
     });
@@ -3333,7 +3244,8 @@ export class PaymentsService {
       ...new Set(links.map((link) => link.document.commercial_operation_id).filter(Boolean)),
     ] as string[];
     for (const operationId of operationIds) {
-      await this.commercialFlow.refresh(operationId);
+      if (tx) await this.commercialFlow.refresh(operationId, tx);
+      else await this.commercialFlow.refresh(operationId);
     }
   }
 
@@ -3834,189 +3746,315 @@ export class PaymentsService {
     });
   }
 
-  private async removePaymentBankCashMovements(payment: any, userId: string, validateOnly = false) {
-    const prisma = this.prisma;
-    await prisma.$transaction(async (tx: any) => {
-      const cashMovements = await tx.cash_box_movements.findMany({
-        where: {
-          OR: [
-            { payment_id: payment.id, reference_type: { in: ['payment', 'payment_financial_adjustment'] } },
-            { reference_type: { in: ['payment', 'payment_financial_adjustment'] }, reference_id: payment.id },
-          ],
-          deleted_at: null,
-        },
-        orderBy: [{ cash_box_id: 'asc' }, { currency_code: 'asc' }, { created_at: 'asc' }],
-      });
-      const bankOperations = await tx.bank_operations.findMany({
-        where: { source_type: 'payment', source_id: payment.id, deleted_at: null },
-        select: { id: true },
-      });
-      const operationIds = bankOperations.map((operation: any) => operation.id);
-      const operationMovements = operationIds.length
-        ? await tx.bank_account_movements.findMany({
-            where: { bank_operation_id: { in: operationIds }, deleted_at: null },
-            select: { id: true, bank_account_id: true, amount: true },
-          })
-        : [];
-      const operationMovementIds = new Set(operationMovements.map((movement: any) => movement.id));
-      const linkedBankMovements = await tx.bank_account_movements.findMany({
-        where: {
-          OR: [
-            { payment_id: payment.id, reference_type: { in: ['payment', 'payment_financial_adjustment', 'payment_bank_charge'] } },
-            { reference_type: { in: ['payment', 'payment_financial_adjustment'] }, reference_id: payment.id },
-          ],
-          deleted_at: null,
-        },
-        select: { id: true, bank_account_id: true, bank_operation_id: true, amount: true },
-      });
-      const standaloneBankMovements = linkedBankMovements.filter((movement: any) => !operationMovementIds.has(movement.id));
+  private async removePaymentBankCashMovements(tx: PrismaTransactionClient, payment: any, userId: string) {
+    const cashMovements = await tx.cash_box_movements.findMany({
+      where: {
+        OR: [
+          { payment_id: payment.id, reference_type: { in: ['payment', 'payment_financial_adjustment'] } },
+          { reference_type: { in: ['payment', 'payment_financial_adjustment'] }, reference_id: payment.id },
+        ],
+        deleted_at: null,
+      },
+      orderBy: [{ cash_box_id: 'asc' }, { currency_code: 'asc' }, { created_at: 'asc' }],
+    });
+    const bankOperations = await tx.bank_operations.findMany({
+      where: { source_type: 'payment', source_id: payment.id, deleted_at: null },
+      select: { id: true },
+    });
+    const operationIds = bankOperations.map((operation: any) => operation.id);
+    const operationMovements = operationIds.length
+      ? await tx.bank_account_movements.findMany({
+          where: { bank_operation_id: { in: operationIds }, deleted_at: null },
+          select: { id: true, bank_account_id: true, amount: true },
+        })
+      : [];
+    const operationMovementIds = new Set(operationMovements.map((movement: any) => movement.id));
+    const linkedBankMovements = await tx.bank_account_movements.findMany({
+      where: {
+        OR: [
+          { payment_id: payment.id, reference_type: { in: ['payment', 'payment_financial_adjustment', 'payment_bank_charge'] } },
+          { reference_type: { in: ['payment', 'payment_financial_adjustment'] }, reference_id: payment.id },
+        ],
+        deleted_at: null,
+      },
+      select: { id: true, bank_account_id: true, bank_operation_id: true, amount: true },
+    });
+    const standaloneBankMovements = linkedBankMovements.filter((movement: any) => !operationMovementIds.has(movement.id));
 
-      const cashBoxIds = [...new Set<string>(cashMovements.map((movement: any) => movement.cash_box_id))].sort();
-      const bankAccountIds = [...new Set<string>([...operationMovements, ...standaloneBankMovements].map((movement: any) => movement.bank_account_id))].sort();
-      for (const id of cashBoxIds) await tx.$queryRaw`SELECT id FROM tenant.cash_boxes WHERE id = ${id}::uuid FOR UPDATE`;
-      for (const id of bankAccountIds) await tx.$queryRaw`SELECT id FROM tenant.bank_accounts WHERE id = ${id}::uuid FOR UPDATE`;
-      for (const movement of cashMovements) {
-        await tx.$queryRaw`SELECT id FROM tenant.cash_box_balances WHERE cash_box_id = ${movement.cash_box_id}::uuid AND currency_code = ${movement.currency_code} FOR UPDATE`;
-      }
+    const cashBoxIds = [...new Set<string>(cashMovements.map((movement: any) => movement.cash_box_id))].sort();
+    const bankAccountIds = [...new Set<string>([...operationMovements, ...standaloneBankMovements].map((movement: any) => movement.bank_account_id))].sort();
+    for (const id of cashBoxIds) await tx.$queryRaw`SELECT id FROM tenant.cash_boxes WHERE id = ${id}::uuid FOR UPDATE`;
+    for (const id of bankAccountIds) await tx.$queryRaw`SELECT id FROM tenant.bank_accounts WHERE id = ${id}::uuid FOR UPDATE`;
+    for (const movement of cashMovements) {
+      await tx.$queryRaw`SELECT id FROM tenant.cash_box_balances WHERE cash_box_id = ${movement.cash_box_id}::uuid AND currency_code = ${movement.currency_code} FOR UPDATE`;
+    }
 
-      const bankDeltaByAccount = new Map<string, number>();
-      for (const movement of [...operationMovements, ...standaloneBankMovements]) {
-        bankDeltaByAccount.set(movement.bank_account_id, (bankDeltaByAccount.get(movement.bank_account_id) ?? 0) + Number(movement.amount));
+    const bankDeltaByAccount = new Map<string, number>();
+    for (const movement of [...operationMovements, ...standaloneBankMovements]) {
+      bankDeltaByAccount.set(movement.bank_account_id, (bankDeltaByAccount.get(movement.bank_account_id) ?? 0) + Number(movement.amount));
+    }
+    for (const [accountId, delta] of bankDeltaByAccount) {
+      if (delta <= 0) continue;
+      const account = await tx.bank_accounts.findUnique({ where: { id: accountId }, select: { balance: true } });
+      if (!account || Number(account.balance) - delta < -0.01) {
+        throw new BadRequestException('No se puede anular el pago: el saldo bancario ya no alcanza para retirar el cobro registrado.');
       }
-      for (const [accountId, delta] of bankDeltaByAccount) {
-        if (delta <= 0) continue;
-        const account = await tx.bank_accounts.findUnique({ where: { id: accountId }, select: { balance: true } });
-        if (!account || Number(account.balance) - delta < -0.01) {
-          throw new BadRequestException('No se puede anular el pago: el saldo bancario ya no alcanza para retirar el cobro registrado.');
-        }
+    }
+    const cashDeltaByBalance = new Map<string, { cashBoxId: string; currencyCode: string; delta: number }>();
+    for (const movement of cashMovements) {
+      const key = `${movement.cash_box_id}:${movement.currency_code}`;
+      const current = cashDeltaByBalance.get(key) ?? { cashBoxId: movement.cash_box_id, currencyCode: movement.currency_code, delta: 0 };
+      current.delta += Number(movement.balance_after) - Number(movement.balance_before);
+      cashDeltaByBalance.set(key, current);
+    }
+    for (const item of cashDeltaByBalance.values()) {
+      if (item.delta <= 0) continue;
+      const balance = await tx.cash_box_balances.findUnique({
+        where: { cash_box_id_currency_code: { cash_box_id: item.cashBoxId, currency_code: item.currencyCode } },
+        select: { balance: true },
+      });
+      if (Number(balance?.balance ?? 0) - item.delta < -0.01) {
+        throw new BadRequestException('No se puede anular el cobro: el saldo de caja ya no alcanza para retirar el importe registrado.');
       }
-      const cashDeltaByBalance = new Map<string, { cashBoxId: string; currencyCode: string; delta: number }>();
-      for (const movement of cashMovements) {
-        const key = `${movement.cash_box_id}:${movement.currency_code}`;
-        const current = cashDeltaByBalance.get(key) ?? { cashBoxId: movement.cash_box_id, currencyCode: movement.currency_code, delta: 0 };
-        current.delta += Number(movement.balance_after) - Number(movement.balance_before);
-        cashDeltaByBalance.set(key, current);
-      }
-      for (const item of cashDeltaByBalance.values()) {
-        if (item.delta <= 0) continue;
-        const balance = await tx.cash_box_balances.findUnique({
-          where: { cash_box_id_currency_code: { cash_box_id: item.cashBoxId, currency_code: item.currencyCode } },
-          select: { balance: true },
+    }
+
+    for (const operation of bankOperations) await this.bankMovements.cancelOperation(operation.id, userId, tx);
+    for (const movement of standaloneBankMovements) await this.bankMovements.cancelMovement(movement.id, userId, tx);
+
+    if (cashMovements.length) {
+      const now = new Date();
+      await tx.cash_box_movements.updateMany({
+        where: { id: { in: cashMovements.map((movement: any) => movement.id) }, deleted_at: null },
+        data: { deleted_at: now, deleted_by: userId, updated_at: now, updated_by: userId },
+      });
+      for (const cashBoxId of cashBoxIds) await this.cashBoxes.recalculate(cashBoxId, tx);
+      const sessionIds = [...new Set<string>(cashMovements.map((movement: any) => movement.session_id).filter(Boolean))];
+      for (const sessionId of sessionIds) {
+        const sessionMovements = await tx.cash_box_movements.findMany({
+          where: { session_id: sessionId, deleted_at: null },
+          select: { balance_before: true, balance_after: true },
         });
-        if (Number(balance?.balance ?? 0) - item.delta < -0.01) {
-          throw new BadRequestException('No se puede anular el cobro: el saldo de caja ya no alcanza para retirar el importe registrado.');
-        }
-      }
-
-      if (validateOnly) return;
-
-      for (const operation of bankOperations) await this.bankMovements.cancelOperation(operation.id, userId, tx);
-      for (const movement of standaloneBankMovements) await this.bankMovements.cancelMovement(movement.id, userId, tx);
-
-      if (cashMovements.length) {
-        const now = new Date();
-        await tx.cash_box_movements.updateMany({
-          where: { id: { in: cashMovements.map((movement: any) => movement.id) }, deleted_at: null },
-          data: { deleted_at: now, deleted_by: userId, updated_at: now, updated_by: userId },
+        const totals = sessionMovements.reduce((result: { income: number; expenses: number }, movement: any) => {
+          const delta = Number(movement.balance_after) - Number(movement.balance_before);
+          if (delta >= 0) result.income += delta;
+          else result.expenses += Math.abs(delta);
+          return result;
+        }, { income: 0, expenses: 0 });
+        await tx.cash_box_sessions.update({
+          where: { id: sessionId },
+          data: {
+            total_income: totals.income,
+            total_expenses: totals.expenses,
+            movement_count: sessionMovements.length,
+            updated_at: now,
+            updated_by: userId,
+          },
         });
-        for (const cashBoxId of cashBoxIds) await this.cashBoxes.recalculate(cashBoxId, tx);
-        const sessionIds = [...new Set<string>(cashMovements.map((movement: any) => movement.session_id).filter(Boolean))];
-        for (const sessionId of sessionIds) {
-          const sessionMovements = await tx.cash_box_movements.findMany({
-            where: { session_id: sessionId, deleted_at: null },
-            select: { balance_before: true, balance_after: true },
-          });
-          const totals = sessionMovements.reduce((result: { income: number; expenses: number }, movement: any) => {
-            const delta = Number(movement.balance_after) - Number(movement.balance_before);
-            if (delta >= 0) result.income += delta;
-            else result.expenses += Math.abs(delta);
-            return result;
-          }, { income: 0, expenses: 0 });
-          await tx.cash_box_sessions.update({
-            where: { id: sessionId },
-            data: {
-              total_income: totals.income,
-              total_expenses: totals.expenses,
-              movement_count: sessionMovements.length,
-              updated_at: now,
-              updated_by: userId,
-            },
-          });
-        }
       }
+    }
+  }
+
+  // El llamador bloquea el documento y cambia primero el estado o elimina el vínculo
+  // en la misma transacción. El importe acumulado anterior puede estar desactualizado.
+  private async inspectHistoricalPayment(tx: PrismaTransactionClient, id: string, userId: string) {
+    const doc = await tx.documents.findFirst({
+      where: { id, deleted_at: null },
+      select: { id: true, number: true, status: true, total: true, currency_code: true, exchange_rate: true, party_id: true,
+        document_types: { select: { code: true, category: true } }, business_parties: { select: { name: true } } },
+    });
+    if (!doc) throw new BadRequestException('Comprobante no disponible para regularización');
+    const cancelled = await tx.payment_documents.findMany({
+      where: { document_id: id, deleted_at: null, payment: { deleted_at: null, status: { in: ['CANCELLED', 'REVERSED'] } } },
+      select: { amount_applied: true, payment: { select: { number: true, currency_code: true, exchange_rate: true, party_id: true } } },
+    });
+    const result = await this.rebuildDocumentPaidAmount(tx, id, userId, true);
+    if (!result) throw new BadRequestException('No se pudo calcular el comprobante');
+    let cancelledAmount = 0;
+    for (const link of cancelled) {
+      const currency = doc.currency_code ?? link.payment.currency_code;
+      if (link.payment.party_id !== doc.party_id ||
+        (currency !== link.payment.currency_code && !this.paymentExchangeRate(link.payment, doc))) {
+        throw new BadRequestException('Revisar tercero o cotización del pago anulado');
+      }
+      cancelledAmount += this.paymentAmountInDocumentCurrency(Number(link.amount_applied), link.payment, doc);
+    }
+    const difference = Number((result.actual - result.calculated).toFixed(2));
+    return {
+      id, number: doc.number, type: doc.document_types.code, party: doc.business_parties?.name ?? '',
+      currency: doc.currency_code, total: Number(doc.total), actual: result.actual, calculated: result.calculated,
+      difference, cancelledPayments: cancelled.map(link => link.payment.number),
+      error: doc.status !== 2 || !['INVOICE', 'OPENING_BALANCE'].includes(doc.document_types.category ?? '')
+        ? `Estado ${doc.status} o categoría ${doc.document_types.category ?? 'sin definir'} requiere revisión`
+        : difference === 0 ? 'El importe pagado ya coincide con las aplicaciones vigentes' : undefined,
+      eligible: doc.status === 2 && ['INVOICE', 'OPENING_BALANCE'].includes(doc.document_types.category ?? '') &&
+        cancelled.length > 0 && difference > 0 && Math.abs(difference - cancelledAmount) < 0.005,
+    };
+  }
+
+  async previewHistoricalPayments(cursor?: string) {
+    const tx = this.prisma;
+    const docs = await tx.documents.findMany({
+      where: { deleted_at: null, ...(cursor ? { id: { gt: cursor } } : {}),
+        payment_documents: { some: { deleted_at: null, payment: { deleted_at: null, status: { in: ['CANCELLED', 'REVERSED'] } } } } },
+      select: { id: true }, orderBy: { id: 'asc' }, take: 51,
+    });
+    const items: Array<Awaited<ReturnType<PaymentsService['inspectHistoricalPayment']>> | { id: string; eligible: false; error: string }> = [];
+    let manualReview = 0;
+    for (const doc of docs.slice(0, 50)) {
+      try {
+        const row = await this.inspectHistoricalPayment(tx, doc.id, '');
+        if (row.eligible && row.difference !== 0) items.push(row);
+        else if (row.difference !== 0) manualReview++;
+      } catch (error) {
+        if (!(error instanceof BadRequestException)) throw error;
+        manualReview++;
+      }
+    }
+    const diagnostics = !docs.length && !cursor ? {
+      cancelledPayments: await tx.payments.count({ where: { deleted_at: null, status: { in: ['CANCELLED', 'REVERSED'] } } }),
+      activeLinks: await tx.payment_documents.count({ where: {
+        deleted_at: null, payment: { deleted_at: null, status: { in: ['CANCELLED', 'REVERSED'] } },
+      } }),
+    } : null;
+    return { items, manualReview, nextCursor: docs.length > 50 ? docs[49].id : null, diagnostics };
+  }
+
+  async repairHistoricalPayments(ids: string[], userId: string) {
+    if (!Array.isArray(ids) || !ids.length || ids.length > 50 ||
+      ids.some(id => typeof id !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id))) {
+      throw new BadRequestException('Seleccioná entre 1 y 50 comprobantes válidos');
+    }
+    return this.prisma.$transaction(async tx => {
+      let corrected = 0;
+      for (const id of [...new Set(ids)].sort()) {
+        await tx.$queryRaw`SELECT id FROM tenant.documents WHERE id = ${id}::uuid FOR UPDATE`;
+        const row = await this.inspectHistoricalPayment(tx, id, userId);
+        if (row.difference === 0) continue;
+        if (!row.eligible) throw new BadRequestException(`El comprobante #${row.number} requiere revisión manual`);
+        await this.rebuildDocumentPaidAmount(tx, id, userId);
+        await tx.audit_logs.create({ data: {
+          table_name: 'documents', record_id: id, action: 'UPDATE', changed_by: userId,
+          request_id: 'historical-payment-repair',
+          old_data: { paid_amount: row.actual },
+          new_data: { paid_amount: row.calculated, reason: 'Regularización de pagos anulados', payments: row.cancelledPayments },
+        } });
+        corrected++;
+      }
+      return { corrected };
     }, { timeout: 30_000, maxWait: 10_000 });
   }
 
+  private async rebuildDocumentPaidAmount(tx: PrismaTransactionClient, documentId: string, userId: string, preview = false) {
+    const doc = await tx.documents.findFirst({
+      where: { id: documentId, deleted_at: null },
+      select: { currency_code: true, exchange_rate: true, converted_paid_amount: true, paid_amount: true },
+    });
+    if (!doc) throw new BadRequestException('No se puede recalcular un comprobante eliminado');
+
+    let paid = 0;
+    const add = (amount: number, source: { currency_code: string; exchange_rate: unknown }) => {
+      const from = source.currency_code.toUpperCase();
+      const to = doc.currency_code?.toUpperCase() ?? from;
+      if (from !== to && (!['ARS', 'USD'].includes(from) || !['ARS', 'USD'].includes(to)
+        || !this.paymentExchangeRate(source, doc))) {
+        throw new BadRequestException('Falta una cotización válida para reconstruir las imputaciones del comprobante');
+      }
+      paid += this.paymentAmountInDocumentCurrency(amount, source, doc);
+    };
+
+    const take = 250;
+    let after: string | undefined;
+    while (true) {
+      const links = await tx.payment_documents.findMany({
+        where: {
+          document_id: documentId, deleted_at: null, ...(after && { id: { gt: after } }),
+          payment: { deleted_at: null, status: { in: ['CONFIRMED', 'PAID'] } },
+        },
+        orderBy: { id: 'asc' }, take,
+        select: { id: true, amount_applied: true, payment: { select: { currency_code: true, exchange_rate: true } } },
+      });
+      for (const link of links) add(Number(link.amount_applied), link.payment);
+      if (links.length < take) break;
+      after = links[links.length - 1].id;
+    }
+
+    // Las retenciones de pagos con documentos ya forman parte del importe bruto.
+    // Sólo sumar las independientes y las imputadas desde pagos sin documentos.
+    after = undefined;
+    while (true) {
+      const allocations = await tx.withholding_allocations.findMany({
+        where: {
+          document_id: documentId, ...(after && { id: { gt: after } }),
+          withholding: {
+            deleted_at: null, status: { in: ['APPLIED', 'CERTIFIED'] },
+            OR: [
+              { payment_id: null },
+              { payment: { deleted_at: null, status: { in: ['CONFIRMED', 'PAID'] }, documents: { none: { deleted_at: null } } } },
+            ],
+          },
+        },
+        orderBy: { id: 'asc' }, take,
+        select: { id: true, allocated_amount: true, withholding: { select: { currency_code: true, exchange_rate: true } } },
+      });
+      for (const row of allocations) add(Number(row.allocated_amount), row.withholding);
+      if (allocations.length < take) break;
+      after = allocations[allocations.length - 1].id;
+    }
+
+    const paidAmount = Number(paid.toFixed(2));
+    if (preview) return { actual: Number(doc.paid_amount), calculated: paidAmount };
+    const rate = doc.currency_code?.toUpperCase() === 'ARS' ? 1 : Number(doc.exchange_rate);
+    await tx.documents.update({
+      where: { id: documentId },
+      data: {
+        paid_amount: paidAmount,
+        converted_paid_amount: doc.converted_paid_amount == null || rate <= 0
+          ? null : Number((paidAmount * rate).toFixed(2)),
+        updated_at: new Date(), updated_by: userId,
+      },
+    });
+  }
+
   private async reverseSideEffects(
+    tx: PrismaTransactionClient,
     payment: any,
     userId: string,
     checkAction: 'RETURN_TO_PORTFOLIO' | 'CANCEL' = 'RETURN_TO_PORTFOLIO',
   ) {
     // Retirar los movimientos originales de caja/banco y reconstruir sus saldos.
     // Los cheques conservan su flujo propio y se procesan más abajo.
-    await this.removePaymentBankCashMovements(payment, userId);
+    await this.removePaymentBankCashMovements(tx, payment, userId);
 
     // Anular retenciones asociadas
-    await this.prisma.withholdings.updateMany({
+    await tx.withholdings.updateMany({
       where: { payment_id: payment.id, deleted_at: null },
       data: { status: 'CANCELLED', updated_at: new Date(), updated_by: userId },
     });
 
-    // Revert only applications that still belong to this payment.
-    const paymentDocs = await this.prisma.payment_documents.findMany({
+    const paymentDocs = await tx.payment_documents.findMany({
       where: { payment_id: payment.id, deleted_at: null },
-      orderBy: { created_at: 'asc' },
+      select: { document_id: true },
     });
-
-    for (const pd of paymentDocs) {
-      const document = await this.prisma.documents.findUnique({
-        where: { id: pd.document_id },
-        select: {
-          id: true,
-          currency_code: true,
-          exchange_rate: true,
-          paid_amount: true,
-          converted_paid_amount: true,
-        },
-      });
-      if (!document) continue;
-      const amountInDocumentCurrency = this.paymentAmountInDocumentCurrency(
-        pd.amount_applied.toNumber(),
-        payment,
-        document,
-      );
-      const documentExchangeRate = document.exchange_rate == null ? null : Number(document.exchange_rate);
-      const convertedPaidDecrement = document.currency_code?.toUpperCase() === 'ARS'
-        ? amountInDocumentCurrency
-        : documentExchangeRate && documentExchangeRate > 0
-          ? Number((amountInDocumentCurrency * documentExchangeRate).toFixed(2))
-          : null;
-      const safePaidDecrement = Math.min(Number(document.paid_amount ?? 0), amountInDocumentCurrency);
-      const safeConvertedPaidDecrement = document.converted_paid_amount == null || convertedPaidDecrement == null
-        ? null
-        : Math.min(Number(document.converted_paid_amount), convertedPaidDecrement);
-      await this.prisma.documents.update({
-        where: { id: pd.document_id },
-        data: {
-          paid_amount: { decrement: safePaidDecrement },
-          ...(safeConvertedPaidDecrement != null
-            ? { converted_paid_amount: { decrement: safeConvertedPaidDecrement } }
-            : {}),
-          updated_at: new Date(),
-          updated_by: userId,
-        },
-      });
+    // Una retención de un pago sin documentos puede haberse imputado después desde la cuenta.
+    const retained = await tx.withholding_allocations.findMany({
+      where: { withholding: { payment_id: payment.id, deleted_at: null } },
+      select: { document_id: true },
+    });
+    const documentIds = [...new Set([...paymentDocs, ...retained].map(row => row.document_id))].sort();
+    for (const documentId of documentIds) {
+      await tx.$queryRaw`SELECT id FROM tenant.documents WHERE id = ${documentId}::uuid FOR UPDATE`;
+      await this.rebuildDocumentPaidAmount(tx, documentId, userId);
     }
 
     // Revert linked checks
     if (payment.payment_method === 'CHECK' || (payment.payment_method === 'MIXED' && payment.tenders?.some((tender: any) => tender.method === 'CHECK'))) {
-      await this.reverseLinkedChecks(payment, userId, checkAction);
+      await this.reverseLinkedChecks(tx, payment, userId, checkAction);
     }
 
     // Quitar de la cuenta corriente todas las entradas vinculadas al pago.
     // El pago anulado conserva la trazabilidad; la cuenta muestra sólo deuda real.
     if (payment.party_id) {
-      const entries = await this.prisma.current_account_entries.findMany({
+      const entries = await tx.current_account_entries.findMany({
         where: { payment_id: payment.id, deleted_at: null },
         orderBy: { created_at: 'asc' },
       });
@@ -4033,38 +4071,38 @@ export class PaymentsService {
           (sum, entry) => sum + Number(entry.balance_after) - Number(entry.balance_before),
           0,
         );
-        const account = await this.prisma.current_accounts.findUnique({
+        const account = await tx.current_accounts.findUnique({
           where: { id: accountId },
           select: { balance: true },
         });
         if (!account) continue;
 
-        await this.prisma.current_account_entries.updateMany({
+        await tx.current_account_entries.updateMany({
           where: { id: { in: accountEntries.map((entry) => entry.id) } },
           data: { deleted_at: new Date(), deleted_by: userId, updated_at: new Date(), updated_by: userId },
         });
-        await this.prisma.current_accounts.update({
+        await tx.current_accounts.update({
           where: { id: accountId },
           data: { balance: Number(account.balance) - removedDelta, updated_at: new Date() },
         });
-        await recalculateCurrentAccountLedger(this.prisma, accountId);
+        await recalculateCurrentAccountLedger(tx, accountId);
       }
     }
 
-    const hrEntries = await this.prisma.hr_account_entries.findMany({
+    const hrEntries = await tx.hr_account_entries.findMany({
       where: { reference_type: 'payment', reference_id: payment.id, deleted_at: null },
     });
     for (const entry of hrEntries) {
       if (payment.payment_method === 'PAYROLL_DEDUCTION' && entry.type === 'PAYROLL_DEDUCTION') {
-        const account = await this.prisma.hr_accounts.findUnique({ where: { id: entry.hr_account_id } });
+        const account = await tx.hr_accounts.findUnique({ where: { id: entry.hr_account_id } });
         if (!account) continue;
         const removedDelta = Number(entry.balance_after) - Number(entry.balance_before);
         const now = new Date();
-        await this.prisma.hr_account_entries.update({
+        await tx.hr_account_entries.update({
           where: { id: entry.id },
           data: { deleted_at: now, deleted_by: userId, updated_at: now, updated_by: userId },
         });
-        await this.prisma.hr_accounts.update({
+        await tx.hr_accounts.update({
           where: { id: account.id },
           data: { balance: Number(account.balance) - removedDelta, updated_at: now, updated_by: userId },
         });
@@ -4072,16 +4110,16 @@ export class PaymentsService {
       }
 
       if (entry.type !== 'PAYMENT') continue;
-      const alreadyReversed = await this.prisma.hr_account_entries.findFirst({
+      const alreadyReversed = await tx.hr_account_entries.findFirst({
         where: { reference_type: 'payment_reversal', reference_id: entry.id, deleted_at: null },
         select: { id: true },
       });
       if (alreadyReversed) continue;
-      const account = await this.prisma.hr_accounts.findUnique({ where: { id: entry.hr_account_id } });
+      const account = await tx.hr_accounts.findUnique({ where: { id: entry.hr_account_id } });
       if (!account) continue;
       const before = Number(account.balance);
       const after = before + Number(entry.amount);
-      await this.prisma.hr_account_entries.create({
+      await tx.hr_account_entries.create({
         data: {
           hr_account_id: account.id,
           type: 'PAYMENT',
@@ -4099,26 +4137,26 @@ export class PaymentsService {
           created_by: userId,
         },
       });
-      await this.prisma.hr_accounts.update({
+      await tx.hr_accounts.update({
         where: { id: account.id },
         data: { balance: after, updated_at: new Date(), updated_by: userId },
       });
     }
 
     for (const pd of paymentDocs) {
-      const document = await this.prisma.documents.findUnique({
+      const document = await tx.documents.findUnique({
         where: { id: pd.document_id },
         include: { document_types: { select: { category: true } } },
       });
       if (document?.document_types?.category !== 'VALE' || !payment.party_id) continue;
       const match = document.descrip?.match(/Vale #(\d+)/);
       if (!match) continue;
-      const vale = await this.prisma.hr_vales.findFirst({
+      const vale = await tx.hr_vales.findFirst({
         where: { party_id: payment.party_id, number: Number(match[1]), deleted_at: null, OR: [{ party_type: 'EMPLOYEE' }, { party_type: 'PARTNER', type: { in: ['SUELDO', 'ADELANTO', 'EXTRAS', 'COMISION'] } }] },
       });
       if (!vale || vale.status === 'CANCELLED') continue;
       const fullyPaid = Number(document.paid_amount) >= Number(document.total) - 0.01;
-      await this.prisma.hr_vales.update({
+      await tx.hr_vales.update({
         where: { id: vale.id },
         data: { status: fullyPaid ? 'PAID' : 'CONFIRMED', paid_at: fullyPaid ? vale.paid_at : null, updated_at: new Date(), updated_by: userId },
       });
@@ -4126,11 +4164,12 @@ export class PaymentsService {
   }
 
   private async reverseLinkedChecks(
+    tx: PrismaTransactionClient,
     payment: any,
     userId: string,
     checkAction: 'RETURN_TO_PORTFOLIO' | 'CANCEL' = 'RETURN_TO_PORTFOLIO',
   ) {
-    const checks = await this.prisma.checks.findMany({
+    const checks = await tx.checks.findMany({
       where: { payment_id: payment.id, deleted_at: null },
     });
 
@@ -4144,7 +4183,7 @@ export class PaymentsService {
           await this.intercompanyTreasury.validateCanReverseUsage(sourceCompanyId, 'check', check.id);
           await this.intercompanyTreasury.reverseUsage(sourceCompanyId, 'check', check.id, userId);
         } else if (check.bank_account_id) {
-          const issuedMovement = await this.prisma.bank_account_movements.findFirst({
+          const issuedMovement = await tx.bank_account_movements.findFirst({
             where: {
               reference_type: 'check',
               reference_id: check.id,
@@ -4153,7 +4192,7 @@ export class PaymentsService {
             },
             orderBy: { created_at: 'desc' },
           });
-          const bankAccount = await this.prisma.bank_accounts.findUnique({
+          const bankAccount = await tx.bank_accounts.findUnique({
             where: { id: check.bank_account_id },
           });
 
@@ -4163,7 +4202,7 @@ export class PaymentsService {
             const reversalAmount = -originalDelta;
             const balanceAfter = currentBalance + reversalAmount;
 
-            await this.prisma.bank_account_movements.create({
+            await tx.bank_account_movements.create({
               data: {
                 bank_account_id: check.bank_account_id,
                 type: 'ADJUSTMENT',
@@ -4183,17 +4222,17 @@ export class PaymentsService {
               },
             });
 
-            await this.prisma.bank_accounts.update({
+            await tx.bank_accounts.update({
               where: { id: check.bank_account_id },
               data: { balance: balanceAfter, updated_at: new Date() },
             });
-            await recalculateBankAccountLedger(this.prisma, check.bank_account_id);
+            await recalculateBankAccountLedger(tx, check.bank_account_id);
           }
         }
 
         // El usuario decide si el cheque vuelve a estar disponible o queda
         // cancelado junto con el pago ingresado por error.
-        await this.prisma.checks.update({
+        await tx.checks.update({
           where: { id: check.id },
           data: {
             status: checkAction === 'CANCEL' ? 'CANCELLED' : 'PENDING',
@@ -4206,7 +4245,7 @@ export class PaymentsService {
       } else {
         // Revertir estado del cheque de tercero según la decisión tomada al
         // anular. Al devolverlo a cartera recupera el valor físico completo.
-        await this.prisma.checks.update({
+        await tx.checks.update({
           where: { id: check.id },
           data: {
             status: checkAction === 'CANCEL' ? 'CANCELLED' : 'PENDING',
@@ -4580,6 +4619,9 @@ export class PaymentsService {
           throw new BadRequestException('No se pueden modificar las asociaciones de un pago con retenciones');
         }
       }
+      if (payment.party_id) {
+        await tx.$queryRaw`SELECT id FROM tenant.current_accounts WHERE party_id = ${payment.party_id}::uuid FOR UPDATE`;
+      }
       await tx.$queryRaw`SELECT id FROM tenant.documents WHERE id = ${documentId}::uuid FOR UPDATE`;
       const link = await tx.payment_documents.findFirst({
         where: { payment_id: paymentId, document_id: documentId, deleted_at: null },
@@ -4592,10 +4634,6 @@ export class PaymentsService {
         where: { id: documentId },
         select: {
           id: true,
-          paid_amount: true,
-          converted_paid_amount: true,
-          currency_code: true,
-          exchange_rate: true,
           commercial_operation_id: true,
         },
       });
@@ -4603,39 +4641,8 @@ export class PaymentsService {
       if (payment.type === 'COLLECTION' && document.commercial_operation_id) {
         await tx.$queryRaw`SELECT id FROM tenant.commercial_operations WHERE id = ${document.commercial_operation_id}::uuid FOR UPDATE`;
       }
-      const amountInDocumentCurrency = this.paymentAmountInDocumentCurrency(
-        link.amount_applied.toNumber(),
-        payment,
-        document,
-      );
-      const documentExchangeRate = document.exchange_rate == null ? null : Number(document.exchange_rate);
-      const convertedPaidDecrement = document.currency_code?.toUpperCase() === 'ARS'
-        ? amountInDocumentCurrency
-        : documentExchangeRate && documentExchangeRate > 0
-          ? Number((amountInDocumentCurrency * documentExchangeRate).toFixed(2))
-          : null;
-      const safePaidDecrement = Math.min(Number(document.paid_amount ?? 0), amountInDocumentCurrency);
-      const safeConvertedPaidDecrement = document.converted_paid_amount == null || convertedPaidDecrement == null
-        ? null
-        : Math.min(Number(document.converted_paid_amount), convertedPaidDecrement);
-
-      // Decrementar paid_amount del documento
-      await tx.documents.update({
-        where: { id: documentId },
-        data: {
-          paid_amount: { decrement: safePaidDecrement },
-          ...(safeConvertedPaidDecrement != null
-            ? { converted_paid_amount: { decrement: safeConvertedPaidDecrement } }
-            : {}),
-          updated_at: new Date(),
-          updated_by: userId,
-        },
-      });
-
-      // Eliminar el link
-      await tx.payment_documents.delete({
-        where: { id: link.id },
-      });
+      await tx.payment_documents.delete({ where: { id: link.id } });
+      await this.rebuildDocumentPaidAmount(tx, documentId, userId);
 
       let applicationEntries = !isAdvance || payment.source_document_id ? [] : await tx.current_account_entries.findMany({
         where: {

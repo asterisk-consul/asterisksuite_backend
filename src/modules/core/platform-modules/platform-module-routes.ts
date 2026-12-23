@@ -46,7 +46,7 @@ export const PLATFORM_MODULE_ROUTES: PlatformModuleRoute[] = [
   {
     moduleCode: 'TREASURY',
     patterns: [
-      /^\/api\/erp\/(?:bank-accounts|bank-concepts|checks|credit-cards|current-accounts|payment-reports|payments|treasury)(?:\/|$)/,
+      /^\/api\/erp\/(?:bank-accounts|bank-concepts|checks|credit-cards|current-accounts|payment-maintenance|payment-reports|payments|treasury)(?:\/|$)/,
       /^\/api\/logistica\/(?:cash-boxes|cash-box-movements|cash-box-renditions|cash-box-transfers)(?:\/|$)/,
     ],
   },

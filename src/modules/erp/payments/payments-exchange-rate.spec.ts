@@ -62,6 +62,14 @@ describe('confirmación de pagos con cotización propia', () => {
     jest.spyOn(service as any, 'getCompanyId').mockReturnValue('company');
     jest.spyOn(service as any, 'createBankMovement').mockResolvedValue(undefined);
 
+    // Otro pago consumió el saldo entre la validación previa y la lectura bajo bloqueo.
+    client.documents.findUnique.mockImplementationOnce(async () => documents[0]);
+    if (documents.length > 1) client.documents.findUnique.mockImplementationOnce(async () => documents[1]);
+    client.documents.findUnique.mockImplementationOnce(async () => ({ ...documents[0], paid_amount: documents[0].total }));
+    await expect(service.confirm(payment.id, 'user')).rejects.toThrow('Cambió el pendiente');
+    expect(client.documents.update).not.toHaveBeenCalled();
+    expect(accountService.addEntry).not.toHaveBeenCalled();
+
     const result = await service.confirm(payment.id, 'user');
 
     expect(result.status).toBe('CONFIRMED');

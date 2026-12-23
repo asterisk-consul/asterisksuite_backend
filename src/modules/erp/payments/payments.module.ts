@@ -14,10 +14,11 @@ import { DocumentsPurchasesModule } from '../documents-purchases/documents_purch
 import { AdvanceAssistanceService } from './advance-assistance.service';
 import { AdvanceAssistanceController } from './advance-assistance.controller';
 import { AdvanceRemindersScheduler } from './advance-reminders.scheduler';
+import { HistoricalPaymentsController } from './historical-payments.controller';
 
 @Module({
   imports: [CurrenciesModule, CurrentAccountsModule, DocumentsSalesModule, DocumentsPurchasesModule, AccessControlModule, BankMovementsModule, CreditCardsModule, IntercompanyTreasuryModule, CashBoxesModule],
-  controllers: [PaymentsController, AdvanceAssistanceController],
+  controllers: [PaymentsController, AdvanceAssistanceController, HistoricalPaymentsController],
   providers: [PaymentsService, AdvanceAssistanceService, AdvanceRemindersScheduler, CreditorAccessGuard],
   exports: [PaymentsService],
 })

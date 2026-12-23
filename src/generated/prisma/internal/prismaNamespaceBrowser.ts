@@ -205,6 +205,7 @@ export const ModelName = {
   platform_admin_assignments: 'platform_admin_assignments',
   platform_admin_company_scopes: 'platform_admin_company_scopes',
   company_tax_settings: 'company_tax_settings',
+  arca_invoice_tests: 'arca_invoice_tests',
   company_arca_settings: 'company_arca_settings',
   user_table_preferences: 'user_table_preferences',
   company_whatsapp_report_settings: 'company_whatsapp_report_settings',
@@ -214,6 +215,7 @@ export const ModelName = {
   mcp_oauth_grants: 'mcp_oauth_grants',
   mcp_oauth_codes: 'mcp_oauth_codes',
   mcp_oauth_refresh_tokens: 'mcp_oauth_refresh_tokens',
+  company_arca_production_settings: 'company_arca_production_settings',
   permissions: 'permissions',
   business_roles: 'business_roles',
   business_role_permissions: 'business_role_permissions',
@@ -3239,7 +3241,29 @@ export const Company_tax_settingsScalarFieldEnum = {
 export type Company_tax_settingsScalarFieldEnum = (typeof Company_tax_settingsScalarFieldEnum)[keyof typeof Company_tax_settingsScalarFieldEnum]
 
 
+export const Arca_invoice_testsScalarFieldEnum = {
+  company_id: 'company_id',
+  document_id: 'document_id',
+  issuer_cuit: 'issuer_cuit',
+  point_of_sale: 'point_of_sale',
+  voucher_type: 'voucher_type',
+  number: 'number',
+  reservation: 'reservation',
+  request_hash: 'request_hash',
+  status: 'status',
+  cae: 'cae',
+  expires_at: 'expires_at',
+  message: 'message',
+  created_by: 'created_by',
+  created_at: 'created_at',
+  updated_at: 'updated_at'
+} as const
+
+export type Arca_invoice_testsScalarFieldEnum = (typeof Arca_invoice_testsScalarFieldEnum)[keyof typeof Arca_invoice_testsScalarFieldEnum]
+
+
 export const Company_arca_settingsScalarFieldEnum = {
+  invoice_tests_enabled: 'invoice_tests_enabled',
   company_id: 'company_id',
   issuer_cuit: 'issuer_cuit',
   environment: 'environment',
@@ -3382,6 +3406,33 @@ export const Mcp_oauth_refresh_tokensScalarFieldEnum = {
 } as const
 
 export type Mcp_oauth_refresh_tokensScalarFieldEnum = (typeof Mcp_oauth_refresh_tokensScalarFieldEnum)[keyof typeof Mcp_oauth_refresh_tokensScalarFieldEnum]
+
+
+export const Company_arca_production_settingsScalarFieldEnum = {
+  company_id: 'company_id',
+  issuer_cuit: 'issuer_cuit',
+  environment: 'environment',
+  point_of_sale: 'point_of_sale',
+  credentials_ciphertext: 'credentials_ciphertext',
+  credentials_iv: 'credentials_iv',
+  credentials_auth_tag: 'credentials_auth_tag',
+  access_ticket_ciphertext: 'access_ticket_ciphertext',
+  access_ticket_iv: 'access_ticket_iv',
+  access_ticket_auth_tag: 'access_ticket_auth_tag',
+  access_ticket_expires_at: 'access_ticket_expires_at',
+  certificate_subject: 'certificate_subject',
+  certificate_serial: 'certificate_serial',
+  certificate_valid_to: 'certificate_valid_to',
+  available_point_sales: 'available_point_sales',
+  last_test_status: 'last_test_status',
+  last_test_message: 'last_test_message',
+  last_tested_at: 'last_tested_at',
+  configured_by: 'configured_by',
+  created_at: 'created_at',
+  updated_at: 'updated_at'
+} as const
+
+export type Company_arca_production_settingsScalarFieldEnum = (typeof Company_arca_production_settingsScalarFieldEnum)[keyof typeof Company_arca_production_settingsScalarFieldEnum]
 
 
 export const PermissionsScalarFieldEnum = {

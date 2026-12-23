@@ -31,6 +31,7 @@ export const RBAC_PERMISSIONS = [
   { code: 'users.read_permissions', description: 'Ver permisos efectivos de un usuario' },
   { code: 'audit.read', description: 'Ver la auditoría de cambios de la empresa' },
   { code: 'arca.read', description: 'Consultar el estado y la configuración de ARCA' },
+  { code: 'arca.invoices.authorize', description: 'Solicitar y consultar CAE de prueba para facturas de venta en homologación' },
   { code: 'arca.connections.manage', description: 'Administrar credenciales, pruebas y punto de venta de ARCA' },
 
   // ─── Master Data - Products ────────────────────────────────

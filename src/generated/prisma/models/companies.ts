@@ -264,6 +264,7 @@ export type companiesWhereInput = {
   deleted_by?: Prisma.UuidNullableFilter<"companies"> | string | null
   companyUsers?: Prisma.Company_usersListRelationFilter
   tablePreferences?: Prisma.User_table_preferencesListRelationFilter
+  arcaInvoiceTests?: Prisma.Arca_invoice_testsListRelationFilter
   arcaSettings?: Prisma.XOR<Prisma.Company_arca_settingsNullableScalarRelationFilter, Prisma.company_arca_settingsWhereInput> | null
   whatsappReportSettings?: Prisma.XOR<Prisma.Company_whatsapp_report_settingsNullableScalarRelationFilter, Prisma.company_whatsapp_report_settingsWhereInput> | null
   whatsappReportRuns?: Prisma.Company_whatsapp_report_runsListRelationFilter
@@ -297,6 +298,7 @@ export type companiesOrderByWithRelationInput = {
   deleted_by?: Prisma.SortOrderInput | Prisma.SortOrder
   companyUsers?: Prisma.company_usersOrderByRelationAggregateInput
   tablePreferences?: Prisma.user_table_preferencesOrderByRelationAggregateInput
+  arcaInvoiceTests?: Prisma.arca_invoice_testsOrderByRelationAggregateInput
   arcaSettings?: Prisma.company_arca_settingsOrderByWithRelationInput
   whatsappReportSettings?: Prisma.company_whatsapp_report_settingsOrderByWithRelationInput
   whatsappReportRuns?: Prisma.company_whatsapp_report_runsOrderByRelationAggregateInput
@@ -333,6 +335,7 @@ export type companiesWhereUniqueInput = Prisma.AtLeast<{
   deleted_by?: Prisma.UuidNullableFilter<"companies"> | string | null
   companyUsers?: Prisma.Company_usersListRelationFilter
   tablePreferences?: Prisma.User_table_preferencesListRelationFilter
+  arcaInvoiceTests?: Prisma.Arca_invoice_testsListRelationFilter
   arcaSettings?: Prisma.XOR<Prisma.Company_arca_settingsNullableScalarRelationFilter, Prisma.company_arca_settingsWhereInput> | null
   whatsappReportSettings?: Prisma.XOR<Prisma.Company_whatsapp_report_settingsNullableScalarRelationFilter, Prisma.company_whatsapp_report_settingsWhereInput> | null
   whatsappReportRuns?: Prisma.Company_whatsapp_report_runsListRelationFilter
@@ -408,6 +411,7 @@ export type companiesCreateInput = {
   deleted_by?: string | null
   companyUsers?: Prisma.company_usersCreateNestedManyWithoutCompanyInput
   tablePreferences?: Prisma.user_table_preferencesCreateNestedManyWithoutCompanyInput
+  arcaInvoiceTests?: Prisma.arca_invoice_testsCreateNestedManyWithoutCompanyInput
   arcaSettings?: Prisma.company_arca_settingsCreateNestedOneWithoutCompanyInput
   whatsappReportSettings?: Prisma.company_whatsapp_report_settingsCreateNestedOneWithoutCompanyInput
   whatsappReportRuns?: Prisma.company_whatsapp_report_runsCreateNestedManyWithoutCompanyInput
@@ -441,6 +445,7 @@ export type companiesUncheckedCreateInput = {
   deleted_by?: string | null
   companyUsers?: Prisma.company_usersUncheckedCreateNestedManyWithoutCompanyInput
   tablePreferences?: Prisma.user_table_preferencesUncheckedCreateNestedManyWithoutCompanyInput
+  arcaInvoiceTests?: Prisma.arca_invoice_testsUncheckedCreateNestedManyWithoutCompanyInput
   arcaSettings?: Prisma.company_arca_settingsUncheckedCreateNestedOneWithoutCompanyInput
   whatsappReportSettings?: Prisma.company_whatsapp_report_settingsUncheckedCreateNestedOneWithoutCompanyInput
   whatsappReportRuns?: Prisma.company_whatsapp_report_runsUncheckedCreateNestedManyWithoutCompanyInput
@@ -474,6 +479,7 @@ export type companiesUpdateInput = {
   deleted_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   companyUsers?: Prisma.company_usersUpdateManyWithoutCompanyNestedInput
   tablePreferences?: Prisma.user_table_preferencesUpdateManyWithoutCompanyNestedInput
+  arcaInvoiceTests?: Prisma.arca_invoice_testsUpdateManyWithoutCompanyNestedInput
   arcaSettings?: Prisma.company_arca_settingsUpdateOneWithoutCompanyNestedInput
   whatsappReportSettings?: Prisma.company_whatsapp_report_settingsUpdateOneWithoutCompanyNestedInput
   whatsappReportRuns?: Prisma.company_whatsapp_report_runsUpdateManyWithoutCompanyNestedInput
@@ -507,6 +513,7 @@ export type companiesUncheckedUpdateInput = {
   deleted_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   companyUsers?: Prisma.company_usersUncheckedUpdateManyWithoutCompanyNestedInput
   tablePreferences?: Prisma.user_table_preferencesUncheckedUpdateManyWithoutCompanyNestedInput
+  arcaInvoiceTests?: Prisma.arca_invoice_testsUncheckedUpdateManyWithoutCompanyNestedInput
   arcaSettings?: Prisma.company_arca_settingsUncheckedUpdateOneWithoutCompanyNestedInput
   whatsappReportSettings?: Prisma.company_whatsapp_report_settingsUncheckedUpdateOneWithoutCompanyNestedInput
   whatsappReportRuns?: Prisma.company_whatsapp_report_runsUncheckedUpdateManyWithoutCompanyNestedInput
@@ -775,6 +782,20 @@ export type companiesUpdateOneRequiredWithoutPlatformAdminScopesNestedInput = {
   update?: Prisma.XOR<Prisma.XOR<Prisma.companiesUpdateToOneWithWhereWithoutPlatformAdminScopesInput, Prisma.companiesUpdateWithoutPlatformAdminScopesInput>, Prisma.companiesUncheckedUpdateWithoutPlatformAdminScopesInput>
 }
 
+export type companiesCreateNestedOneWithoutArcaInvoiceTestsInput = {
+  create?: Prisma.XOR<Prisma.companiesCreateWithoutArcaInvoiceTestsInput, Prisma.companiesUncheckedCreateWithoutArcaInvoiceTestsInput>
+  connectOrCreate?: Prisma.companiesCreateOrConnectWithoutArcaInvoiceTestsInput
+  connect?: Prisma.companiesWhereUniqueInput
+}
+
+export type companiesUpdateOneRequiredWithoutArcaInvoiceTestsNestedInput = {
+  create?: Prisma.XOR<Prisma.companiesCreateWithoutArcaInvoiceTestsInput, Prisma.companiesUncheckedCreateWithoutArcaInvoiceTestsInput>
+  connectOrCreate?: Prisma.companiesCreateOrConnectWithoutArcaInvoiceTestsInput
+  upsert?: Prisma.companiesUpsertWithoutArcaInvoiceTestsInput
+  connect?: Prisma.companiesWhereUniqueInput
+  update?: Prisma.XOR<Prisma.XOR<Prisma.companiesUpdateToOneWithWhereWithoutArcaInvoiceTestsInput, Prisma.companiesUpdateWithoutArcaInvoiceTestsInput>, Prisma.companiesUncheckedUpdateWithoutArcaInvoiceTestsInput>
+}
+
 export type companiesCreateNestedOneWithoutArcaSettingsInput = {
   create?: Prisma.XOR<Prisma.companiesCreateWithoutArcaSettingsInput, Prisma.companiesUncheckedCreateWithoutArcaSettingsInput>
   connectOrCreate?: Prisma.companiesCreateOrConnectWithoutArcaSettingsInput
@@ -863,6 +884,7 @@ export type companiesCreateWithoutOwnedTreasurySharesInput = {
   deleted_by?: string | null
   companyUsers?: Prisma.company_usersCreateNestedManyWithoutCompanyInput
   tablePreferences?: Prisma.user_table_preferencesCreateNestedManyWithoutCompanyInput
+  arcaInvoiceTests?: Prisma.arca_invoice_testsCreateNestedManyWithoutCompanyInput
   arcaSettings?: Prisma.company_arca_settingsCreateNestedOneWithoutCompanyInput
   whatsappReportSettings?: Prisma.company_whatsapp_report_settingsCreateNestedOneWithoutCompanyInput
   whatsappReportRuns?: Prisma.company_whatsapp_report_runsCreateNestedManyWithoutCompanyInput
@@ -895,6 +917,7 @@ export type companiesUncheckedCreateWithoutOwnedTreasurySharesInput = {
   deleted_by?: string | null
   companyUsers?: Prisma.company_usersUncheckedCreateNestedManyWithoutCompanyInput
   tablePreferences?: Prisma.user_table_preferencesUncheckedCreateNestedManyWithoutCompanyInput
+  arcaInvoiceTests?: Prisma.arca_invoice_testsUncheckedCreateNestedManyWithoutCompanyInput
   arcaSettings?: Prisma.company_arca_settingsUncheckedCreateNestedOneWithoutCompanyInput
   whatsappReportSettings?: Prisma.company_whatsapp_report_settingsUncheckedCreateNestedOneWithoutCompanyInput
   whatsappReportRuns?: Prisma.company_whatsapp_report_runsUncheckedCreateNestedManyWithoutCompanyInput
@@ -932,6 +955,7 @@ export type companiesCreateWithoutReceivedTreasurySharesInput = {
   deleted_by?: string | null
   companyUsers?: Prisma.company_usersCreateNestedManyWithoutCompanyInput
   tablePreferences?: Prisma.user_table_preferencesCreateNestedManyWithoutCompanyInput
+  arcaInvoiceTests?: Prisma.arca_invoice_testsCreateNestedManyWithoutCompanyInput
   arcaSettings?: Prisma.company_arca_settingsCreateNestedOneWithoutCompanyInput
   whatsappReportSettings?: Prisma.company_whatsapp_report_settingsCreateNestedOneWithoutCompanyInput
   whatsappReportRuns?: Prisma.company_whatsapp_report_runsCreateNestedManyWithoutCompanyInput
@@ -964,6 +988,7 @@ export type companiesUncheckedCreateWithoutReceivedTreasurySharesInput = {
   deleted_by?: string | null
   companyUsers?: Prisma.company_usersUncheckedCreateNestedManyWithoutCompanyInput
   tablePreferences?: Prisma.user_table_preferencesUncheckedCreateNestedManyWithoutCompanyInput
+  arcaInvoiceTests?: Prisma.arca_invoice_testsUncheckedCreateNestedManyWithoutCompanyInput
   arcaSettings?: Prisma.company_arca_settingsUncheckedCreateNestedOneWithoutCompanyInput
   whatsappReportSettings?: Prisma.company_whatsapp_report_settingsUncheckedCreateNestedOneWithoutCompanyInput
   whatsappReportRuns?: Prisma.company_whatsapp_report_runsUncheckedCreateNestedManyWithoutCompanyInput
@@ -1012,6 +1037,7 @@ export type companiesUpdateWithoutOwnedTreasurySharesInput = {
   deleted_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   companyUsers?: Prisma.company_usersUpdateManyWithoutCompanyNestedInput
   tablePreferences?: Prisma.user_table_preferencesUpdateManyWithoutCompanyNestedInput
+  arcaInvoiceTests?: Prisma.arca_invoice_testsUpdateManyWithoutCompanyNestedInput
   arcaSettings?: Prisma.company_arca_settingsUpdateOneWithoutCompanyNestedInput
   whatsappReportSettings?: Prisma.company_whatsapp_report_settingsUpdateOneWithoutCompanyNestedInput
   whatsappReportRuns?: Prisma.company_whatsapp_report_runsUpdateManyWithoutCompanyNestedInput
@@ -1044,6 +1070,7 @@ export type companiesUncheckedUpdateWithoutOwnedTreasurySharesInput = {
   deleted_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   companyUsers?: Prisma.company_usersUncheckedUpdateManyWithoutCompanyNestedInput
   tablePreferences?: Prisma.user_table_preferencesUncheckedUpdateManyWithoutCompanyNestedInput
+  arcaInvoiceTests?: Prisma.arca_invoice_testsUncheckedUpdateManyWithoutCompanyNestedInput
   arcaSettings?: Prisma.company_arca_settingsUncheckedUpdateOneWithoutCompanyNestedInput
   whatsappReportSettings?: Prisma.company_whatsapp_report_settingsUncheckedUpdateOneWithoutCompanyNestedInput
   whatsappReportRuns?: Prisma.company_whatsapp_report_runsUncheckedUpdateManyWithoutCompanyNestedInput
@@ -1087,6 +1114,7 @@ export type companiesUpdateWithoutReceivedTreasurySharesInput = {
   deleted_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   companyUsers?: Prisma.company_usersUpdateManyWithoutCompanyNestedInput
   tablePreferences?: Prisma.user_table_preferencesUpdateManyWithoutCompanyNestedInput
+  arcaInvoiceTests?: Prisma.arca_invoice_testsUpdateManyWithoutCompanyNestedInput
   arcaSettings?: Prisma.company_arca_settingsUpdateOneWithoutCompanyNestedInput
   whatsappReportSettings?: Prisma.company_whatsapp_report_settingsUpdateOneWithoutCompanyNestedInput
   whatsappReportRuns?: Prisma.company_whatsapp_report_runsUpdateManyWithoutCompanyNestedInput
@@ -1119,6 +1147,7 @@ export type companiesUncheckedUpdateWithoutReceivedTreasurySharesInput = {
   deleted_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   companyUsers?: Prisma.company_usersUncheckedUpdateManyWithoutCompanyNestedInput
   tablePreferences?: Prisma.user_table_preferencesUncheckedUpdateManyWithoutCompanyNestedInput
+  arcaInvoiceTests?: Prisma.arca_invoice_testsUncheckedUpdateManyWithoutCompanyNestedInput
   arcaSettings?: Prisma.company_arca_settingsUncheckedUpdateOneWithoutCompanyNestedInput
   whatsappReportSettings?: Prisma.company_whatsapp_report_settingsUncheckedUpdateOneWithoutCompanyNestedInput
   whatsappReportRuns?: Prisma.company_whatsapp_report_runsUncheckedUpdateManyWithoutCompanyNestedInput
@@ -1151,6 +1180,7 @@ export type companiesCreateWithoutOwnedTaskExternalSharesInput = {
   deleted_by?: string | null
   companyUsers?: Prisma.company_usersCreateNestedManyWithoutCompanyInput
   tablePreferences?: Prisma.user_table_preferencesCreateNestedManyWithoutCompanyInput
+  arcaInvoiceTests?: Prisma.arca_invoice_testsCreateNestedManyWithoutCompanyInput
   arcaSettings?: Prisma.company_arca_settingsCreateNestedOneWithoutCompanyInput
   whatsappReportSettings?: Prisma.company_whatsapp_report_settingsCreateNestedOneWithoutCompanyInput
   whatsappReportRuns?: Prisma.company_whatsapp_report_runsCreateNestedManyWithoutCompanyInput
@@ -1183,6 +1213,7 @@ export type companiesUncheckedCreateWithoutOwnedTaskExternalSharesInput = {
   deleted_by?: string | null
   companyUsers?: Prisma.company_usersUncheckedCreateNestedManyWithoutCompanyInput
   tablePreferences?: Prisma.user_table_preferencesUncheckedCreateNestedManyWithoutCompanyInput
+  arcaInvoiceTests?: Prisma.arca_invoice_testsUncheckedCreateNestedManyWithoutCompanyInput
   arcaSettings?: Prisma.company_arca_settingsUncheckedCreateNestedOneWithoutCompanyInput
   whatsappReportSettings?: Prisma.company_whatsapp_report_settingsUncheckedCreateNestedOneWithoutCompanyInput
   whatsappReportRuns?: Prisma.company_whatsapp_report_runsUncheckedCreateNestedManyWithoutCompanyInput
@@ -1220,6 +1251,7 @@ export type companiesCreateWithoutReceivedTaskExternalSharesInput = {
   deleted_by?: string | null
   companyUsers?: Prisma.company_usersCreateNestedManyWithoutCompanyInput
   tablePreferences?: Prisma.user_table_preferencesCreateNestedManyWithoutCompanyInput
+  arcaInvoiceTests?: Prisma.arca_invoice_testsCreateNestedManyWithoutCompanyInput
   arcaSettings?: Prisma.company_arca_settingsCreateNestedOneWithoutCompanyInput
   whatsappReportSettings?: Prisma.company_whatsapp_report_settingsCreateNestedOneWithoutCompanyInput
   whatsappReportRuns?: Prisma.company_whatsapp_report_runsCreateNestedManyWithoutCompanyInput
@@ -1252,6 +1284,7 @@ export type companiesUncheckedCreateWithoutReceivedTaskExternalSharesInput = {
   deleted_by?: string | null
   companyUsers?: Prisma.company_usersUncheckedCreateNestedManyWithoutCompanyInput
   tablePreferences?: Prisma.user_table_preferencesUncheckedCreateNestedManyWithoutCompanyInput
+  arcaInvoiceTests?: Prisma.arca_invoice_testsUncheckedCreateNestedManyWithoutCompanyInput
   arcaSettings?: Prisma.company_arca_settingsUncheckedCreateNestedOneWithoutCompanyInput
   whatsappReportSettings?: Prisma.company_whatsapp_report_settingsUncheckedCreateNestedOneWithoutCompanyInput
   whatsappReportRuns?: Prisma.company_whatsapp_report_runsUncheckedCreateNestedManyWithoutCompanyInput
@@ -1300,6 +1333,7 @@ export type companiesUpdateWithoutOwnedTaskExternalSharesInput = {
   deleted_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   companyUsers?: Prisma.company_usersUpdateManyWithoutCompanyNestedInput
   tablePreferences?: Prisma.user_table_preferencesUpdateManyWithoutCompanyNestedInput
+  arcaInvoiceTests?: Prisma.arca_invoice_testsUpdateManyWithoutCompanyNestedInput
   arcaSettings?: Prisma.company_arca_settingsUpdateOneWithoutCompanyNestedInput
   whatsappReportSettings?: Prisma.company_whatsapp_report_settingsUpdateOneWithoutCompanyNestedInput
   whatsappReportRuns?: Prisma.company_whatsapp_report_runsUpdateManyWithoutCompanyNestedInput
@@ -1332,6 +1366,7 @@ export type companiesUncheckedUpdateWithoutOwnedTaskExternalSharesInput = {
   deleted_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   companyUsers?: Prisma.company_usersUncheckedUpdateManyWithoutCompanyNestedInput
   tablePreferences?: Prisma.user_table_preferencesUncheckedUpdateManyWithoutCompanyNestedInput
+  arcaInvoiceTests?: Prisma.arca_invoice_testsUncheckedUpdateManyWithoutCompanyNestedInput
   arcaSettings?: Prisma.company_arca_settingsUncheckedUpdateOneWithoutCompanyNestedInput
   whatsappReportSettings?: Prisma.company_whatsapp_report_settingsUncheckedUpdateOneWithoutCompanyNestedInput
   whatsappReportRuns?: Prisma.company_whatsapp_report_runsUncheckedUpdateManyWithoutCompanyNestedInput
@@ -1375,6 +1410,7 @@ export type companiesUpdateWithoutReceivedTaskExternalSharesInput = {
   deleted_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   companyUsers?: Prisma.company_usersUpdateManyWithoutCompanyNestedInput
   tablePreferences?: Prisma.user_table_preferencesUpdateManyWithoutCompanyNestedInput
+  arcaInvoiceTests?: Prisma.arca_invoice_testsUpdateManyWithoutCompanyNestedInput
   arcaSettings?: Prisma.company_arca_settingsUpdateOneWithoutCompanyNestedInput
   whatsappReportSettings?: Prisma.company_whatsapp_report_settingsUpdateOneWithoutCompanyNestedInput
   whatsappReportRuns?: Prisma.company_whatsapp_report_runsUpdateManyWithoutCompanyNestedInput
@@ -1407,6 +1443,7 @@ export type companiesUncheckedUpdateWithoutReceivedTaskExternalSharesInput = {
   deleted_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   companyUsers?: Prisma.company_usersUncheckedUpdateManyWithoutCompanyNestedInput
   tablePreferences?: Prisma.user_table_preferencesUncheckedUpdateManyWithoutCompanyNestedInput
+  arcaInvoiceTests?: Prisma.arca_invoice_testsUncheckedUpdateManyWithoutCompanyNestedInput
   arcaSettings?: Prisma.company_arca_settingsUncheckedUpdateOneWithoutCompanyNestedInput
   whatsappReportSettings?: Prisma.company_whatsapp_report_settingsUncheckedUpdateOneWithoutCompanyNestedInput
   whatsappReportRuns?: Prisma.company_whatsapp_report_runsUncheckedUpdateManyWithoutCompanyNestedInput
@@ -1439,6 +1476,7 @@ export type companiesCreateWithoutSourceTreasuryOperationsInput = {
   deleted_by?: string | null
   companyUsers?: Prisma.company_usersCreateNestedManyWithoutCompanyInput
   tablePreferences?: Prisma.user_table_preferencesCreateNestedManyWithoutCompanyInput
+  arcaInvoiceTests?: Prisma.arca_invoice_testsCreateNestedManyWithoutCompanyInput
   arcaSettings?: Prisma.company_arca_settingsCreateNestedOneWithoutCompanyInput
   whatsappReportSettings?: Prisma.company_whatsapp_report_settingsCreateNestedOneWithoutCompanyInput
   whatsappReportRuns?: Prisma.company_whatsapp_report_runsCreateNestedManyWithoutCompanyInput
@@ -1471,6 +1509,7 @@ export type companiesUncheckedCreateWithoutSourceTreasuryOperationsInput = {
   deleted_by?: string | null
   companyUsers?: Prisma.company_usersUncheckedCreateNestedManyWithoutCompanyInput
   tablePreferences?: Prisma.user_table_preferencesUncheckedCreateNestedManyWithoutCompanyInput
+  arcaInvoiceTests?: Prisma.arca_invoice_testsUncheckedCreateNestedManyWithoutCompanyInput
   arcaSettings?: Prisma.company_arca_settingsUncheckedCreateNestedOneWithoutCompanyInput
   whatsappReportSettings?: Prisma.company_whatsapp_report_settingsUncheckedCreateNestedOneWithoutCompanyInput
   whatsappReportRuns?: Prisma.company_whatsapp_report_runsUncheckedCreateNestedManyWithoutCompanyInput
@@ -1508,6 +1547,7 @@ export type companiesCreateWithoutFundTreasuryOperationsInput = {
   deleted_by?: string | null
   companyUsers?: Prisma.company_usersCreateNestedManyWithoutCompanyInput
   tablePreferences?: Prisma.user_table_preferencesCreateNestedManyWithoutCompanyInput
+  arcaInvoiceTests?: Prisma.arca_invoice_testsCreateNestedManyWithoutCompanyInput
   arcaSettings?: Prisma.company_arca_settingsCreateNestedOneWithoutCompanyInput
   whatsappReportSettings?: Prisma.company_whatsapp_report_settingsCreateNestedOneWithoutCompanyInput
   whatsappReportRuns?: Prisma.company_whatsapp_report_runsCreateNestedManyWithoutCompanyInput
@@ -1540,6 +1580,7 @@ export type companiesUncheckedCreateWithoutFundTreasuryOperationsInput = {
   deleted_by?: string | null
   companyUsers?: Prisma.company_usersUncheckedCreateNestedManyWithoutCompanyInput
   tablePreferences?: Prisma.user_table_preferencesUncheckedCreateNestedManyWithoutCompanyInput
+  arcaInvoiceTests?: Prisma.arca_invoice_testsUncheckedCreateNestedManyWithoutCompanyInput
   arcaSettings?: Prisma.company_arca_settingsUncheckedCreateNestedOneWithoutCompanyInput
   whatsappReportSettings?: Prisma.company_whatsapp_report_settingsUncheckedCreateNestedOneWithoutCompanyInput
   whatsappReportRuns?: Prisma.company_whatsapp_report_runsUncheckedCreateNestedManyWithoutCompanyInput
@@ -1588,6 +1629,7 @@ export type companiesUpdateWithoutSourceTreasuryOperationsInput = {
   deleted_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   companyUsers?: Prisma.company_usersUpdateManyWithoutCompanyNestedInput
   tablePreferences?: Prisma.user_table_preferencesUpdateManyWithoutCompanyNestedInput
+  arcaInvoiceTests?: Prisma.arca_invoice_testsUpdateManyWithoutCompanyNestedInput
   arcaSettings?: Prisma.company_arca_settingsUpdateOneWithoutCompanyNestedInput
   whatsappReportSettings?: Prisma.company_whatsapp_report_settingsUpdateOneWithoutCompanyNestedInput
   whatsappReportRuns?: Prisma.company_whatsapp_report_runsUpdateManyWithoutCompanyNestedInput
@@ -1620,6 +1662,7 @@ export type companiesUncheckedUpdateWithoutSourceTreasuryOperationsInput = {
   deleted_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   companyUsers?: Prisma.company_usersUncheckedUpdateManyWithoutCompanyNestedInput
   tablePreferences?: Prisma.user_table_preferencesUncheckedUpdateManyWithoutCompanyNestedInput
+  arcaInvoiceTests?: Prisma.arca_invoice_testsUncheckedUpdateManyWithoutCompanyNestedInput
   arcaSettings?: Prisma.company_arca_settingsUncheckedUpdateOneWithoutCompanyNestedInput
   whatsappReportSettings?: Prisma.company_whatsapp_report_settingsUncheckedUpdateOneWithoutCompanyNestedInput
   whatsappReportRuns?: Prisma.company_whatsapp_report_runsUncheckedUpdateManyWithoutCompanyNestedInput
@@ -1663,6 +1706,7 @@ export type companiesUpdateWithoutFundTreasuryOperationsInput = {
   deleted_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   companyUsers?: Prisma.company_usersUpdateManyWithoutCompanyNestedInput
   tablePreferences?: Prisma.user_table_preferencesUpdateManyWithoutCompanyNestedInput
+  arcaInvoiceTests?: Prisma.arca_invoice_testsUpdateManyWithoutCompanyNestedInput
   arcaSettings?: Prisma.company_arca_settingsUpdateOneWithoutCompanyNestedInput
   whatsappReportSettings?: Prisma.company_whatsapp_report_settingsUpdateOneWithoutCompanyNestedInput
   whatsappReportRuns?: Prisma.company_whatsapp_report_runsUpdateManyWithoutCompanyNestedInput
@@ -1695,6 +1739,7 @@ export type companiesUncheckedUpdateWithoutFundTreasuryOperationsInput = {
   deleted_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   companyUsers?: Prisma.company_usersUncheckedUpdateManyWithoutCompanyNestedInput
   tablePreferences?: Prisma.user_table_preferencesUncheckedUpdateManyWithoutCompanyNestedInput
+  arcaInvoiceTests?: Prisma.arca_invoice_testsUncheckedUpdateManyWithoutCompanyNestedInput
   arcaSettings?: Prisma.company_arca_settingsUncheckedUpdateOneWithoutCompanyNestedInput
   whatsappReportSettings?: Prisma.company_whatsapp_report_settingsUncheckedUpdateOneWithoutCompanyNestedInput
   whatsappReportRuns?: Prisma.company_whatsapp_report_runsUncheckedUpdateManyWithoutCompanyNestedInput
@@ -1727,6 +1772,7 @@ export type companiesCreateWithoutSubscriptionInput = {
   deleted_by?: string | null
   companyUsers?: Prisma.company_usersCreateNestedManyWithoutCompanyInput
   tablePreferences?: Prisma.user_table_preferencesCreateNestedManyWithoutCompanyInput
+  arcaInvoiceTests?: Prisma.arca_invoice_testsCreateNestedManyWithoutCompanyInput
   arcaSettings?: Prisma.company_arca_settingsCreateNestedOneWithoutCompanyInput
   whatsappReportSettings?: Prisma.company_whatsapp_report_settingsCreateNestedOneWithoutCompanyInput
   whatsappReportRuns?: Prisma.company_whatsapp_report_runsCreateNestedManyWithoutCompanyInput
@@ -1759,6 +1805,7 @@ export type companiesUncheckedCreateWithoutSubscriptionInput = {
   deleted_by?: string | null
   companyUsers?: Prisma.company_usersUncheckedCreateNestedManyWithoutCompanyInput
   tablePreferences?: Prisma.user_table_preferencesUncheckedCreateNestedManyWithoutCompanyInput
+  arcaInvoiceTests?: Prisma.arca_invoice_testsUncheckedCreateNestedManyWithoutCompanyInput
   arcaSettings?: Prisma.company_arca_settingsUncheckedCreateNestedOneWithoutCompanyInput
   whatsappReportSettings?: Prisma.company_whatsapp_report_settingsUncheckedCreateNestedOneWithoutCompanyInput
   whatsappReportRuns?: Prisma.company_whatsapp_report_runsUncheckedCreateNestedManyWithoutCompanyInput
@@ -1807,6 +1854,7 @@ export type companiesUpdateWithoutSubscriptionInput = {
   deleted_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   companyUsers?: Prisma.company_usersUpdateManyWithoutCompanyNestedInput
   tablePreferences?: Prisma.user_table_preferencesUpdateManyWithoutCompanyNestedInput
+  arcaInvoiceTests?: Prisma.arca_invoice_testsUpdateManyWithoutCompanyNestedInput
   arcaSettings?: Prisma.company_arca_settingsUpdateOneWithoutCompanyNestedInput
   whatsappReportSettings?: Prisma.company_whatsapp_report_settingsUpdateOneWithoutCompanyNestedInput
   whatsappReportRuns?: Prisma.company_whatsapp_report_runsUpdateManyWithoutCompanyNestedInput
@@ -1839,6 +1887,7 @@ export type companiesUncheckedUpdateWithoutSubscriptionInput = {
   deleted_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   companyUsers?: Prisma.company_usersUncheckedUpdateManyWithoutCompanyNestedInput
   tablePreferences?: Prisma.user_table_preferencesUncheckedUpdateManyWithoutCompanyNestedInput
+  arcaInvoiceTests?: Prisma.arca_invoice_testsUncheckedUpdateManyWithoutCompanyNestedInput
   arcaSettings?: Prisma.company_arca_settingsUncheckedUpdateOneWithoutCompanyNestedInput
   whatsappReportSettings?: Prisma.company_whatsapp_report_settingsUncheckedUpdateOneWithoutCompanyNestedInput
   whatsappReportRuns?: Prisma.company_whatsapp_report_runsUncheckedUpdateManyWithoutCompanyNestedInput
@@ -1871,6 +1920,7 @@ export type companiesCreateWithoutModuleOverridesInput = {
   deleted_by?: string | null
   companyUsers?: Prisma.company_usersCreateNestedManyWithoutCompanyInput
   tablePreferences?: Prisma.user_table_preferencesCreateNestedManyWithoutCompanyInput
+  arcaInvoiceTests?: Prisma.arca_invoice_testsCreateNestedManyWithoutCompanyInput
   arcaSettings?: Prisma.company_arca_settingsCreateNestedOneWithoutCompanyInput
   whatsappReportSettings?: Prisma.company_whatsapp_report_settingsCreateNestedOneWithoutCompanyInput
   whatsappReportRuns?: Prisma.company_whatsapp_report_runsCreateNestedManyWithoutCompanyInput
@@ -1903,6 +1953,7 @@ export type companiesUncheckedCreateWithoutModuleOverridesInput = {
   deleted_by?: string | null
   companyUsers?: Prisma.company_usersUncheckedCreateNestedManyWithoutCompanyInput
   tablePreferences?: Prisma.user_table_preferencesUncheckedCreateNestedManyWithoutCompanyInput
+  arcaInvoiceTests?: Prisma.arca_invoice_testsUncheckedCreateNestedManyWithoutCompanyInput
   arcaSettings?: Prisma.company_arca_settingsUncheckedCreateNestedOneWithoutCompanyInput
   whatsappReportSettings?: Prisma.company_whatsapp_report_settingsUncheckedCreateNestedOneWithoutCompanyInput
   whatsappReportRuns?: Prisma.company_whatsapp_report_runsUncheckedCreateNestedManyWithoutCompanyInput
@@ -1951,6 +2002,7 @@ export type companiesUpdateWithoutModuleOverridesInput = {
   deleted_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   companyUsers?: Prisma.company_usersUpdateManyWithoutCompanyNestedInput
   tablePreferences?: Prisma.user_table_preferencesUpdateManyWithoutCompanyNestedInput
+  arcaInvoiceTests?: Prisma.arca_invoice_testsUpdateManyWithoutCompanyNestedInput
   arcaSettings?: Prisma.company_arca_settingsUpdateOneWithoutCompanyNestedInput
   whatsappReportSettings?: Prisma.company_whatsapp_report_settingsUpdateOneWithoutCompanyNestedInput
   whatsappReportRuns?: Prisma.company_whatsapp_report_runsUpdateManyWithoutCompanyNestedInput
@@ -1983,6 +2035,7 @@ export type companiesUncheckedUpdateWithoutModuleOverridesInput = {
   deleted_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   companyUsers?: Prisma.company_usersUncheckedUpdateManyWithoutCompanyNestedInput
   tablePreferences?: Prisma.user_table_preferencesUncheckedUpdateManyWithoutCompanyNestedInput
+  arcaInvoiceTests?: Prisma.arca_invoice_testsUncheckedUpdateManyWithoutCompanyNestedInput
   arcaSettings?: Prisma.company_arca_settingsUncheckedUpdateOneWithoutCompanyNestedInput
   whatsappReportSettings?: Prisma.company_whatsapp_report_settingsUncheckedUpdateOneWithoutCompanyNestedInput
   whatsappReportRuns?: Prisma.company_whatsapp_report_runsUncheckedUpdateManyWithoutCompanyNestedInput
@@ -2014,6 +2067,7 @@ export type companiesCreateWithoutCompanyUsersInput = {
   updated_by?: string | null
   deleted_by?: string | null
   tablePreferences?: Prisma.user_table_preferencesCreateNestedManyWithoutCompanyInput
+  arcaInvoiceTests?: Prisma.arca_invoice_testsCreateNestedManyWithoutCompanyInput
   arcaSettings?: Prisma.company_arca_settingsCreateNestedOneWithoutCompanyInput
   whatsappReportSettings?: Prisma.company_whatsapp_report_settingsCreateNestedOneWithoutCompanyInput
   whatsappReportRuns?: Prisma.company_whatsapp_report_runsCreateNestedManyWithoutCompanyInput
@@ -2046,6 +2100,7 @@ export type companiesUncheckedCreateWithoutCompanyUsersInput = {
   updated_by?: string | null
   deleted_by?: string | null
   tablePreferences?: Prisma.user_table_preferencesUncheckedCreateNestedManyWithoutCompanyInput
+  arcaInvoiceTests?: Prisma.arca_invoice_testsUncheckedCreateNestedManyWithoutCompanyInput
   arcaSettings?: Prisma.company_arca_settingsUncheckedCreateNestedOneWithoutCompanyInput
   whatsappReportSettings?: Prisma.company_whatsapp_report_settingsUncheckedCreateNestedOneWithoutCompanyInput
   whatsappReportRuns?: Prisma.company_whatsapp_report_runsUncheckedCreateNestedManyWithoutCompanyInput
@@ -2094,6 +2149,7 @@ export type companiesUpdateWithoutCompanyUsersInput = {
   updated_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   deleted_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   tablePreferences?: Prisma.user_table_preferencesUpdateManyWithoutCompanyNestedInput
+  arcaInvoiceTests?: Prisma.arca_invoice_testsUpdateManyWithoutCompanyNestedInput
   arcaSettings?: Prisma.company_arca_settingsUpdateOneWithoutCompanyNestedInput
   whatsappReportSettings?: Prisma.company_whatsapp_report_settingsUpdateOneWithoutCompanyNestedInput
   whatsappReportRuns?: Prisma.company_whatsapp_report_runsUpdateManyWithoutCompanyNestedInput
@@ -2126,6 +2182,7 @@ export type companiesUncheckedUpdateWithoutCompanyUsersInput = {
   updated_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   deleted_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   tablePreferences?: Prisma.user_table_preferencesUncheckedUpdateManyWithoutCompanyNestedInput
+  arcaInvoiceTests?: Prisma.arca_invoice_testsUncheckedUpdateManyWithoutCompanyNestedInput
   arcaSettings?: Prisma.company_arca_settingsUncheckedUpdateOneWithoutCompanyNestedInput
   whatsappReportSettings?: Prisma.company_whatsapp_report_settingsUncheckedUpdateOneWithoutCompanyNestedInput
   whatsappReportRuns?: Prisma.company_whatsapp_report_runsUncheckedUpdateManyWithoutCompanyNestedInput
@@ -2159,6 +2216,7 @@ export type companiesCreateWithoutPlatformAdminScopesInput = {
   deleted_by?: string | null
   companyUsers?: Prisma.company_usersCreateNestedManyWithoutCompanyInput
   tablePreferences?: Prisma.user_table_preferencesCreateNestedManyWithoutCompanyInput
+  arcaInvoiceTests?: Prisma.arca_invoice_testsCreateNestedManyWithoutCompanyInput
   arcaSettings?: Prisma.company_arca_settingsCreateNestedOneWithoutCompanyInput
   whatsappReportSettings?: Prisma.company_whatsapp_report_settingsCreateNestedOneWithoutCompanyInput
   whatsappReportRuns?: Prisma.company_whatsapp_report_runsCreateNestedManyWithoutCompanyInput
@@ -2191,6 +2249,7 @@ export type companiesUncheckedCreateWithoutPlatformAdminScopesInput = {
   deleted_by?: string | null
   companyUsers?: Prisma.company_usersUncheckedCreateNestedManyWithoutCompanyInput
   tablePreferences?: Prisma.user_table_preferencesUncheckedCreateNestedManyWithoutCompanyInput
+  arcaInvoiceTests?: Prisma.arca_invoice_testsUncheckedCreateNestedManyWithoutCompanyInput
   arcaSettings?: Prisma.company_arca_settingsUncheckedCreateNestedOneWithoutCompanyInput
   whatsappReportSettings?: Prisma.company_whatsapp_report_settingsUncheckedCreateNestedOneWithoutCompanyInput
   whatsappReportRuns?: Prisma.company_whatsapp_report_runsUncheckedCreateNestedManyWithoutCompanyInput
@@ -2239,6 +2298,7 @@ export type companiesUpdateWithoutPlatformAdminScopesInput = {
   deleted_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   companyUsers?: Prisma.company_usersUpdateManyWithoutCompanyNestedInput
   tablePreferences?: Prisma.user_table_preferencesUpdateManyWithoutCompanyNestedInput
+  arcaInvoiceTests?: Prisma.arca_invoice_testsUpdateManyWithoutCompanyNestedInput
   arcaSettings?: Prisma.company_arca_settingsUpdateOneWithoutCompanyNestedInput
   whatsappReportSettings?: Prisma.company_whatsapp_report_settingsUpdateOneWithoutCompanyNestedInput
   whatsappReportRuns?: Prisma.company_whatsapp_report_runsUpdateManyWithoutCompanyNestedInput
@@ -2271,10 +2331,159 @@ export type companiesUncheckedUpdateWithoutPlatformAdminScopesInput = {
   deleted_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   companyUsers?: Prisma.company_usersUncheckedUpdateManyWithoutCompanyNestedInput
   tablePreferences?: Prisma.user_table_preferencesUncheckedUpdateManyWithoutCompanyNestedInput
+  arcaInvoiceTests?: Prisma.arca_invoice_testsUncheckedUpdateManyWithoutCompanyNestedInput
   arcaSettings?: Prisma.company_arca_settingsUncheckedUpdateOneWithoutCompanyNestedInput
   whatsappReportSettings?: Prisma.company_whatsapp_report_settingsUncheckedUpdateOneWithoutCompanyNestedInput
   whatsappReportRuns?: Prisma.company_whatsapp_report_runsUncheckedUpdateManyWithoutCompanyNestedInput
   mcpGrants?: Prisma.mcp_oauth_grantsUncheckedUpdateManyWithoutCompanyNestedInput
+  subscription?: Prisma.company_subscriptionsUncheckedUpdateOneWithoutCompanyNestedInput
+  moduleOverrides?: Prisma.company_module_overridesUncheckedUpdateManyWithoutCompanyNestedInput
+  ownedTreasuryShares?: Prisma.intercompany_treasury_sharesUncheckedUpdateManyWithoutOwner_companyNestedInput
+  receivedTreasuryShares?: Prisma.intercompany_treasury_sharesUncheckedUpdateManyWithoutConsumer_companyNestedInput
+  ownedTaskExternalShares?: Prisma.task_external_sharesUncheckedUpdateManyWithoutOwner_companyNestedInput
+  receivedTaskExternalShares?: Prisma.task_external_sharesUncheckedUpdateManyWithoutRecipient_companyNestedInput
+  sourceTreasuryOperations?: Prisma.intercompany_treasury_operationsUncheckedUpdateManyWithoutSource_companyNestedInput
+  fundTreasuryOperations?: Prisma.intercompany_treasury_operationsUncheckedUpdateManyWithoutFund_companyNestedInput
+}
+
+export type companiesCreateWithoutArcaInvoiceTestsInput = {
+  id?: string
+  name: string
+  tax_id?: string | null
+  vat_condition?: string | null
+  address?: string | null
+  email?: string | null
+  phone?: string | null
+  subdomain?: string | null
+  schema_name?: string | null
+  created_at?: Date | string
+  updated_at?: Date | string
+  deleted_at?: Date | string | null
+  created_by?: string | null
+  updated_by?: string | null
+  deleted_by?: string | null
+  companyUsers?: Prisma.company_usersCreateNestedManyWithoutCompanyInput
+  tablePreferences?: Prisma.user_table_preferencesCreateNestedManyWithoutCompanyInput
+  arcaSettings?: Prisma.company_arca_settingsCreateNestedOneWithoutCompanyInput
+  whatsappReportSettings?: Prisma.company_whatsapp_report_settingsCreateNestedOneWithoutCompanyInput
+  whatsappReportRuns?: Prisma.company_whatsapp_report_runsCreateNestedManyWithoutCompanyInput
+  mcpGrants?: Prisma.mcp_oauth_grantsCreateNestedManyWithoutCompanyInput
+  platformAdminScopes?: Prisma.platform_admin_company_scopesCreateNestedManyWithoutCompanyInput
+  subscription?: Prisma.company_subscriptionsCreateNestedOneWithoutCompanyInput
+  moduleOverrides?: Prisma.company_module_overridesCreateNestedManyWithoutCompanyInput
+  ownedTreasuryShares?: Prisma.intercompany_treasury_sharesCreateNestedManyWithoutOwner_companyInput
+  receivedTreasuryShares?: Prisma.intercompany_treasury_sharesCreateNestedManyWithoutConsumer_companyInput
+  ownedTaskExternalShares?: Prisma.task_external_sharesCreateNestedManyWithoutOwner_companyInput
+  receivedTaskExternalShares?: Prisma.task_external_sharesCreateNestedManyWithoutRecipient_companyInput
+  sourceTreasuryOperations?: Prisma.intercompany_treasury_operationsCreateNestedManyWithoutSource_companyInput
+  fundTreasuryOperations?: Prisma.intercompany_treasury_operationsCreateNestedManyWithoutFund_companyInput
+}
+
+export type companiesUncheckedCreateWithoutArcaInvoiceTestsInput = {
+  id?: string
+  name: string
+  tax_id?: string | null
+  vat_condition?: string | null
+  address?: string | null
+  email?: string | null
+  phone?: string | null
+  subdomain?: string | null
+  schema_name?: string | null
+  created_at?: Date | string
+  updated_at?: Date | string
+  deleted_at?: Date | string | null
+  created_by?: string | null
+  updated_by?: string | null
+  deleted_by?: string | null
+  companyUsers?: Prisma.company_usersUncheckedCreateNestedManyWithoutCompanyInput
+  tablePreferences?: Prisma.user_table_preferencesUncheckedCreateNestedManyWithoutCompanyInput
+  arcaSettings?: Prisma.company_arca_settingsUncheckedCreateNestedOneWithoutCompanyInput
+  whatsappReportSettings?: Prisma.company_whatsapp_report_settingsUncheckedCreateNestedOneWithoutCompanyInput
+  whatsappReportRuns?: Prisma.company_whatsapp_report_runsUncheckedCreateNestedManyWithoutCompanyInput
+  mcpGrants?: Prisma.mcp_oauth_grantsUncheckedCreateNestedManyWithoutCompanyInput
+  platformAdminScopes?: Prisma.platform_admin_company_scopesUncheckedCreateNestedManyWithoutCompanyInput
+  subscription?: Prisma.company_subscriptionsUncheckedCreateNestedOneWithoutCompanyInput
+  moduleOverrides?: Prisma.company_module_overridesUncheckedCreateNestedManyWithoutCompanyInput
+  ownedTreasuryShares?: Prisma.intercompany_treasury_sharesUncheckedCreateNestedManyWithoutOwner_companyInput
+  receivedTreasuryShares?: Prisma.intercompany_treasury_sharesUncheckedCreateNestedManyWithoutConsumer_companyInput
+  ownedTaskExternalShares?: Prisma.task_external_sharesUncheckedCreateNestedManyWithoutOwner_companyInput
+  receivedTaskExternalShares?: Prisma.task_external_sharesUncheckedCreateNestedManyWithoutRecipient_companyInput
+  sourceTreasuryOperations?: Prisma.intercompany_treasury_operationsUncheckedCreateNestedManyWithoutSource_companyInput
+  fundTreasuryOperations?: Prisma.intercompany_treasury_operationsUncheckedCreateNestedManyWithoutFund_companyInput
+}
+
+export type companiesCreateOrConnectWithoutArcaInvoiceTestsInput = {
+  where: Prisma.companiesWhereUniqueInput
+  create: Prisma.XOR<Prisma.companiesCreateWithoutArcaInvoiceTestsInput, Prisma.companiesUncheckedCreateWithoutArcaInvoiceTestsInput>
+}
+
+export type companiesUpsertWithoutArcaInvoiceTestsInput = {
+  update: Prisma.XOR<Prisma.companiesUpdateWithoutArcaInvoiceTestsInput, Prisma.companiesUncheckedUpdateWithoutArcaInvoiceTestsInput>
+  create: Prisma.XOR<Prisma.companiesCreateWithoutArcaInvoiceTestsInput, Prisma.companiesUncheckedCreateWithoutArcaInvoiceTestsInput>
+  where?: Prisma.companiesWhereInput
+}
+
+export type companiesUpdateToOneWithWhereWithoutArcaInvoiceTestsInput = {
+  where?: Prisma.companiesWhereInput
+  data: Prisma.XOR<Prisma.companiesUpdateWithoutArcaInvoiceTestsInput, Prisma.companiesUncheckedUpdateWithoutArcaInvoiceTestsInput>
+}
+
+export type companiesUpdateWithoutArcaInvoiceTestsInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  name?: Prisma.StringFieldUpdateOperationsInput | string
+  tax_id?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  vat_condition?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  address?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  phone?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  subdomain?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  schema_name?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  created_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updated_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  deleted_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  created_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  updated_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  deleted_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  companyUsers?: Prisma.company_usersUpdateManyWithoutCompanyNestedInput
+  tablePreferences?: Prisma.user_table_preferencesUpdateManyWithoutCompanyNestedInput
+  arcaSettings?: Prisma.company_arca_settingsUpdateOneWithoutCompanyNestedInput
+  whatsappReportSettings?: Prisma.company_whatsapp_report_settingsUpdateOneWithoutCompanyNestedInput
+  whatsappReportRuns?: Prisma.company_whatsapp_report_runsUpdateManyWithoutCompanyNestedInput
+  mcpGrants?: Prisma.mcp_oauth_grantsUpdateManyWithoutCompanyNestedInput
+  platformAdminScopes?: Prisma.platform_admin_company_scopesUpdateManyWithoutCompanyNestedInput
+  subscription?: Prisma.company_subscriptionsUpdateOneWithoutCompanyNestedInput
+  moduleOverrides?: Prisma.company_module_overridesUpdateManyWithoutCompanyNestedInput
+  ownedTreasuryShares?: Prisma.intercompany_treasury_sharesUpdateManyWithoutOwner_companyNestedInput
+  receivedTreasuryShares?: Prisma.intercompany_treasury_sharesUpdateManyWithoutConsumer_companyNestedInput
+  ownedTaskExternalShares?: Prisma.task_external_sharesUpdateManyWithoutOwner_companyNestedInput
+  receivedTaskExternalShares?: Prisma.task_external_sharesUpdateManyWithoutRecipient_companyNestedInput
+  sourceTreasuryOperations?: Prisma.intercompany_treasury_operationsUpdateManyWithoutSource_companyNestedInput
+  fundTreasuryOperations?: Prisma.intercompany_treasury_operationsUpdateManyWithoutFund_companyNestedInput
+}
+
+export type companiesUncheckedUpdateWithoutArcaInvoiceTestsInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  name?: Prisma.StringFieldUpdateOperationsInput | string
+  tax_id?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  vat_condition?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  address?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  phone?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  subdomain?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  schema_name?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  created_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updated_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  deleted_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  created_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  updated_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  deleted_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  companyUsers?: Prisma.company_usersUncheckedUpdateManyWithoutCompanyNestedInput
+  tablePreferences?: Prisma.user_table_preferencesUncheckedUpdateManyWithoutCompanyNestedInput
+  arcaSettings?: Prisma.company_arca_settingsUncheckedUpdateOneWithoutCompanyNestedInput
+  whatsappReportSettings?: Prisma.company_whatsapp_report_settingsUncheckedUpdateOneWithoutCompanyNestedInput
+  whatsappReportRuns?: Prisma.company_whatsapp_report_runsUncheckedUpdateManyWithoutCompanyNestedInput
+  mcpGrants?: Prisma.mcp_oauth_grantsUncheckedUpdateManyWithoutCompanyNestedInput
+  platformAdminScopes?: Prisma.platform_admin_company_scopesUncheckedUpdateManyWithoutCompanyNestedInput
   subscription?: Prisma.company_subscriptionsUncheckedUpdateOneWithoutCompanyNestedInput
   moduleOverrides?: Prisma.company_module_overridesUncheckedUpdateManyWithoutCompanyNestedInput
   ownedTreasuryShares?: Prisma.intercompany_treasury_sharesUncheckedUpdateManyWithoutOwner_companyNestedInput
@@ -2303,6 +2512,7 @@ export type companiesCreateWithoutArcaSettingsInput = {
   deleted_by?: string | null
   companyUsers?: Prisma.company_usersCreateNestedManyWithoutCompanyInput
   tablePreferences?: Prisma.user_table_preferencesCreateNestedManyWithoutCompanyInput
+  arcaInvoiceTests?: Prisma.arca_invoice_testsCreateNestedManyWithoutCompanyInput
   whatsappReportSettings?: Prisma.company_whatsapp_report_settingsCreateNestedOneWithoutCompanyInput
   whatsappReportRuns?: Prisma.company_whatsapp_report_runsCreateNestedManyWithoutCompanyInput
   mcpGrants?: Prisma.mcp_oauth_grantsCreateNestedManyWithoutCompanyInput
@@ -2335,6 +2545,7 @@ export type companiesUncheckedCreateWithoutArcaSettingsInput = {
   deleted_by?: string | null
   companyUsers?: Prisma.company_usersUncheckedCreateNestedManyWithoutCompanyInput
   tablePreferences?: Prisma.user_table_preferencesUncheckedCreateNestedManyWithoutCompanyInput
+  arcaInvoiceTests?: Prisma.arca_invoice_testsUncheckedCreateNestedManyWithoutCompanyInput
   whatsappReportSettings?: Prisma.company_whatsapp_report_settingsUncheckedCreateNestedOneWithoutCompanyInput
   whatsappReportRuns?: Prisma.company_whatsapp_report_runsUncheckedCreateNestedManyWithoutCompanyInput
   mcpGrants?: Prisma.mcp_oauth_grantsUncheckedCreateNestedManyWithoutCompanyInput
@@ -2383,6 +2594,7 @@ export type companiesUpdateWithoutArcaSettingsInput = {
   deleted_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   companyUsers?: Prisma.company_usersUpdateManyWithoutCompanyNestedInput
   tablePreferences?: Prisma.user_table_preferencesUpdateManyWithoutCompanyNestedInput
+  arcaInvoiceTests?: Prisma.arca_invoice_testsUpdateManyWithoutCompanyNestedInput
   whatsappReportSettings?: Prisma.company_whatsapp_report_settingsUpdateOneWithoutCompanyNestedInput
   whatsappReportRuns?: Prisma.company_whatsapp_report_runsUpdateManyWithoutCompanyNestedInput
   mcpGrants?: Prisma.mcp_oauth_grantsUpdateManyWithoutCompanyNestedInput
@@ -2415,6 +2627,7 @@ export type companiesUncheckedUpdateWithoutArcaSettingsInput = {
   deleted_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   companyUsers?: Prisma.company_usersUncheckedUpdateManyWithoutCompanyNestedInput
   tablePreferences?: Prisma.user_table_preferencesUncheckedUpdateManyWithoutCompanyNestedInput
+  arcaInvoiceTests?: Prisma.arca_invoice_testsUncheckedUpdateManyWithoutCompanyNestedInput
   whatsappReportSettings?: Prisma.company_whatsapp_report_settingsUncheckedUpdateOneWithoutCompanyNestedInput
   whatsappReportRuns?: Prisma.company_whatsapp_report_runsUncheckedUpdateManyWithoutCompanyNestedInput
   mcpGrants?: Prisma.mcp_oauth_grantsUncheckedUpdateManyWithoutCompanyNestedInput
@@ -2446,6 +2659,7 @@ export type companiesCreateWithoutTablePreferencesInput = {
   updated_by?: string | null
   deleted_by?: string | null
   companyUsers?: Prisma.company_usersCreateNestedManyWithoutCompanyInput
+  arcaInvoiceTests?: Prisma.arca_invoice_testsCreateNestedManyWithoutCompanyInput
   arcaSettings?: Prisma.company_arca_settingsCreateNestedOneWithoutCompanyInput
   whatsappReportSettings?: Prisma.company_whatsapp_report_settingsCreateNestedOneWithoutCompanyInput
   whatsappReportRuns?: Prisma.company_whatsapp_report_runsCreateNestedManyWithoutCompanyInput
@@ -2478,6 +2692,7 @@ export type companiesUncheckedCreateWithoutTablePreferencesInput = {
   updated_by?: string | null
   deleted_by?: string | null
   companyUsers?: Prisma.company_usersUncheckedCreateNestedManyWithoutCompanyInput
+  arcaInvoiceTests?: Prisma.arca_invoice_testsUncheckedCreateNestedManyWithoutCompanyInput
   arcaSettings?: Prisma.company_arca_settingsUncheckedCreateNestedOneWithoutCompanyInput
   whatsappReportSettings?: Prisma.company_whatsapp_report_settingsUncheckedCreateNestedOneWithoutCompanyInput
   whatsappReportRuns?: Prisma.company_whatsapp_report_runsUncheckedCreateNestedManyWithoutCompanyInput
@@ -2526,6 +2741,7 @@ export type companiesUpdateWithoutTablePreferencesInput = {
   updated_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   deleted_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   companyUsers?: Prisma.company_usersUpdateManyWithoutCompanyNestedInput
+  arcaInvoiceTests?: Prisma.arca_invoice_testsUpdateManyWithoutCompanyNestedInput
   arcaSettings?: Prisma.company_arca_settingsUpdateOneWithoutCompanyNestedInput
   whatsappReportSettings?: Prisma.company_whatsapp_report_settingsUpdateOneWithoutCompanyNestedInput
   whatsappReportRuns?: Prisma.company_whatsapp_report_runsUpdateManyWithoutCompanyNestedInput
@@ -2558,6 +2774,7 @@ export type companiesUncheckedUpdateWithoutTablePreferencesInput = {
   updated_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   deleted_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   companyUsers?: Prisma.company_usersUncheckedUpdateManyWithoutCompanyNestedInput
+  arcaInvoiceTests?: Prisma.arca_invoice_testsUncheckedUpdateManyWithoutCompanyNestedInput
   arcaSettings?: Prisma.company_arca_settingsUncheckedUpdateOneWithoutCompanyNestedInput
   whatsappReportSettings?: Prisma.company_whatsapp_report_settingsUncheckedUpdateOneWithoutCompanyNestedInput
   whatsappReportRuns?: Prisma.company_whatsapp_report_runsUncheckedUpdateManyWithoutCompanyNestedInput
@@ -2591,6 +2808,7 @@ export type companiesCreateWithoutWhatsappReportSettingsInput = {
   deleted_by?: string | null
   companyUsers?: Prisma.company_usersCreateNestedManyWithoutCompanyInput
   tablePreferences?: Prisma.user_table_preferencesCreateNestedManyWithoutCompanyInput
+  arcaInvoiceTests?: Prisma.arca_invoice_testsCreateNestedManyWithoutCompanyInput
   arcaSettings?: Prisma.company_arca_settingsCreateNestedOneWithoutCompanyInput
   whatsappReportRuns?: Prisma.company_whatsapp_report_runsCreateNestedManyWithoutCompanyInput
   mcpGrants?: Prisma.mcp_oauth_grantsCreateNestedManyWithoutCompanyInput
@@ -2623,6 +2841,7 @@ export type companiesUncheckedCreateWithoutWhatsappReportSettingsInput = {
   deleted_by?: string | null
   companyUsers?: Prisma.company_usersUncheckedCreateNestedManyWithoutCompanyInput
   tablePreferences?: Prisma.user_table_preferencesUncheckedCreateNestedManyWithoutCompanyInput
+  arcaInvoiceTests?: Prisma.arca_invoice_testsUncheckedCreateNestedManyWithoutCompanyInput
   arcaSettings?: Prisma.company_arca_settingsUncheckedCreateNestedOneWithoutCompanyInput
   whatsappReportRuns?: Prisma.company_whatsapp_report_runsUncheckedCreateNestedManyWithoutCompanyInput
   mcpGrants?: Prisma.mcp_oauth_grantsUncheckedCreateNestedManyWithoutCompanyInput
@@ -2671,6 +2890,7 @@ export type companiesUpdateWithoutWhatsappReportSettingsInput = {
   deleted_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   companyUsers?: Prisma.company_usersUpdateManyWithoutCompanyNestedInput
   tablePreferences?: Prisma.user_table_preferencesUpdateManyWithoutCompanyNestedInput
+  arcaInvoiceTests?: Prisma.arca_invoice_testsUpdateManyWithoutCompanyNestedInput
   arcaSettings?: Prisma.company_arca_settingsUpdateOneWithoutCompanyNestedInput
   whatsappReportRuns?: Prisma.company_whatsapp_report_runsUpdateManyWithoutCompanyNestedInput
   mcpGrants?: Prisma.mcp_oauth_grantsUpdateManyWithoutCompanyNestedInput
@@ -2703,6 +2923,7 @@ export type companiesUncheckedUpdateWithoutWhatsappReportSettingsInput = {
   deleted_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   companyUsers?: Prisma.company_usersUncheckedUpdateManyWithoutCompanyNestedInput
   tablePreferences?: Prisma.user_table_preferencesUncheckedUpdateManyWithoutCompanyNestedInput
+  arcaInvoiceTests?: Prisma.arca_invoice_testsUncheckedUpdateManyWithoutCompanyNestedInput
   arcaSettings?: Prisma.company_arca_settingsUncheckedUpdateOneWithoutCompanyNestedInput
   whatsappReportRuns?: Prisma.company_whatsapp_report_runsUncheckedUpdateManyWithoutCompanyNestedInput
   mcpGrants?: Prisma.mcp_oauth_grantsUncheckedUpdateManyWithoutCompanyNestedInput
@@ -2735,6 +2956,7 @@ export type companiesCreateWithoutWhatsappReportRunsInput = {
   deleted_by?: string | null
   companyUsers?: Prisma.company_usersCreateNestedManyWithoutCompanyInput
   tablePreferences?: Prisma.user_table_preferencesCreateNestedManyWithoutCompanyInput
+  arcaInvoiceTests?: Prisma.arca_invoice_testsCreateNestedManyWithoutCompanyInput
   arcaSettings?: Prisma.company_arca_settingsCreateNestedOneWithoutCompanyInput
   whatsappReportSettings?: Prisma.company_whatsapp_report_settingsCreateNestedOneWithoutCompanyInput
   mcpGrants?: Prisma.mcp_oauth_grantsCreateNestedManyWithoutCompanyInput
@@ -2767,6 +2989,7 @@ export type companiesUncheckedCreateWithoutWhatsappReportRunsInput = {
   deleted_by?: string | null
   companyUsers?: Prisma.company_usersUncheckedCreateNestedManyWithoutCompanyInput
   tablePreferences?: Prisma.user_table_preferencesUncheckedCreateNestedManyWithoutCompanyInput
+  arcaInvoiceTests?: Prisma.arca_invoice_testsUncheckedCreateNestedManyWithoutCompanyInput
   arcaSettings?: Prisma.company_arca_settingsUncheckedCreateNestedOneWithoutCompanyInput
   whatsappReportSettings?: Prisma.company_whatsapp_report_settingsUncheckedCreateNestedOneWithoutCompanyInput
   mcpGrants?: Prisma.mcp_oauth_grantsUncheckedCreateNestedManyWithoutCompanyInput
@@ -2815,6 +3038,7 @@ export type companiesUpdateWithoutWhatsappReportRunsInput = {
   deleted_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   companyUsers?: Prisma.company_usersUpdateManyWithoutCompanyNestedInput
   tablePreferences?: Prisma.user_table_preferencesUpdateManyWithoutCompanyNestedInput
+  arcaInvoiceTests?: Prisma.arca_invoice_testsUpdateManyWithoutCompanyNestedInput
   arcaSettings?: Prisma.company_arca_settingsUpdateOneWithoutCompanyNestedInput
   whatsappReportSettings?: Prisma.company_whatsapp_report_settingsUpdateOneWithoutCompanyNestedInput
   mcpGrants?: Prisma.mcp_oauth_grantsUpdateManyWithoutCompanyNestedInput
@@ -2847,6 +3071,7 @@ export type companiesUncheckedUpdateWithoutWhatsappReportRunsInput = {
   deleted_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   companyUsers?: Prisma.company_usersUncheckedUpdateManyWithoutCompanyNestedInput
   tablePreferences?: Prisma.user_table_preferencesUncheckedUpdateManyWithoutCompanyNestedInput
+  arcaInvoiceTests?: Prisma.arca_invoice_testsUncheckedUpdateManyWithoutCompanyNestedInput
   arcaSettings?: Prisma.company_arca_settingsUncheckedUpdateOneWithoutCompanyNestedInput
   whatsappReportSettings?: Prisma.company_whatsapp_report_settingsUncheckedUpdateOneWithoutCompanyNestedInput
   mcpGrants?: Prisma.mcp_oauth_grantsUncheckedUpdateManyWithoutCompanyNestedInput
@@ -2879,6 +3104,7 @@ export type companiesCreateWithoutMcpGrantsInput = {
   deleted_by?: string | null
   companyUsers?: Prisma.company_usersCreateNestedManyWithoutCompanyInput
   tablePreferences?: Prisma.user_table_preferencesCreateNestedManyWithoutCompanyInput
+  arcaInvoiceTests?: Prisma.arca_invoice_testsCreateNestedManyWithoutCompanyInput
   arcaSettings?: Prisma.company_arca_settingsCreateNestedOneWithoutCompanyInput
   whatsappReportSettings?: Prisma.company_whatsapp_report_settingsCreateNestedOneWithoutCompanyInput
   whatsappReportRuns?: Prisma.company_whatsapp_report_runsCreateNestedManyWithoutCompanyInput
@@ -2911,6 +3137,7 @@ export type companiesUncheckedCreateWithoutMcpGrantsInput = {
   deleted_by?: string | null
   companyUsers?: Prisma.company_usersUncheckedCreateNestedManyWithoutCompanyInput
   tablePreferences?: Prisma.user_table_preferencesUncheckedCreateNestedManyWithoutCompanyInput
+  arcaInvoiceTests?: Prisma.arca_invoice_testsUncheckedCreateNestedManyWithoutCompanyInput
   arcaSettings?: Prisma.company_arca_settingsUncheckedCreateNestedOneWithoutCompanyInput
   whatsappReportSettings?: Prisma.company_whatsapp_report_settingsUncheckedCreateNestedOneWithoutCompanyInput
   whatsappReportRuns?: Prisma.company_whatsapp_report_runsUncheckedCreateNestedManyWithoutCompanyInput
@@ -2959,6 +3186,7 @@ export type companiesUpdateWithoutMcpGrantsInput = {
   deleted_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   companyUsers?: Prisma.company_usersUpdateManyWithoutCompanyNestedInput
   tablePreferences?: Prisma.user_table_preferencesUpdateManyWithoutCompanyNestedInput
+  arcaInvoiceTests?: Prisma.arca_invoice_testsUpdateManyWithoutCompanyNestedInput
   arcaSettings?: Prisma.company_arca_settingsUpdateOneWithoutCompanyNestedInput
   whatsappReportSettings?: Prisma.company_whatsapp_report_settingsUpdateOneWithoutCompanyNestedInput
   whatsappReportRuns?: Prisma.company_whatsapp_report_runsUpdateManyWithoutCompanyNestedInput
@@ -2991,6 +3219,7 @@ export type companiesUncheckedUpdateWithoutMcpGrantsInput = {
   deleted_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   companyUsers?: Prisma.company_usersUncheckedUpdateManyWithoutCompanyNestedInput
   tablePreferences?: Prisma.user_table_preferencesUncheckedUpdateManyWithoutCompanyNestedInput
+  arcaInvoiceTests?: Prisma.arca_invoice_testsUncheckedUpdateManyWithoutCompanyNestedInput
   arcaSettings?: Prisma.company_arca_settingsUncheckedUpdateOneWithoutCompanyNestedInput
   whatsappReportSettings?: Prisma.company_whatsapp_report_settingsUncheckedUpdateOneWithoutCompanyNestedInput
   whatsappReportRuns?: Prisma.company_whatsapp_report_runsUncheckedUpdateManyWithoutCompanyNestedInput
@@ -3013,6 +3242,7 @@ export type companiesUncheckedUpdateWithoutMcpGrantsInput = {
 export type CompaniesCountOutputType = {
   companyUsers: number
   tablePreferences: number
+  arcaInvoiceTests: number
   whatsappReportRuns: number
   mcpGrants: number
   platformAdminScopes: number
@@ -3028,6 +3258,7 @@ export type CompaniesCountOutputType = {
 export type CompaniesCountOutputTypeSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   companyUsers?: boolean | CompaniesCountOutputTypeCountCompanyUsersArgs
   tablePreferences?: boolean | CompaniesCountOutputTypeCountTablePreferencesArgs
+  arcaInvoiceTests?: boolean | CompaniesCountOutputTypeCountArcaInvoiceTestsArgs
   whatsappReportRuns?: boolean | CompaniesCountOutputTypeCountWhatsappReportRunsArgs
   mcpGrants?: boolean | CompaniesCountOutputTypeCountMcpGrantsArgs
   platformAdminScopes?: boolean | CompaniesCountOutputTypeCountPlatformAdminScopesArgs
@@ -3062,6 +3293,13 @@ export type CompaniesCountOutputTypeCountCompanyUsersArgs<ExtArgs extends runtim
  */
 export type CompaniesCountOutputTypeCountTablePreferencesArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   where?: Prisma.user_table_preferencesWhereInput
+}
+
+/**
+ * CompaniesCountOutputType without action
+ */
+export type CompaniesCountOutputTypeCountArcaInvoiceTestsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  where?: Prisma.arca_invoice_testsWhereInput
 }
 
 /**
@@ -3153,6 +3391,7 @@ export type companiesSelect<ExtArgs extends runtime.Types.Extensions.InternalArg
   deleted_by?: boolean
   companyUsers?: boolean | Prisma.companies$companyUsersArgs<ExtArgs>
   tablePreferences?: boolean | Prisma.companies$tablePreferencesArgs<ExtArgs>
+  arcaInvoiceTests?: boolean | Prisma.companies$arcaInvoiceTestsArgs<ExtArgs>
   arcaSettings?: boolean | Prisma.companies$arcaSettingsArgs<ExtArgs>
   whatsappReportSettings?: boolean | Prisma.companies$whatsappReportSettingsArgs<ExtArgs>
   whatsappReportRuns?: boolean | Prisma.companies$whatsappReportRunsArgs<ExtArgs>
@@ -3227,6 +3466,7 @@ export type companiesOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs 
 export type companiesInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   companyUsers?: boolean | Prisma.companies$companyUsersArgs<ExtArgs>
   tablePreferences?: boolean | Prisma.companies$tablePreferencesArgs<ExtArgs>
+  arcaInvoiceTests?: boolean | Prisma.companies$arcaInvoiceTestsArgs<ExtArgs>
   arcaSettings?: boolean | Prisma.companies$arcaSettingsArgs<ExtArgs>
   whatsappReportSettings?: boolean | Prisma.companies$whatsappReportSettingsArgs<ExtArgs>
   whatsappReportRuns?: boolean | Prisma.companies$whatsappReportRunsArgs<ExtArgs>
@@ -3250,6 +3490,7 @@ export type $companiesPayload<ExtArgs extends runtime.Types.Extensions.InternalA
   objects: {
     companyUsers: Prisma.$company_usersPayload<ExtArgs>[]
     tablePreferences: Prisma.$user_table_preferencesPayload<ExtArgs>[]
+    arcaInvoiceTests: Prisma.$arca_invoice_testsPayload<ExtArgs>[]
     arcaSettings: Prisma.$company_arca_settingsPayload<ExtArgs> | null
     whatsappReportSettings: Prisma.$company_whatsapp_report_settingsPayload<ExtArgs> | null
     whatsappReportRuns: Prisma.$company_whatsapp_report_runsPayload<ExtArgs>[]
@@ -3676,6 +3917,7 @@ export interface Prisma__companiesClient<T, Null = never, ExtArgs extends runtim
   readonly [Symbol.toStringTag]: "PrismaPromise"
   companyUsers<T extends Prisma.companies$companyUsersArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.companies$companyUsersArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$company_usersPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   tablePreferences<T extends Prisma.companies$tablePreferencesArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.companies$tablePreferencesArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$user_table_preferencesPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
+  arcaInvoiceTests<T extends Prisma.companies$arcaInvoiceTestsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.companies$arcaInvoiceTestsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$arca_invoice_testsPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   arcaSettings<T extends Prisma.companies$arcaSettingsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.companies$arcaSettingsArgs<ExtArgs>>): Prisma.Prisma__company_arca_settingsClient<runtime.Types.Result.GetResult<Prisma.$company_arca_settingsPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
   whatsappReportSettings<T extends Prisma.companies$whatsappReportSettingsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.companies$whatsappReportSettingsArgs<ExtArgs>>): Prisma.Prisma__company_whatsapp_report_settingsClient<runtime.Types.Result.GetResult<Prisma.$company_whatsapp_report_settingsPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
   whatsappReportRuns<T extends Prisma.companies$whatsappReportRunsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.companies$whatsappReportRunsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$company_whatsapp_report_runsPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
@@ -4171,6 +4413,30 @@ export type companies$tablePreferencesArgs<ExtArgs extends runtime.Types.Extensi
   take?: number
   skip?: number
   distinct?: Prisma.User_table_preferencesScalarFieldEnum | Prisma.User_table_preferencesScalarFieldEnum[]
+}
+
+/**
+ * companies.arcaInvoiceTests
+ */
+export type companies$arcaInvoiceTestsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the arca_invoice_tests
+   */
+  select?: Prisma.arca_invoice_testsSelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the arca_invoice_tests
+   */
+  omit?: Prisma.arca_invoice_testsOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.arca_invoice_testsInclude<ExtArgs> | null
+  where?: Prisma.arca_invoice_testsWhereInput
+  orderBy?: Prisma.arca_invoice_testsOrderByWithRelationInput | Prisma.arca_invoice_testsOrderByWithRelationInput[]
+  cursor?: Prisma.arca_invoice_testsWhereUniqueInput
+  take?: number
+  skip?: number
+  distinct?: Prisma.Arca_invoice_testsScalarFieldEnum | Prisma.Arca_invoice_testsScalarFieldEnum[]
 }
 
 /**

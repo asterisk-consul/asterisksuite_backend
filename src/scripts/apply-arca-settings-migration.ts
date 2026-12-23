@@ -11,14 +11,24 @@ async function main() {
     resolve('prisma/migrations/20261103_arca_homologation_settings/migration.sql'),
     'utf8',
   );
+  const productionSql = await readFile(
+    resolve('prisma/migrations/20261222_arca_production/migration.sql'),
+    'utf8',
+  );
+  const invoiceSql = await readFile(
+    resolve('prisma/migrations/20261223_arca_invoice_tests/migration.sql'),
+    'utf8',
+  );
   const client = new Client({ connectionString: publicUrl });
   await client.connect();
 
   try {
     await client.query('BEGIN');
     await client.query(sql);
+    await client.query(productionSql);
+    await client.query(invoiceSql);
     await client.query('COMMIT');
-    console.log('Configuración de homologación de ARCA aplicada a la base pública.');
+    console.log('Configuración de homologación y producción de ARCA aplicada a la base pública.');
   } catch (error) {
     await client.query('ROLLBACK');
     throw error;
