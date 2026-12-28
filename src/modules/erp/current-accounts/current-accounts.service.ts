@@ -15,8 +15,8 @@ import { recalculateCurrentAccountLedger, removeDocumentAccountEffects } from '.
 import { documentAdjustmentAmounts, getDocumentBalanceAdjustmentTotals } from './document-balance-adjustments';
 import { getPurchaseCreditNoteTotalsByInvoice, getSalesCreditNoteTotalsByInvoice } from '../documents/utils/credit-note-balance';
 import { readUsdAccountStatement, usdAccountBalancesQuery, usdAccountStatementQuery, type UsdAccountBalance, type UsdAccountStatementRow } from './current-account-usd-view';
+import { getCancelledDocumentStatus } from '../documents/types/document-statuses';
 
-const STATUS_CANCELLED = 3;
 type SmallBalanceDocumentAccess = { sales?: string[]; purchases?: string[]; orderAmounts: boolean };
 
 const currentAccountPaymentDetailsSelect = {
@@ -1275,11 +1275,13 @@ export class CurrentAccountsService {
       .map(entry => entry.reference_id!))];
     if (documentIds.length === 0) return entries;
 
-    const cancelledDocuments = await this.prisma.documents.findMany({
-      where: { id: { in: documentIds }, status: STATUS_CANCELLED },
-      select: { id: true },
+    const documents = await this.prisma.documents.findMany({
+      where: { id: { in: documentIds }, status: { in: [3, 6, 8] } },
+      select: { id: true, status: true, document_types: { select: { category: true, direction: true } } },
     });
-    const cancelledIds = new Set(cancelledDocuments.map(document => document.id));
+    const cancelledIds = new Set(documents.filter(d =>
+      d.status === getCancelledDocumentStatus(d.document_types.category ?? '', d.document_types.direction)
+    ).map(d => d.id));
     return entries.filter(entry => !entry.reference_id || !cancelledIds.has(entry.reference_id));
   }
 

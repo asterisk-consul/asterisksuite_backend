@@ -14,8 +14,15 @@ export class CreditorsController {
   @Post('parties/:id') @RequirePermissions('creditors.create', 'business_parties.update') attach(@Param('id', ParseUUIDPipe) id: string, @Req() req: any) { return this.service.attachParty(id, req.user.id); }
   @Post('simulate') @RequirePermissions('creditors.read') simulate(@Body() dto: SimulationDto) { return this.service.simulate(dto); }
   @Get('summary') @RequirePermissions('creditors.read') summary(@Query('party_id') partyId?: string, @Query('currency_view') currencyView?: string, @Query('hide_settled') hideSettled?: string) { return this.service.summary(partyId, currencyView, hideSettled !== 'false'); }
-  @Get() @RequirePermissions('creditors.read') list(@Query('page') page?: string, @Query('search') search?: string, @Query('party_id') partyId?: string, @Query('hide_settled') hideSettled?: string) {
-    return this.service.list(Math.max(1, Math.min(100000, Math.floor(Number(page) || 1))), search, partyId, hideSettled !== 'false');
+  @Get() @RequirePermissions('creditors.read')
+  list(
+    @Query('page') page?: string,
+    @Query('search') search?: string,
+    @Query('party_id') partyId?: string,
+    @Query('hide_settled') hideSettled?: string,
+    @Query('operation_type') operationType?: string,
+  ) {
+    return this.service.list(Math.max(1, Math.min(100000, Math.floor(Number(page) || 1))), search, partyId, hideSettled !== 'false', operationType);
   }
   @Post() @RequirePermissions('creditors.create') create(@Body() dto: CreateLoanDto, @Req() req: any) { return this.service.create(dto, req.user.id); }
   @Get(':id') @RequirePermissions('creditors.read') get(@Param('id', ParseUUIDPipe) id: string, @Query('currency_view') currencyView?: string) { return this.service.getView(id, currencyView); }

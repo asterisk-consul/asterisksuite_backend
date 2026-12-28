@@ -33,15 +33,23 @@ export class CreditorsService {
     return { installments: rows, capital: dto.capital_amount, interest, total: money(dto.capital_amount + interest) };
   }
 
-  async list(page = 1, search = '', partyId?: string, hideSettled = true) {
+  async list(page = 1, search = '', partyId?: string, hideSettled = true, operationType?: string) {
     if (partyId && !isUUID(partyId)) throw new BadRequestException('Identificador de acreedor inválido');
+    if (operationType !== undefined && operationType !== 'PAYMENT' && operationType !== 'COLLECTION') {
+      throw new BadRequestException('Tipo de operación de acreedores inválido');
+    }
     const safeSearch = search.slice(0, 100);
     const metrics = await this.prisma.$queryRaw<Array<{ id: string | null; total: bigint; debt_total: any; paid_amount: any; pending_amount: any; last_payment_date: string | null; display_status: string | null }>>`
       WITH scoped_loans AS (
         SELECT l.id, l.party_id, l.name, l.status, l.origin, l.created_at, l.start_date, l.capital_amount
         FROM tenant.creditor_loans l
         WHERE (${partyId ?? null}::uuid IS NULL OR l.party_id=${partyId ?? null}::uuid)
-          AND (${safeSearch}::text='' OR l.name ILIKE '%' || ${safeSearch} || '%')
+          AND (${operationType === undefined}::boolean OR l.status='ACTIVE')
+          AND (${safeSearch}::text='' OR l.name ILIKE '%' || ${safeSearch} || '%'
+            OR (${operationType !== undefined}::boolean AND EXISTS (
+              SELECT 1 FROM tenant.business_parties bp
+              WHERE bp.id=l.party_id AND bp.name ILIKE '%' || ${safeSearch} || '%'
+            )))
       ), installment_totals AS (
         SELECT i.loan_id, SUM(i.capital_amount)::numeric AS capital_total,
                SUM(i.interest_amount)::numeric AS interest_total
@@ -94,7 +102,10 @@ export class CreditorsService {
         LEFT JOIN funding f ON f.loan_id=l.id
       ), filtered AS (
         SELECT * FROM classified
-        WHERE NOT ${hideSettled}::boolean OR display_status<>'SETTLED'
+        WHERE (NOT ${hideSettled}::boolean OR display_status<>'SETTLED')
+          AND (${operationType === undefined}::boolean
+            OR (${operationType === 'PAYMENT'}::boolean AND display_status='ACTIVE' AND pending_amount>0)
+            OR (${operationType === 'COLLECTION'}::boolean AND display_status='FUNDING_PENDING' AND origin='NEW_FUNDS'))
       ), page_rows AS (
         SELECT id, debt_total, paid_amount, pending_amount, last_payment_date, display_status
         FROM filtered

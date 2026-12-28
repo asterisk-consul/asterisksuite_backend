@@ -372,7 +372,7 @@ export class SalesCommercialFlowService {
     });
     if (!operation) return null;
 
-    const invoices = operation.documents.filter((d: any) => d.document_types.category === 'INVOICE' && d.status !== 3);
+    const invoices = operation.documents.filter((d: any) => d.document_types.category === 'INVOICE' && d.status === 2);
     const invoicedTotal = invoices.reduce((sum: number, d: any) => sum + Number(d.total), 0);
     const applications = await client.payment_documents.findMany({
       where: {

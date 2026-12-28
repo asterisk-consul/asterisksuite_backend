@@ -28,6 +28,7 @@ import { CurrencyConversionService } from '../currencies/currency-conversion.ser
 import { FiscalValidationService } from '@/common/services/fiscal-validation.service';
 import { ProductPartyPricingService } from '../pricing/product-party-pricing/product-party-pricing.service';
 import { SalesCommercialFlowService } from './sales-commercial-flow.service';
+import { getOrderReplacement, lockInvoiceOrder, refreshInvoicedQuantities } from './sales-order-invoicing';
 import { FiscalAuthorizationsService } from '../fiscal-authorizations/fiscal-authorizations.service';
 import { StockReservationsService } from './stock-reservations.service';
 import { NotificationsService } from '@/modules/notifications/notifications.service';
@@ -606,6 +607,7 @@ export class DocumentsSalesService {
 
     // ─── Validar parent_document_id ───────────
     let inheritedAssignments: { assigned_to: string | null; auditor_user_id: string | null } | null = null;
+    let invoiceOrderId: string | undefined;
     if (dto.parent_document_id) {
       const parentDoc = await this.prisma.documents.findUnique({
         where: { id: dto.parent_document_id },
@@ -627,6 +629,7 @@ export class DocumentsSalesService {
       const newCategory = docType.category;
       const isNcNd = ['CREDIT_NOTE', 'DEBIT_NOTE'].includes(newCategory);
       const isInvoice = newCategory === 'INVOICE';
+      if (isInvoice && parentCategory === 'ORDER') invoiceOrderId = parentDoc.id;
 
       if (isNcNd && parentCategory !== 'INVOICE') {
         throw new BadRequestException('Solo se puede referenciar una factura');
@@ -803,6 +806,7 @@ export class DocumentsSalesService {
     let createdId = '';
 
     await this.prisma.$transaction(async (tx) => {
+      if (invoiceOrderId) await lockInvoiceOrder(tx, invoiceOrderId, dto.party_id ?? null);
       const sequenceId = await this.resolveSequence(
         dto.document_type_id,
         resolvedSequenceId,
@@ -1002,58 +1006,7 @@ export class DocumentsSalesService {
         });
       }
 
-      // ─── Tracking: INVOICE referencing ORDER → update quantity_invoiced + status ───
-      if (docType.category === 'INVOICE' && dto.parent_document_id) {
-        const parentCategory = (
-          await tx.documents.findUnique({
-            where: { id: dto.parent_document_id },
-            select: { document_types: { select: { category: true } } },
-          })
-        )?.document_types.category;
-
-        if (parentCategory === 'ORDER') {
-          const parentItems = await tx.document_items.findMany({
-            where: { document_id: dto.parent_document_id },
-          });
-
-          // Match invoice items to parent items by product_id, consuming remaining quantity
-          const invoiceItems = await tx.document_items.findMany({
-            where: { document_id: document.id },
-          });
-
-          const parentItemMap = new Map<string, { remaining: number; item: any }>();
-          for (const pi of parentItems) {
-            const alreadyInvoiced = Number(pi.quantity_invoiced ?? 0);
-            const remaining = Number(pi.quantity) - alreadyInvoiced;
-            if (remaining > 0) {
-              const key = pi.product_id ?? `idx-${pi.id}`;
-              const existing = parentItemMap.get(key);
-              if (existing) {
-                existing.remaining += remaining;
-              } else {
-                parentItemMap.set(key, { remaining, item: pi });
-              }
-            }
-          }
-
-          for (const invoiceItem of invoiceItems) {
-            const key = invoiceItem.product_id ?? `idx-${invoiceItem.id}`;
-            const match = parentItemMap.get(key);
-            if (match && match.remaining > 0) {
-              const consume = Math.min(Number(invoiceItem.quantity), match.remaining);
-              const newInvoiced = Number(match.item.quantity_invoiced ?? 0) + consume;
-              await tx.document_items.update({
-                where: { id: match.item.id },
-                data: { quantity_invoiced: newInvoiced },
-              });
-              match.remaining -= consume;
-              if (match.remaining <= 0) parentItemMap.delete(key);
-            }
-          }
-
-          // Facturación se deriva de child_documents, no de status
-        }
-      }
+      if (invoiceOrderId) await refreshInvoicedQuantities(tx, invoiceOrderId);
 
       await this.recordDocumentCreated(tx, { ...document, document_types: docType }, userId);
     });
@@ -1076,6 +1029,9 @@ export class DocumentsSalesService {
   ) {
     const clearDeliveryFields = new Set<string>(dto.clear_delivery_fields ?? []);
     const doc = await this.findOne(id);
+    if (['INVOICE', 'ORDER'].includes(doc.document_types.category) && dto.status != null && dto.status !== doc.status) {
+      throw new BadRequestException('Usá las acciones de estado del comprobante para cambiar su estado.');
+    }
 
     if (dto.expected_updated_at && new Date(dto.expected_updated_at).getTime() !== new Date(doc.updated_at).getTime()) {
       throw new ConflictException(
@@ -1335,6 +1291,14 @@ export class DocumentsSalesService {
     }
 
     await this.prisma.$transaction(async (tx) => {
+      const invoiceOrderId = doc.document_types.category === 'INVOICE' && doc.parent_document?.document_types.category === 'ORDER'
+        ? doc.parent_document_id : null;
+      if (doc.document_types.category === 'INVOICE') {
+        await tx.$queryRaw`SELECT id FROM tenant.documents WHERE id = ${id}::uuid FOR UPDATE`;
+        const current = await tx.documents.findFirst({ where: { id, deleted_at: null }, select: { status: true } });
+        if (!current || current.status !== doc.status) throw new ConflictException('La factura cambió de estado. Volvé a abrirla.');
+        if (invoiceOrderId) await lockInvoiceOrder(tx, invoiceOrderId, dto.party_id ?? doc.party_id);
+      }
       let updatedSequenceId = doc.document_sequence_id;
       let updatedNumber = doc.number;
 
@@ -1490,6 +1454,7 @@ export class DocumentsSalesService {
         },
       });
       await this.recordStatusChange(tx, doc, dto.status ?? doc.status, userId);
+      if (invoiceOrderId && dto.items) await refreshInvoicedQuantities(tx, invoiceOrderId);
 
       // ─── Update OV extension if applicable ─────────────
       const existingExtension = await tx.orden_venta_documents.findUnique({
@@ -2867,10 +2832,13 @@ export class DocumentsSalesService {
         }
       }
 
-      const canConfirm = doc.status === STATUS_DRAFT || (category === 'REMITO' && doc.status === STATUS_PENDING);
+      const canConfirm = doc.status === STATUS_DRAFT || (['REMITO', 'INVOICE'].includes(category) && doc.status === STATUS_PENDING);
       if (!canConfirm) {
         throw new BadRequestException('El documento no se encuentra en un estado que permita confirmarlo');
       }
+      const invoiceOrderId = category === 'INVOICE' && doc.parent_document?.document_types.category === 'ORDER'
+        ? doc.parent_document_id : null;
+      if (invoiceOrderId) await lockInvoiceOrder(tx, invoiceOrderId, doc.party_id);
 
       const fiscalAuthorizationSnapshot =
         category === 'REMITO' ? await this.fiscalAuthorizations.resolveForDocument(doc, tx) : null;
@@ -3055,21 +3023,23 @@ export class DocumentsSalesService {
         const docRef = doc.descrip;
         const description = docRef ? `${docTypeName} #${doc.number} - ${docRef}` : `${docTypeName} #${doc.number}`;
 
-        if (category === 'INVOICE' && operationBasis === 'ORDER_THEN_INVOICE') {
+        const replacement = invoiceOrderId && operationBasis === 'ORDER_THEN_INVOICE'
+          ? await getOrderReplacement(tx, invoiceOrderId, doc.party_id, currencyCode, docTotal)
+          : null;
+        if (replacement) {
           await this.currentAccountsService.addEntry(
             {
               party_id: doc.party_id,
               party_type: partyType,
               currency_code: currencyCode,
               type: 'CREDIT_NOTE',
-              amount: docTotal,
-              exchange_rate: doc.exchange_rate ? Number(doc.exchange_rate) : undefined,
-              rate_type: doc.rate_type ?? undefined,
+              ...replacement,
               description: `Reemplazo de deuda provisoria por ${description}`,
               reference_type: 'order_invoice_replacement',
               reference_id: doc.id,
             },
             userId,
+            tx,
           );
         }
 
@@ -3087,6 +3057,7 @@ export class DocumentsSalesService {
             reference_id: doc.id,
           },
           userId,
+          tx,
         );
       }
 
@@ -3205,16 +3176,28 @@ export class DocumentsSalesService {
   // ─────────────────────────────────────────────
   async cancel(id: string, userId: string) {
     return this.prisma.$transaction(async (tx) => {
-      const doc = await this.findOne(id);
+      await tx.$queryRaw`SELECT id FROM tenant.documents WHERE id = ${id}::uuid FOR UPDATE`;
+      const doc = await this.findOne(id, tx);
       const category = doc.document_types?.category;
       const cancelledStatus = getCancelledDocumentStatus(category ?? '', doc.document_types?.direction ?? 1);
+      const invoiceOrderId = category === 'INVOICE' && doc.parent_document?.document_types.category === 'ORDER'
+        ? doc.parent_document_id : null;
+      if (invoiceOrderId) {
+        await tx.$queryRaw`SELECT id FROM tenant.documents WHERE id = ${invoiceOrderId}::uuid FOR UPDATE`;
+      }
 
       // La cancelación debe ser idempotente. Esto también repara documentos que
       // llegaron al estado terminal por una transición histórica sin ejecutar
       // la reversión contable.
       if (doc.status === cancelledStatus) {
         await this.currentAccountsService.removeDocumentEffects(doc.id, userId, tx);
+        if (invoiceOrderId) await refreshInvoicedQuantities(tx, invoiceOrderId);
         return tx.documents.findUnique({ where: { id } });
+      }
+
+      if (category === 'ORDER' && doc.child_documents.some((child: any) =>
+        child.document_types.category === 'INVOICE' && child.status === STATUS_CONFIRMED)) {
+        throw new BadRequestException('Antes de anular la orden de venta, anulá las facturas confirmadas vinculadas.');
       }
 
       // Validar que no existan pagos activos asociados al documento
@@ -3296,23 +3279,14 @@ export class DocumentsSalesService {
       if (category === 'ORDER' && doc.document_types?.direction === 1) {
         await this.stockReservations.releaseOrder(tx, doc.id, userId);
       }
-      const defaultFlowSettings = ['ORDER', 'INVOICE'].includes(category)
-        ? await tx.sales_flow_settings.upsert({
-            where: { settings_key: 'default' },
-            update: {},
-            create: { settings_key: 'default' },
-          })
-        : null;
-      const operationBasis = doc.commercial_operation?.accounting_basis ?? defaultFlowSettings?.accounting_basis;
-      const operationControlsAccounting = Boolean(operationBasis && ['ORDER', 'INVOICE'].includes(category));
-      const affectsAccounting = operationControlsAccounting
-        ? category === 'ORDER'
-          ? ['ORDER', 'ORDER_THEN_INVOICE'].includes(operationBasis)
-          : ['INVOICE', 'ORDER_THEN_INVOICE'].includes(operationBasis)
-        : doc.document_types?.affects_accounting;
-
-      if (doc.party_id && affectsAccounting) {
+      // Retirar los movimientos que efectivamente se registraron aunque haya
+      // cambiado la configuración desde que se confirmó la factura.
+      if (doc.party_id && (doc.document_types?.affects_accounting || category === 'INVOICE' || category === 'ORDER')) {
         await this.currentAccountsService.removeDocumentEffects(doc.id, userId, tx);
+      }
+      if (invoiceOrderId) {
+        await refreshInvoicedQuantities(tx, invoiceOrderId);
+        if (doc.commercial_operation_id) await this.commercialFlow.refresh(doc.commercial_operation_id, tx);
       }
 
       return tx.documents.findUnique({ where: { id } });
@@ -3367,10 +3341,19 @@ export class DocumentsSalesService {
         throw new BadRequestException('Solo se pueden enviar a la papelera documentos en borrador o anulados.');
       }
 
-      return tx.documents.update({
+      const removed = await tx.documents.update({
         where: { id },
         data: { deleted_at: new Date(), deleted_by: userId, updated_at: new Date(), updated_by: userId },
       });
+      if (category === 'INVOICE' && doc.parent_document_id) {
+        const [order] = await tx.$queryRaw<{ id: string }[]>`
+          SELECT d.id FROM tenant.documents d JOIN tenant.document_types t ON t.id = d.document_type_id
+          WHERE d.id = ${doc.parent_document_id}::uuid AND t.category = 'ORDER' AND t.direction = 1
+          FOR UPDATE OF d
+        `;
+        if (order) await refreshInvoicedQuantities(tx, order.id);
+      }
+      return removed;
     });
   }
 
@@ -3716,8 +3699,12 @@ export class DocumentsSalesService {
   async partialInvoice(id: string, items: { document_item_id: string; quantity: number }[], userId: string) {
     const doc = await this.findOne(id);
 
-    if (doc.status < 1) {
-      throw new BadRequestException('La orden debe estar aprobada para facturar');
+    if (doc.document_types.category !== 'ORDER' || doc.status < 1 || doc.status >= 7) {
+      throw new BadRequestException('Solo se puede facturar una orden de venta aprobada y activa.');
+    }
+    if (!items?.length || items.some(item => !Number.isFinite(item.quantity) || item.quantity <= 0)
+      || new Set(items.map(item => item.document_item_id)).size !== items.length) {
+      throw new BadRequestException('Seleccioná renglones sin repetir y cantidades positivas.');
     }
 
     // Buscar tipo INVOICE
@@ -3850,6 +3837,7 @@ export class DocumentsSalesService {
     let createdId = '';
 
     await this.prisma.$transaction(async (tx) => {
+      await lockInvoiceOrder(tx, id, doc.party_id);
       const sequenceId = await this.resolveSequence(
         invoiceType.id,
         null,
@@ -3921,20 +3909,22 @@ export class DocumentsSalesService {
       }
       await this.commercialFlow.inheritFromParent(tx, newDoc.id, doc.id);
 
-      // Actualizar tracking
+      // Revalidar el pendiente bajo el bloqueo de la orden.
+      const currentItems = await tx.document_items.findMany({
+        where: { document_id: id, deleted_at: null },
+        select: { id: true, quantity: true, quantity_invoiced: true },
+      });
       for (const req of items) {
-        const sourceItem = sourceItems.find((i) => i.id === req.document_item_id)!;
+        const sourceItem = currentItems.find(i => i.id === req.document_item_id);
+        if (!sourceItem || Number(sourceItem.quantity_invoiced ?? 0) + req.quantity > Number(sourceItem.quantity) + 0.000001) {
+          throw new ConflictException('Cambió la cantidad pendiente de la OV. Volvé a cargar la orden.');
+        }
         const newInvoiced = Number(sourceItem.quantity_invoiced ?? 0) + req.quantity;
         await tx.document_items.update({
           where: { id: req.document_item_id },
           data: { quantity_invoiced: newInvoiced },
         });
       }
-
-      // Verificar si todos los items fueron facturados
-      const allItems = await tx.document_items.findMany({ where: { document_id: id } });
-      const allInvoiced = allItems.every((i) => Number(i.quantity_invoiced ?? 0) >= Number(i.quantity));
-      // Facturación se deriva de child_documents, no de status
     });
 
     return this.findOne(createdId);
@@ -4092,6 +4082,8 @@ export class DocumentsSalesService {
     if (!valid.includes(newStatus)) {
       throw new BadRequestException(`Transición inválida: ${doc.status} → ${newStatus} para categoría ${category}`);
     }
+    if (category === 'INVOICE' && newStatus === STATUS_CANCELLED) return this.cancel(id, userId);
+    if (category === 'INVOICE' && newStatus === STATUS_CONFIRMED) return this.confirm(id, userId);
 
     // Entregar un remito debe atravesar el mismo cierre que la confirmación:
     // asigna el CAI histórico, valida depósitos y registra la salida de stock.
@@ -4100,10 +4092,11 @@ export class DocumentsSalesService {
       await this.confirm(id, userId);
     } else {
       await this.prisma.$transaction(async (tx) => {
-        await tx.documents.update({
-          where: { id },
+        const changed = await tx.documents.updateMany({
+          where: { id, status: doc.status, deleted_at: null },
           data: { status: newStatus, updated_at: new Date() },
         });
+        if (!changed.count) throw new ConflictException('El comprobante cambió de estado. Volvé a abrirlo.');
         await this.recordStatusChange(tx, doc, newStatus, userId);
       });
     }

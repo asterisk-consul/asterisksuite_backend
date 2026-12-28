@@ -24,10 +24,11 @@ describe('Creator visibility after sales document conversion', () => {
   beforeEach(() => {
     source = {
       id: 'source', created_by: 'another-user', status: 2, number: 1,
-      party_id: 'customer', currency_code: 'ARS', document_types: { direction: 1 },
+      party_id: 'customer', currency_code: 'ARS', document_types: { category: 'ORDER', direction: 1 },
       document_items: [{ id: 'item', product_id: 'product', quantity: 2, unit_price: 10, price: 20 }],
     };
     prisma = {
+      sales_flow_settings: { upsert: jest.fn().mockResolvedValue({ accounting_basis: 'ORDER_THEN_INVOICE' }) },
       document_types: { findFirst: jest.fn().mockResolvedValue({
         id: 'target-type',
         category: 'INVOICE',
@@ -43,6 +44,7 @@ describe('Creator visibility after sales document conversion', () => {
       },
       document_items: { update: jest.fn(), findMany: jest.fn().mockResolvedValue(source.document_items) },
       document_taxes: { createMany: jest.fn() },
+      $queryRaw: jest.fn(async () => [{ status: source.status, party_id: source.party_id }]),
       $transaction: jest.fn(async callback => callback(prisma)),
     };
     taxResolution = {
@@ -71,6 +73,7 @@ describe('Creator visibility after sales document conversion', () => {
       {} as any, {} as any, {} as any, {} as any, {} as any, {} as any, {} as any, {} as any, {} as any, {} as any, {} as any,
     );
     (service as any).commercialFlow = { createForOrder: jest.fn(), inheritFromParent: jest.fn() };
+    (service as any).notifications = { createDocumentActivity: jest.fn() };
     (service as any).taxResolution = taxResolution;
     (service as any).taxCalculation = taxCalculation;
     (service as any).conversionService = { getBaseCurrency: jest.fn().mockResolvedValue({ code: 'ARS' }) };
@@ -81,8 +84,79 @@ describe('Creator visibility after sales document conversion', () => {
     jest.spyOn(service as any, 'persistItems').mockResolvedValue(undefined);
   });
 
+  describe('OV y luego factura', () => {
+    const addEntry = jest.fn();
+
+    beforeEach(() => {
+      addEntry.mockClear();
+      (service as any).currentAccountsService = { addEntry };
+      prisma.current_account_entries = { findFirst: jest.fn().mockResolvedValue(null) };
+      saved = {
+        id: 'child', number: 7, status: 0, party_id: source.party_id, currency_code: 'ARS',
+        document_types: { category: 'INVOICE', direction: 1 }, document_items: source.document_items,
+        total: { toNumber: () => 2210 },
+      };
+      prisma.documents.findUnique = jest.fn().mockResolvedValue(saved);
+    });
+
+    it.each(['directa', 'con OV sin deuda', 'con factura de origen'])('solo debita la factura %s', async origin => {
+      if (origin !== 'directa') {
+        saved.parent_document_id = source.id;
+        saved.parent_document = origin === 'con OV sin deuda' ? source : { document_types: { category: 'INVOICE' } };
+      }
+      await service.confirm(saved.id, actor);
+      expect(addEntry).toHaveBeenCalledTimes(1);
+      expect(addEntry).toHaveBeenCalledWith(expect.objectContaining({
+        type: 'INVOICE', reference_type: 'document', amount: 2210,
+      }), actor, prisma);
+    });
+
+    it.each([[0, 2210], [2000, 210], [2210, 0]])('limita el crédito a la deuda pendiente tras reemplazar %i', async (used, credit) => {
+      saved.parent_document_id = source.id;
+      saved.parent_document = source;
+      prisma.current_account_entries.findFirst.mockResolvedValue({
+        current_account_id: 'account', currency_code: 'ARS',
+        amount: { minus: (n: string) => ({ toNumber: () => 2210 - Number(n) }) },
+      });
+      prisma.$queryRaw.mockResolvedValue([{ status: 2, party_id: source.party_id, amount: String(used) }]);
+      await service.confirm(saved.id, actor);
+      expect(addEntry).toHaveBeenCalledTimes(credit ? 2 : 1);
+      if (credit) expect(addEntry).toHaveBeenNthCalledWith(1, expect.objectContaining({
+        type: 'CREDIT_NOTE', reference_type: 'order_invoice_replacement', amount: credit,
+      }), actor, prisma);
+      expect(addEntry).toHaveBeenLastCalledWith(expect.objectContaining({ type: 'INVOICE', amount: 2210 }), actor, prisma);
+    });
+
+    it.each([7, 8])('rechaza una OV cerrada o cancelada (estado %i) incluso si ya había borrador', async status => {
+      source.status = status;
+      saved.parent_document_id = source.id;
+      saved.parent_document = source;
+      await expect(service.partialInvoice(source.id, [{ document_item_id: 'item', quantity: 1 }], actor)).rejects.toThrow('activa');
+      await expect(service.confirm(saved.id, actor)).rejects.toThrow('activa');
+      expect(addEntry).not.toHaveBeenCalled();
+    });
+
+    it('retira los movimientos y recalcula las cantidades de la OV al anular una factura', async () => {
+      saved.status = 2;
+      saved.parent_document_id = source.id;
+      saved.parent_document = source;
+      saved.commercial_operation_id = 'operation';
+      prisma.payment_documents = { findMany: jest.fn().mockResolvedValue([]) };
+      prisma.$executeRaw = jest.fn();
+      const removeDocumentEffects = jest.fn();
+      const refresh = jest.fn();
+      (service as any).currentAccountsService = { removeDocumentEffects };
+      (service as any).commercialFlow = { refresh };
+      await service.cancel(saved.id, actor);
+      expect(removeDocumentEffects).toHaveBeenCalledWith(saved.id, actor, prisma);
+      expect(prisma.$executeRaw).toHaveBeenCalledWith(expect.anything(), source.id, source.id);
+      expect(refresh).toHaveBeenCalledWith('operation', prisma);
+    });
+  });
+
   it.each(['accept', 'deliver', 'partialDeliver', 'partialInvoice'] as const)(
     '%s preserves the authenticated creator needed by the seller list', async method => {
+      if (method === 'accept') source.document_types.category = 'QUOTE';
       const result = method === 'accept' || method === 'deliver'
         ? await service[method]('source', actor)
         : await service[method]('source', [{ document_item_id: 'item', quantity: 1 }], actor);
@@ -94,18 +168,18 @@ describe('Creator visibility after sales document conversion', () => {
       // Exercise the real list method: the generated row must satisfy its ownership clause.
       await service.findAll(undefined, undefined, undefined, 1, actor);
       const filter = prisma.documents.findMany.mock.calls[0][0].where;
-      expect(filter.OR.some((clause: Record<string, unknown>) =>
+      expect(filter.AND[0].OR.some((clause: Record<string, unknown>) =>
         Object.entries(clause).every(([key, value]) => result[key] === value),
       )).toBe(true);
 
       await service.findAll(undefined, undefined, undefined, 1, 'different-seller');
       const otherFilter = prisma.documents.findMany.mock.calls[1][0].where;
-      expect(otherFilter.OR.some((clause: Record<string, unknown>) =>
+      expect(otherFilter.AND[0].OR.some((clause: Record<string, unknown>) =>
         Object.entries(clause).every(([key, value]) => result[key] === value),
       )).toBe(false);
 
       await service.findAll(undefined, undefined, undefined, 1);
-      expect(prisma.documents.findMany.mock.calls[2][0].where.OR).toBeUndefined();
+      expect(prisma.documents.findMany.mock.calls[2][0].where.AND).toBeUndefined();
     },
   );
 

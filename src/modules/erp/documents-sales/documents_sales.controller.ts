@@ -432,6 +432,14 @@ export class DocumentsSalesController {
       id,
       'update',
     );
+    if (body.status === 2 || body.status === 3) {
+      const document = await this.service.getRemovalContext(id);
+      if (document.document_types.category === 'INVOICE') {
+        await this.documentAccess.assertDocument(
+          user.id, req['companyUserRole'] as string | undefined, 'sales', id, body.status === 2 ? 'confirm' : 'cancel',
+        );
+      }
+    }
     return this.service.changeStatus(id, body.status, user.id);
   }
 

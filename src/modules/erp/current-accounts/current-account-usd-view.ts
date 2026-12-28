@@ -45,8 +45,10 @@ function usdLedger(partyId?: string) {
       JOIN tenant.current_account_entries e ON e.current_account_id = a.id AND e.deleted_at IS NULL
       LEFT JOIN tenant.payments p ON p.id = e.payment_id
       WHERE NOT EXISTS (
-        SELECT 1 FROM tenant.documents d
-        WHERE d.id = e.reference_id AND d.status = 3
+        SELECT 1 FROM tenant.documents d JOIN tenant.document_types dt ON dt.id = d.document_type_id
+        WHERE d.id = e.reference_id AND d.status = CASE
+          WHEN dt.category = 'ORDER' AND dt.direction = 1 THEN 8
+          WHEN dt.category = 'QUOTE' THEN 6 ELSE 3 END
           AND e.reference_type IN ('document', 'document_reversal', 'order_invoice_replacement', 'order_invoice_replacement_reversal')
       )
     ), valued AS (
