@@ -29,8 +29,12 @@ export function splitMoney(amount: number, count: number): number[] {
   return Array.from({ length: count }, (_, index) => (base + (index < cents - base * count ? 1 : 0)) / 100);
 }
 
-export function schedule(input: { capital_amount: number; installments: number; first_due_date: string; interval_months: number; interest_mode: string; interest_value: number }) {
+export function schedule(input: { capital_amount: number; installments: number; first_due_date: string; interval_months: number; interest_mode: string; interest_value: number; interest_frequency?: string; start_date?: string }) {
   const first = dateOnly(input.first_due_date);
+  const firstPeriodMonths = input.start_date
+    ? Math.max(0, (first.getUTCFullYear() - dateOnly(input.start_date).getUTCFullYear()) * 12 + first.getUTCMonth() - dateOnly(input.start_date).getUTCMonth())
+    : input.interval_months;
+  const frequencyMonths = input.interest_frequency === 'ANNUAL' ? 12 : input.interest_frequency === 'BIMONTHLY' ? 2 : 1;
   const capitals = splitMoney(input.capital_amount, input.installments);
   const fixed = splitMoney(input.interest_mode === 'FIXED' ? input.interest_value : 0, input.installments);
   let balance = money(input.capital_amount);
@@ -39,8 +43,9 @@ export function schedule(input: { capital_amount: number; installments: number; 
     const lastDay = new Date(Date.UTC(due.getUTCFullYear(), due.getUTCMonth() + 1, 0)).getUTCDate();
     due.setUTCDate(Math.min(first.getUTCDate(), lastDay));
     const base = input.interest_mode === 'ORIGINAL_CAPITAL' ? input.capital_amount : balance;
+    const periodMonths = index === 0 ? firstPeriodMonths : input.interval_months;
     const interest = ['ORIGINAL_CAPITAL', 'OUTSTANDING_CAPITAL'].includes(input.interest_mode)
-      ? money(base * input.interest_value / 100 * input.interval_months) : fixed[index];
+      ? money(base * input.interest_value / 100 * periodMonths / frequencyMonths) : fixed[index];
     balance = money(balance - capital);
     return { number: index + 1, due_date: due, capital_amount: capital, interest_amount: interest, total: money(capital + interest), capital_remaining: balance };
   });

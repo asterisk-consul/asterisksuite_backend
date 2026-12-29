@@ -1,23 +1,24 @@
 model task_boards {
-  id                             String               @id @default(uuid()) @db.Uuid
-  name                           String               @db.VarChar(120)
-  task_key_prefix                String               @default("TK") @db.VarChar(8)
-  task_number_counter            Int                  @default(0)
-  description                    String?              @db.VarChar(500)
-  party_id                       String?              @db.Uuid
-  is_default                     Boolean              @default(false)
-  require_work_log_on_transition Boolean              @default(false)
-  allow_task_timer               Boolean              @default(false)
-  task_timer_max_hours           Int                  @default(8)
-  active                         Boolean              @default(true)
-  created_at                     DateTime             @default(now()) @db.Timestamp(6)
-  updated_at                     DateTime             @updatedAt @db.Timestamp(6)
-  deleted_at                     DateTime?            @db.Timestamp(6)
-  created_by                     String?              @db.Uuid
-  updated_by                     String?              @db.Uuid
+  id                             String                   @id @default(uuid()) @db.Uuid
+  name                           String                   @db.VarChar(120)
+  task_key_prefix                String                   @default("TK") @db.VarChar(8)
+  task_number_counter            Int                      @default(0)
+  description                    String?                  @db.VarChar(500)
+  party_id                       String?                  @db.Uuid
+  is_default                     Boolean                  @default(false)
+  require_work_log_on_transition Boolean                  @default(false)
+  allow_task_timer               Boolean                  @default(false)
+  task_timer_max_hours           Int                      @default(8)
+  active                         Boolean                  @default(true)
+  created_at                     DateTime                 @default(now()) @db.Timestamp(6)
+  updated_at                     DateTime                 @updatedAt @db.Timestamp(6)
+  deleted_at                     DateTime?                @db.Timestamp(6)
+  created_by                     String?                  @db.Uuid
+  updated_by                     String?                  @db.Uuid
   columns                        task_board_columns[]
   tasks                          tasks[]
-  party                          business_parties?    @relation(fields: [party_id], references: [id], onDelete: SetNull)
+  recurrence_series              task_recurrence_series[]
+  party                          business_parties?        @relation(fields: [party_id], references: [id], onDelete: SetNull)
 
   @@index([active, deleted_at])
   @@index([party_id, active, deleted_at])
@@ -25,63 +26,66 @@ model task_boards {
 }
 
 model task_board_columns {
-  id          String                          @id @default(uuid()) @db.Uuid
-  board_id    String                          @db.Uuid
-  name        String                          @db.VarChar(80)
-  position    Int                             @default(0)
-  color       String?                         @db.VarChar(20)
-  is_closed   Boolean                         @default(false)
-  created_at  DateTime                        @default(now()) @db.Timestamp(6)
-  updated_at  DateTime                        @updatedAt @db.Timestamp(6)
-  deleted_at  DateTime?                       @db.Timestamp(6)
-  created_by  String?                         @db.Uuid
-  updated_by  String?                         @db.Uuid
-  board       task_boards                     @relation(fields: [board_id], references: [id], onDelete: Cascade)
-  tasks       tasks[]
-  preferences task_board_column_preferences[]
+  id                String                          @id @default(uuid()) @db.Uuid
+  board_id          String                          @db.Uuid
+  name              String                          @db.VarChar(80)
+  position          Int                             @default(0)
+  color             String?                         @db.VarChar(20)
+  is_closed         Boolean                         @default(false)
+  created_at        DateTime                        @default(now()) @db.Timestamp(6)
+  updated_at        DateTime                        @updatedAt @db.Timestamp(6)
+  deleted_at        DateTime?                       @db.Timestamp(6)
+  created_by        String?                         @db.Uuid
+  updated_by        String?                         @db.Uuid
+  board             task_boards                     @relation(fields: [board_id], references: [id], onDelete: Cascade)
+  tasks             tasks[]
+  preferences       task_board_column_preferences[]
+  recurrence_series task_recurrence_series[]
 
   @@index([board_id, position])
   @@schema("tenant")
 }
 
 model tasks {
-  id                String                   @id @default(uuid()) @db.Uuid
-  board_id          String                   @db.Uuid
-  column_id         String                   @db.Uuid
-  party_id          String?                  @db.Uuid
-  category_id       String?                  @db.Uuid
-  parent_task_id    String?                  @db.Uuid
-  task_number       Int
-  title             String                   @db.VarChar(200)
-  description       String?                  @db.Text
-  priority          TaskPriority             @default(NORMAL)
-  sales_stage       TaskSalesStage?
-  assigned_to       String?                  @db.Uuid
-  start_at          DateTime?                @db.Timestamp(6)
-  due_at            DateTime?                @db.Timestamp(6)
-  remaining_minutes Int?                     @db.Integer
-  position          Int                      @default(0)
-  completed_at      DateTime?                @db.Timestamp(6)
-  created_at        DateTime                 @default(now()) @db.Timestamp(6)
-  updated_at        DateTime                 @updatedAt @db.Timestamp(6)
-  deleted_at        DateTime?                @db.Timestamp(6)
-  created_by        String?                  @db.Uuid
-  updated_by        String?                  @db.Uuid
-  board             task_boards              @relation(fields: [board_id], references: [id], onDelete: Cascade)
-  column            task_board_columns       @relation(fields: [column_id], references: [id], onDelete: Restrict)
-  party             business_parties?        @relation(fields: [party_id], references: [id], onDelete: SetNull)
-  category          task_categories?         @relation(fields: [category_id], references: [id], onDelete: SetNull)
-  comments          task_comments[]
-  labels            task_label_assignments[]
-  checklists        task_checklists[]
-  members           task_members[]
-  work_logs         task_work_logs[]
-  active_timers     task_active_timers[]
-  parent_task       tasks?                   @relation("TaskSubtasks", fields: [parent_task_id], references: [id], onDelete: SetNull)
-  subtasks          tasks[]                  @relation("TaskSubtasks")
-  relations_from    task_relations[]         @relation("TaskRelationSource")
-  relations_to      task_relations[]         @relation("TaskRelationTarget")
-  erp_links         task_erp_links[]
+  id                  String                       @id @default(uuid()) @db.Uuid
+  board_id            String                       @db.Uuid
+  column_id           String                       @db.Uuid
+  party_id            String?                      @db.Uuid
+  category_id         String?                      @db.Uuid
+  parent_task_id      String?                      @db.Uuid
+  task_number         Int
+  title               String                       @db.VarChar(200)
+  description         String?                      @db.Text
+  priority            TaskPriority                 @default(NORMAL)
+  sales_stage         TaskSalesStage?
+  assigned_to         String?                      @db.Uuid
+  start_at            DateTime?                    @db.Timestamp(6)
+  due_at              DateTime?                    @db.Timestamp(6)
+  remaining_minutes   Int?                         @db.Integer
+  position            Int                          @default(0)
+  completed_at        DateTime?                    @db.Timestamp(6)
+  created_at          DateTime                     @default(now()) @db.Timestamp(6)
+  updated_at          DateTime                     @updatedAt @db.Timestamp(6)
+  deleted_at          DateTime?                    @db.Timestamp(6)
+  created_by          String?                      @db.Uuid
+  updated_by          String?                      @db.Uuid
+  board               task_boards                  @relation(fields: [board_id], references: [id], onDelete: Cascade)
+  column              task_board_columns           @relation(fields: [column_id], references: [id], onDelete: Restrict)
+  party               business_parties?            @relation(fields: [party_id], references: [id], onDelete: SetNull)
+  category            task_categories?             @relation(fields: [category_id], references: [id], onDelete: SetNull)
+  comments            task_comments[]
+  labels              task_label_assignments[]
+  checklists          task_checklists[]
+  members             task_members[]
+  work_logs           task_work_logs[]
+  active_timers       task_active_timers[]
+  parent_task         tasks?                       @relation("TaskSubtasks", fields: [parent_task_id], references: [id], onDelete: SetNull)
+  subtasks            tasks[]                      @relation("TaskSubtasks")
+  relations_from      task_relations[]             @relation("TaskRelationSource")
+  relations_to        task_relations[]             @relation("TaskRelationTarget")
+  erp_links           task_erp_links[]
+  recurrence_source   task_recurrence_series[]     @relation("TaskRecurrenceSource")
+  recurrence_instance task_recurrence_occurrences? @relation("TaskRecurrenceGeneratedTask")
 
   @@unique([board_id, task_number])
   @@index([board_id, column_id, position])
@@ -286,5 +290,60 @@ model task_board_column_preferences {
 
   @@id([column_id, user_id])
   @@index([user_id, is_pinned])
+  @@schema("tenant")
+}
+
+model task_recurrence_series {
+  id                    String                        @id @default(uuid()) @db.Uuid
+  board_id              String                        @db.Uuid
+  source_task_id        String?                       @db.Uuid
+  destination_column_id String                        @db.Uuid
+  created_by            String                        @db.Uuid
+  title                 String                        @db.VarChar(200)
+  description           String?                       @db.Text
+  party_id              String?                       @db.Uuid
+  category_id           String?                       @db.Uuid
+  assigned_to           String?                       @db.Uuid
+  priority              TaskPriority                  @default(NORMAL)
+  remaining_minutes     Int?
+  label_ids             Json                          @default("[]")
+  members               Json                          @default("[]")
+  frequency             String                        @db.VarChar(12)
+  interval              Int                           @default(1)
+  weekdays              Json                          @default("[]")
+  monthly_mode          String                        @default("DAY_OF_MONTH") @db.VarChar(20)
+  starts_at             DateTime                      @db.Timestamp(6)
+  due_offset_minutes    Int?
+  ends_at               DateTime?                     @db.Timestamp(6)
+  occurrence_limit      Int?
+  occurrences_created   Int                           @default(0)
+  next_run_at           DateTime                      @db.Timestamp(6)
+  status                String                        @default("ACTIVE") @db.VarChar(12)
+  version               Int                           @default(1)
+  created_at            DateTime                      @default(now()) @db.Timestamp(6)
+  updated_at            DateTime                      @updatedAt @db.Timestamp(6)
+  board                 task_boards                   @relation(fields: [board_id], references: [id], onDelete: Cascade)
+  source_task           tasks?                        @relation("TaskRecurrenceSource", fields: [source_task_id], references: [id], onDelete: SetNull)
+  destination_column    task_board_columns            @relation(fields: [destination_column_id], references: [id], onDelete: Restrict)
+  occurrences           task_recurrence_occurrences[]
+
+  @@index([status, next_run_at])
+  @@index([board_id, status, next_run_at])
+  @@schema("tenant")
+}
+
+model task_recurrence_occurrences {
+  id                String                 @id @default(uuid()) @db.Uuid
+  series_id         String                 @db.Uuid
+  scheduled_at      DateTime               @db.Timestamp(6)
+  generated_task_id String?                @unique @db.Uuid
+  status            String                 @default("PENDING") @db.VarChar(12)
+  skipped_reason    String?                @db.VarChar(300)
+  created_at        DateTime               @default(now()) @db.Timestamp(6)
+  series            task_recurrence_series @relation(fields: [series_id], references: [id], onDelete: Cascade)
+  generated_task    tasks?                 @relation("TaskRecurrenceGeneratedTask", fields: [generated_task_id], references: [id], onDelete: SetNull)
+
+  @@unique([series_id, scheduled_at])
+  @@index([series_id, status, scheduled_at])
   @@schema("tenant")
 }

@@ -997,6 +997,16 @@ export type task_checklist_items = Prisma.task_checklist_itemsModel
  */
 export type task_board_column_preferences = Prisma.task_board_column_preferencesModel
 /**
+ * Model task_recurrence_series
+ * 
+ */
+export type task_recurrence_series = Prisma.task_recurrence_seriesModel
+/**
+ * Model task_recurrence_occurrences
+ * 
+ */
+export type task_recurrence_occurrences = Prisma.task_recurrence_occurrencesModel
+/**
  * Model tax_categories
  * 
  */

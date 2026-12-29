@@ -20,7 +20,10 @@ import {
 import { PrismaService } from '@/prisma/prisma.service';
 import { PlatformModulesService } from '@/modules/core/platform-modules/platform-modules.service';
 
-export const MCP_SCOPES = ['erp:read', 'intake:files.read', 'purchases:drafts.write', 'sales:drafts.write', 'crm:tasks.write'] as const;
+// OAuth authenticates the user and company. ERP permissions are checked live
+// through Asterisk Suite RBAC for each tool; scopes are kept as protocol
+// compatibility metadata for existing clients and grants.
+export const MCP_SCOPES = ['mcp:access', 'erp:read', 'intake:files.read', 'purchases:drafts.write', 'sales:drafts.write', 'crm:tasks.write'] as const;
 export type McpScope = (typeof MCP_SCOPES)[number];
 
 export interface McpIdentity {
@@ -134,7 +137,7 @@ export class McpOAuthProvider implements OAuthServerProvider, OAuthRegisteredCli
       throw new InvalidClientError('El cliente MCP no está registrado o la URL de retorno no coincide');
     }
 
-    const requestedScopes = [...new Set(params.scopes?.length ? params.scopes : ['erp:read'])];
+    const requestedScopes = [...new Set(params.scopes?.length ? params.scopes : ['mcp:access'])];
     if (requestedScopes.some((scope) => !(MCP_SCOPES as readonly string[]).includes(scope))) {
       throw new InvalidScopeError('La conexión solicitó permisos MCP no admitidos');
     }

@@ -7,13 +7,45 @@ import { PermissionsGuard } from '@/access-control/guards/permissions.guard';
 import { AllowCompanyAdmins } from '@/access-control/decorators/allow-company-admins.decorator';
 import { TasksService } from './tasks.service';
 import { TaskErpLinksService } from './task-erp-links.service';
+import { TaskRecurrenceService } from './task-recurrence.service';
+import { CreateTaskRecurrenceDto, TaskRecurrenceBoardQueryDto, TaskRecurrencePreviewDto, UpdateTaskRecurrenceDto } from './dto/task-recurrence.dto';
 import { TaskSalesCandidatesQueryDto, TaskSalesPipelineQueryDto, UpdateTaskSalesStageDto } from './dto/task-sales.dto';
 import { CreateTaskBoardDto, CreateTaskCategoryDto, CreateTaskChecklistDto, CreateTaskChecklistItemDto, CreateTaskColumnDto, CreateTaskCommentDto, CreateTaskDto, CreateTaskErpLinkDto, CreateTaskExternalShareDto, CreateTaskLabelDto, CreateTaskManualWorkLogDto, CreateTaskRelationDto, CreateTaskSubtaskDto, FinishTaskTimerDto, FinishTaskTimerForTaskDto, MoveAllTasksDto, MoveTaskColumnDto, ReactToTaskCommentDto, SetTaskCompletionDto, TaskBoardQueryDto, TaskColumnPreferencesDto, TaskErpLinkCandidatesQueryDto, TaskMyTasksQueryDto, TaskNotificationSettingsDto, TaskPartyQueryDto, TaskRelationCandidatesQueryDto, TaskTimerKeyDto, UpdateTaskBoardDto, UpdateTaskBoardSettingsDto, UpdateTaskCategoryDto, UpdateTaskChecklistItemDto, UpdateTaskCommentDto, UpdateTaskLabelDto, UpdateTaskDto } from './dto/task.dto';
 
 @UseGuards(JwtAuthGuard)
 @Controller('erp/tasks')
 export class TasksController {
-  constructor(private readonly service: TasksService, @Optional() private readonly erpLinks?: TaskErpLinksService) {}
+  constructor(private readonly service: TasksService, private readonly recurrences: TaskRecurrenceService, @Optional() private readonly erpLinks?: TaskErpLinksService) {}
+
+  @Post('recurrences/preview')
+  @RequirePermissions('tasks.read')
+  previewRecurrence(@Body() dto: TaskRecurrencePreviewDto) {
+    return this.recurrences.preview(dto, dto.count ?? 4);
+  }
+
+  @Get('boards/:boardId/recurrences')
+  @RequirePermissions('tasks.read')
+  getBoardRecurrences(@Param('boardId', ParseUUIDPipe) boardId: string, @Query() query: TaskRecurrenceBoardQueryDto) {
+    return this.recurrences.listBoard(boardId, query);
+  }
+
+  @Post(':taskId/recurrence')
+  @RequirePermissions('tasks.create', 'tasks.update')
+  createTaskRecurrence(@Param('taskId', ParseUUIDPipe) taskId: string, @Body() dto: CreateTaskRecurrenceDto, @CurrentUser() user: AuthUser) {
+    return this.recurrences.createForTask(taskId, dto, user);
+  }
+
+  @Get(':taskId/recurrence')
+  @RequirePermissions('tasks.read')
+  getTaskRecurrence(@Param('taskId', ParseUUIDPipe) taskId: string) {
+    return this.recurrences.getForTask(taskId);
+  }
+
+  @Patch('recurrences/:seriesId')
+  @RequirePermissions('tasks.update')
+  updateRecurrence(@Param('seriesId', ParseUUIDPipe) seriesId: string, @Body() dto: UpdateTaskRecurrenceDto) {
+    return this.recurrences.update(seriesId, dto);
+  }
 
   @Get('erp-links/record/:type/:recordId/tasks')
   @RequirePermissions('tasks.read')

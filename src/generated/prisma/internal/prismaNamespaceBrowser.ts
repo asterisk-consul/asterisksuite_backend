@@ -242,6 +242,8 @@ export const ModelName = {
   task_checklists: 'task_checklists',
   task_checklist_items: 'task_checklist_items',
   task_board_column_preferences: 'task_board_column_preferences',
+  task_recurrence_series: 'task_recurrence_series',
+  task_recurrence_occurrences: 'task_recurrence_occurrences',
   tax_categories: 'tax_categories',
   tax_category_taxes: 'tax_category_taxes',
   product_taxes: 'product_taxes',
@@ -3817,6 +3819,53 @@ export const Task_board_column_preferencesScalarFieldEnum = {
 } as const
 
 export type Task_board_column_preferencesScalarFieldEnum = (typeof Task_board_column_preferencesScalarFieldEnum)[keyof typeof Task_board_column_preferencesScalarFieldEnum]
+
+
+export const Task_recurrence_seriesScalarFieldEnum = {
+  id: 'id',
+  board_id: 'board_id',
+  source_task_id: 'source_task_id',
+  destination_column_id: 'destination_column_id',
+  created_by: 'created_by',
+  title: 'title',
+  description: 'description',
+  party_id: 'party_id',
+  category_id: 'category_id',
+  assigned_to: 'assigned_to',
+  priority: 'priority',
+  remaining_minutes: 'remaining_minutes',
+  label_ids: 'label_ids',
+  members: 'members',
+  frequency: 'frequency',
+  interval: 'interval',
+  weekdays: 'weekdays',
+  monthly_mode: 'monthly_mode',
+  starts_at: 'starts_at',
+  due_offset_minutes: 'due_offset_minutes',
+  ends_at: 'ends_at',
+  occurrence_limit: 'occurrence_limit',
+  occurrences_created: 'occurrences_created',
+  next_run_at: 'next_run_at',
+  status: 'status',
+  version: 'version',
+  created_at: 'created_at',
+  updated_at: 'updated_at'
+} as const
+
+export type Task_recurrence_seriesScalarFieldEnum = (typeof Task_recurrence_seriesScalarFieldEnum)[keyof typeof Task_recurrence_seriesScalarFieldEnum]
+
+
+export const Task_recurrence_occurrencesScalarFieldEnum = {
+  id: 'id',
+  series_id: 'series_id',
+  scheduled_at: 'scheduled_at',
+  generated_task_id: 'generated_task_id',
+  status: 'status',
+  skipped_reason: 'skipped_reason',
+  created_at: 'created_at'
+} as const
+
+export type Task_recurrence_occurrencesScalarFieldEnum = (typeof Task_recurrence_occurrencesScalarFieldEnum)[keyof typeof Task_recurrence_occurrencesScalarFieldEnum]
 
 
 export const Tax_categoriesScalarFieldEnum = {

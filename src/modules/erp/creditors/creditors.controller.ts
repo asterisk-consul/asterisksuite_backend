@@ -30,5 +30,7 @@ export class CreditorsController {
   @Post(':id/cancel') @RequirePermissions('creditors.cancel') cancel(@Param('id', ParseUUIDPipe) id: string, @Req() req: any) { return this.service.cancel(id, req.user.id); }
   @Post(':id/interest/preview') @RequirePermissions('creditors.interest') preview(@Param('id', ParseUUIDPipe) id: string, @Body() dto: InterestDto, @Req() req: any) { return this.service.interest(id, dto, req.user.id, true); }
   @Post(':id/interest') @RequirePermissions('creditors.interest') interest(@Param('id', ParseUUIDPipe) id: string, @Body() dto: InterestDto, @Req() req: any) { return this.service.interest(id, dto, req.user.id); }
+  @Post(':id/adjustments/preview') @RequirePermissions('creditors.interest') previewAdjustment(@Param('id', ParseUUIDPipe) id: string, @Body() dto: InterestDto, @Req() req: any) { return this.service.interest(id, { ...dto, adjustment_type: 'DEBT' }, req.user.id, true); }
+  @Post(':id/adjustments') @RequirePermissions('creditors.interest') adjustment(@Param('id', ParseUUIDPipe) id: string, @Body() dto: InterestDto, @Req() req: any) { return this.service.interest(id, { ...dto, adjustment_type: 'DEBT' }, req.user.id); }
   @Post(':id/payments') @RequirePermissions('creditors.pay', 'payments.create') payment(@Param('id', ParseUUIDPipe) id: string, @Body() dto: LoanPaymentDto, @Req() req: any) { return this.service.createPayment(id, dto, req.user.id); }
 }

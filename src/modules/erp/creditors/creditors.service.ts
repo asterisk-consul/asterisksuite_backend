@@ -213,16 +213,24 @@ export class CreditorsService {
         SELECT loan_id, SUM(interest_amount)::numeric AS current_interest
         FROM tenant.creditor_installments GROUP BY loan_id
       ), interest_changes AS (
-        SELECT loan_id, SUM(amount)::numeric AS changed_interest
-        FROM tenant.creditor_interest_events GROUP BY loan_id
+        SELECT ie.loan_id, SUM((distribution->>'delta')::numeric)::numeric AS changed_interest
+        FROM tenant.creditor_interest_events ie
+        CROSS JOIN LATERAL jsonb_array_elements(COALESCE(ie.distribution,'[]'::jsonb)) distribution
+        GROUP BY ie.loan_id
+      ), capital_changes AS (
+        SELECT ie.loan_id, SUM(COALESCE(NULLIF(distribution->>'capital_delta','')::numeric,0))::numeric AS changed_capital
+        FROM tenant.creditor_interest_events ie
+        CROSS JOIN LATERAL jsonb_array_elements(COALESCE(ie.distribution,'[]'::jsonb)) distribution
+        GROUP BY ie.loan_id
       ), active_loans AS (
-        SELECT l.id, l.party_id, l.currency_code, l.capital_amount::numeric AS capital,
+        SELECT l.id, l.party_id, l.currency_code, l.capital_amount::numeric-COALESCE(cc.changed_capital,0) AS capital,
                COALESCE(it.current_interest,0)-COALESCE(ic.changed_interest,0) AS initial_interest,
                CASE WHEN l.origin='NEW_FUNDS' THEN f.funded_date ELSE l.start_date END::date AS origin_date
         FROM tenant.creditor_loans l
         LEFT JOIN funding f ON f.loan_id=l.id
         LEFT JOIN interest_totals it ON it.loan_id=l.id
         LEFT JOIN interest_changes ic ON ic.loan_id=l.id
+        LEFT JOIN capital_changes cc ON cc.loan_id=l.id
         JOIN native_balances nb ON nb.id=l.id
         WHERE l.status='ACTIVE' AND (l.origin='EXISTING_DEBT' OR f.loan_id IS NOT NULL)
           AND (${partyId ?? null}::uuid IS NULL OR l.party_id=${partyId ?? null}::uuid)
@@ -235,11 +243,25 @@ export class CreditorsService {
         SELECT id, currency_code, 'INTEREST', origin_date, NULL::numeric, 'OFFICIAL'::text, initial_interest, 1::numeric
         FROM active_loans
         UNION ALL
-        SELECT ie.loan_id, l.currency_code, 'INTEREST', ie.effective_date::date,
+        SELECT ie.loan_id, l.currency_code, 'CAPITAL', ie.effective_date::date,
                NULLIF(ie.calculation->>'exchange_rate','')::numeric,
-               COALESCE(ie.calculation->>'rate_type','OFFICIAL'), ie.amount::numeric, 1::numeric
+               COALESCE(ie.calculation->>'rate_type','OFFICIAL'),
+               SUM(COALESCE(NULLIF(distribution->>'capital_delta','')::numeric,0)), 1::numeric
         FROM tenant.creditor_interest_events ie
         JOIN active_loans l ON l.id=ie.loan_id
+        CROSS JOIN LATERAL jsonb_array_elements(COALESCE(ie.distribution,'[]'::jsonb)) distribution
+        GROUP BY ie.loan_id,l.currency_code,ie.effective_date,ie.calculation
+        HAVING SUM(COALESCE(NULLIF(distribution->>'capital_delta','')::numeric,0))<>0
+        UNION ALL
+        SELECT ie.loan_id, l.currency_code, 'INTEREST', ie.effective_date::date,
+               NULLIF(ie.calculation->>'exchange_rate','')::numeric,
+               COALESCE(ie.calculation->>'rate_type','OFFICIAL'),
+               SUM((distribution->>'delta')::numeric), 1::numeric
+        FROM tenant.creditor_interest_events ie
+        JOIN active_loans l ON l.id=ie.loan_id
+        CROSS JOIN LATERAL jsonb_array_elements(COALESCE(ie.distribution,'[]'::jsonb)) distribution
+        GROUP BY ie.loan_id,l.currency_code,ie.effective_date,ie.calculation
+        HAVING SUM((distribution->>'delta')::numeric)<>0
         UNION ALL
         SELECT lp.loan_id, l.currency_code, 'CAPITAL', p.date::date,
                NULLIF(p.exchange_rate,1)::numeric, COALESCE(p.rate_type::text,'OFFICIAL'),
@@ -362,16 +384,31 @@ export class CreditorsService {
         JOIN target_loan l ON l.id=ie.loan_id
         CROSS JOIN LATERAL jsonb_array_elements(COALESCE(ie.distribution,'[]'::jsonb)) distribution
         GROUP BY distribution->>'installment_id'
+      ), capital_deltas AS (
+        SELECT distribution->>'installment_id' AS installment_id,
+               SUM(COALESCE(NULLIF(distribution->>'capital_delta','')::numeric,0)) AS amount
+        FROM tenant.creditor_interest_events ie
+        JOIN target_loan l ON l.id=ie.loan_id
+        CROSS JOIN LATERAL jsonb_array_elements(COALESCE(ie.distribution,'[]'::jsonb)) distribution
+        GROUP BY distribution->>'installment_id'
       ), events AS (
         SELECT i.id::text AS installment_id, l.currency_code, 'CAPITAL'::text AS component, 'BASE'::text AS kind,
                l.origin_date AS event_date, NULL::numeric AS rate_override, 'OFFICIAL'::text AS rate_type,
-               i.capital_amount::numeric AS amount
+               i.capital_amount::numeric-COALESCE(cd.amount,0) AS amount
         FROM tenant.creditor_installments i JOIN target_loan l ON l.id=i.loan_id
+        LEFT JOIN capital_deltas cd ON cd.installment_id=i.id::text
         UNION ALL
         SELECT i.id::text, l.currency_code, 'INTEREST', 'BASE', l.origin_date, NULL::numeric, 'OFFICIAL'::text,
                i.interest_amount::numeric-COALESCE(d.amount,0)
         FROM tenant.creditor_installments i JOIN target_loan l ON l.id=i.loan_id
         LEFT JOIN interest_deltas d ON d.installment_id=i.id::text
+        UNION ALL
+        SELECT distribution->>'installment_id', l.currency_code, 'CAPITAL', 'ADJUSTMENT', ie.effective_date::date,
+               NULLIF(ie.calculation->>'exchange_rate','')::numeric,
+               COALESCE(ie.calculation->>'rate_type','OFFICIAL'), (distribution->>'capital_delta')::numeric
+        FROM tenant.creditor_interest_events ie JOIN target_loan l ON l.id=ie.loan_id
+        CROSS JOIN LATERAL jsonb_array_elements(COALESCE(ie.distribution,'[]'::jsonb)) distribution
+        WHERE COALESCE(NULLIF(distribution->>'capital_delta','')::numeric,0)<>0
         UNION ALL
         SELECT distribution->>'installment_id', l.currency_code, 'INTEREST', 'ADJUSTMENT', ie.effective_date::date,
                NULLIF(ie.calculation->>'exchange_rate','')::numeric,
@@ -552,7 +589,9 @@ export class CreditorsService {
 
   async create(dto: CreateLoanDto, userId: string) {
     if (!dto.name.trim()) throw new BadRequestException('Ingresá una descripción');
-    if (dateOnly(dto.first_due_date) < dateOnly(dto.start_date)) throw new BadRequestException('El primer vencimiento no puede ser anterior al inicio');
+    if (!dto.start_date) throw new BadRequestException('Ingresá la fecha de inicio');
+    const startDate = dto.start_date;
+    if (dateOnly(dto.first_due_date) < dateOnly(startDate)) throw new BadRequestException('El primer vencimiento no puede ser anterior al inicio');
     const currency = await this.prisma.currencies.findFirst({ where: { code: dto.currency_code } });
     if (!currency) throw new BadRequestException('Moneda no configurada');
     const preview = this.simulate(dto);
@@ -562,9 +601,9 @@ export class CreditorsService {
       await tx.business_party_roles.upsert({ where: { party_id_role: { party_id: dto.party_id, role: 'CREDITOR' } }, create: { party_id: dto.party_id, role: 'CREDITOR', active: true, created_by: userId }, update: { active: true, updated_by: userId } });
       return tx.creditor_loans.create({ data: {
         party_id: dto.party_id, name: dto.name.trim(), currency_code: dto.currency_code, capital_amount: dto.capital_amount,
-        start_date: dateOnly(dto.start_date), first_due_date: dateOnly(dto.first_due_date), interval_months: dto.interval_months,
+        start_date: dateOnly(startDate), first_due_date: dateOnly(dto.first_due_date), interval_months: dto.interval_months,
         origin: dto.origin, status: 'SIMULATION', notes: dto.notes,
-        simulation_settings: { interest_mode: dto.interest_mode, interest_value: dto.interest_value, installments: dto.installments },
+        simulation_settings: { interest_mode: dto.interest_mode, interest_value: dto.interest_value, interest_frequency: dto.interest_frequency ?? 'MONTHLY', installments: dto.installments },
         created_by: userId, installments: { create: preview.installments.map(({ number, due_date, capital_amount, interest_amount }) => ({ number, due_date, capital_amount, interest_amount })) },
       } });
     });
@@ -641,6 +680,7 @@ export class CreditorsService {
   }
 
   async interest(id: string, dto: InterestDto, userId: string, preview = false) {
+    if (dto.adjustment_type === 'DEBT') return this.addDebt(id, dto, userId, preview);
     return this.prisma.$transaction(async tx => {
       await tx.$queryRaw`SELECT id FROM tenant.creditor_loans WHERE id = ${id}::uuid FOR UPDATE`;
       const previous = await tx.creditor_interest_events.findUnique({ where: { request_key: dto.request_key } });
@@ -679,6 +719,138 @@ export class CreditorsService {
       else for (const row of distribution) await tx.creditor_installments.update({ where: { id: row.installment_id }, data: { interest_amount: row.after } });
       await tx.creditor_interest_events.create({ data: { loan_id: id, effective_date: dateOnly(dto.effective_date), amount,
         description: dto.description.trim(), request_key: dto.request_key, calculation: { mode: dto.mode, value: dto.value, months: dto.months, capital_base: base, capitalized: false }, distribution, created_by: userId } });
+      return this.get(id, tx);
+    });
+  }
+
+  private async addDebt(id: string, dto: InterestDto, userId: string, preview = false) {
+    return this.prisma.$transaction(async tx => {
+      await tx.$queryRaw`SELECT id FROM tenant.creditor_loans WHERE id = ${id}::uuid FOR UPDATE`;
+      const previous = await tx.creditor_interest_events.findUnique({ where: { request_key: dto.request_key } });
+      if (previous && !preview) {
+        if (previous.loan_id !== id) throw new BadRequestException('La solicitud pertenece a otro préstamo');
+        return this.get(id, tx);
+      }
+
+      const loan = await this.get(id, tx);
+      if (loan.status !== 'ACTIVE') throw new BadRequestException('Activá el préstamo antes de agregar deuda');
+      if (!dto.description.trim()) throw new BadRequestException('Indicá el motivo del ajuste');
+      if (dateOnly(dto.effective_date) < dateOnly(loan.start_date)) throw new BadRequestException('La fecha de la deuda no puede ser anterior al préstamo');
+      if (!Number.isFinite(dto.value) || dto.value <= 0 || dto.value > 999999999999) throw new BadRequestException('Ingresá un importe de deuda adicional mayor a cero');
+      if (!loan.funded && loan.payment_links.some((link: any) => link.purpose === 'DISBURSEMENT' && link.payment.status === 'DRAFT' && !link.payment.deleted_at)) {
+        throw new BadRequestException('El ingreso del préstamo tiene un borrador pendiente. Confirmalo o eliminá el borrador antes de ajustar la deuda');
+      }
+      const interestFrequency = dto.interest_frequency ?? 'MONTHLY';
+      const interestPeriodMonths = interestFrequency === 'ANNUAL' ? 12 : interestFrequency === 'BIMONTHLY' ? 2 : 1;
+      const interestPeriods = dto.interest_periods ?? dto.interest_months ?? 1;
+      if (dto.recalculate_interest && (!Number.isFinite(Number(dto.interest_rate)) || Number(dto.interest_rate) <= 0
+        || !['MONTHLY', 'BIMONTHLY', 'ANNUAL'].includes(interestFrequency)
+        || !Number.isInteger(Number(interestPeriods)) || Number(interestPeriods) < 1 || Number(interestPeriods) > 120)) {
+        throw new BadRequestException('Indicá una tasa por período, una frecuencia y una cantidad de períodos válidas para recalcular intereses');
+      }
+
+      const selectedIds = dto.installment_ids ?? [];
+      let selected = loan.installments.filter((row: any) => selectedIds.includes(row.id));
+      if (selected.length !== selectedIds.length || new Set(selectedIds).size !== selectedIds.length) {
+        throw new BadRequestException('Elegí cuotas del préstamo sin repetir');
+      }
+      const newInstallment = Boolean(dto.new_due_date);
+      if (newInstallment) {
+        if (selected.length || loan.installments.length >= 360 || dateOnly(dto.new_due_date!) < dateOnly(dto.effective_date)) {
+          throw new BadRequestException('La nueva cuota requiere un vencimiento desde la fecha de aplicación y no puede superar 360 cuotas');
+        }
+        selected = [{ id: randomUUID(), number: loan.installments.length + 1, capital_amount: 0, interest_amount: 0, pending: 0 }];
+      } else if (!selected.length) {
+        throw new BadRequestException('Elegí las cuotas donde distribuir la deuda o agregá una cuota nueva con vencimiento');
+      }
+      if (!newInstallment && selected.some((row: any) => row.pending <= 0)) {
+        throw new BadRequestException('La deuda adicional solo se puede distribuir en cuotas con saldo pendiente');
+      }
+
+      const capitalAdded = money(dto.value);
+      const interestAdded = dto.recalculate_interest
+        ? money(capitalAdded * Number(dto.interest_rate) / 100 * Number(interestPeriods))
+        : 0;
+      const amount = money(capitalAdded + interestAdded);
+      if (!Number.isFinite(amount) || amount <= 0 || amount > 999999999999
+        || Number(loan.capital_amount) + capitalAdded > 999999999999
+        || loan.total_pending + amount > 999999999999) {
+        throw new BadRequestException('La deuda recalculada supera el importe máximo permitido');
+      }
+
+      const capitalParts = splitMoney(capitalAdded, selected.length);
+      const interestParts = splitMoney(interestAdded, selected.length);
+      const distribution = selected.map((row: any, index: number) => {
+        const capitalBefore = Number(row.capital_amount);
+        const interestBefore = Number(row.interest_amount);
+        const capitalDelta = capitalParts[index];
+        const interestDelta = interestParts[index];
+        return {
+          installment_id: row.id,
+          number: row.number,
+          before: interestBefore,
+          delta: interestDelta,
+          after: money(interestBefore + interestDelta),
+          capital_before: capitalBefore,
+          capital_delta: capitalDelta,
+          capital_after: money(capitalBefore + capitalDelta),
+        };
+      });
+      if (preview) return {
+        kind: 'DEBT',
+        amount,
+        capital_added: capitalAdded,
+        interest_added: interestAdded,
+        before: loan.total_pending,
+        after: money(loan.total_pending + amount),
+        distribution,
+      };
+      if (dto.expected_before !== loan.total_pending || dto.expected_amount !== amount) {
+        throw new BadRequestException('La deuda cambió desde la vista previa. Volvé a calcular antes de confirmar');
+      }
+
+      if (newInstallment) {
+        await tx.creditor_installments.create({ data: {
+          id: distribution[0].installment_id,
+          loan_id: id,
+          number: distribution[0].number,
+          capital_amount: capitalAdded,
+          interest_amount: interestAdded,
+          due_date: dateOnly(dto.new_due_date!),
+        } });
+      } else {
+        for (const row of distribution) await tx.creditor_installments.update({
+          where: { id: row.installment_id },
+          data: { capital_amount: row.capital_after, interest_amount: row.after },
+        });
+      }
+      await tx.creditor_loans.update({
+        where: { id },
+        data: { capital_amount: money(Number(loan.capital_amount) + capitalAdded), updated_by: userId },
+      });
+      await tx.creditor_interest_events.create({ data: {
+        loan_id: id,
+        effective_date: dateOnly(dto.effective_date),
+        amount,
+        description: dto.description.trim(),
+        request_key: dto.request_key,
+        calculation: {
+          kind: 'DEBT',
+          mode: dto.recalculate_interest ? 'OUTSTANDING_CAPITAL' : 'FIXED',
+          value: capitalAdded,
+          months: dto.recalculate_interest ? interestPeriodMonths * Number(interestPeriods) : 0,
+          capital_base: capitalAdded,
+          recalculate_interest: Boolean(dto.recalculate_interest),
+          interest_rate: dto.recalculate_interest ? Number(dto.interest_rate) : 0,
+          interest_frequency: dto.recalculate_interest ? interestFrequency : null,
+          interest_period_months: dto.recalculate_interest ? interestPeriodMonths : 0,
+          interest_periods: dto.recalculate_interest ? Number(interestPeriods) : 0,
+          interest_amount: interestAdded,
+          capitalized: true,
+        },
+        distribution,
+        created_by: userId,
+      } });
       return this.get(id, tx);
     });
   }

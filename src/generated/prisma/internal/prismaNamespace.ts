@@ -575,6 +575,8 @@ export const ModelName = {
   task_checklists: 'task_checklists',
   task_checklist_items: 'task_checklist_items',
   task_board_column_preferences: 'task_board_column_preferences',
+  task_recurrence_series: 'task_recurrence_series',
+  task_recurrence_occurrences: 'task_recurrence_occurrences',
   tax_categories: 'tax_categories',
   tax_category_taxes: 'tax_category_taxes',
   product_taxes: 'product_taxes',
@@ -638,7 +640,7 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
     omit: GlobalOmitOptions
   }
   meta: {
-    modelProps: "accounts" | "audit_logs" | "bank_concepts" | "cash_flow_document_commitments" | "product_costs" | "product_cost_breakdowns" | "cost_components" | "cost_templates" | "cost_template_components" | "creditor_loans" | "creditor_installments" | "creditor_interest_events" | "creditor_loan_payments" | "currencies" | "currency_rates" | "dashboard_configs" | "document_sequences" | "commercial_adjustment_concepts" | "document_type_sequences" | "document_item_taxes" | "document_items" | "document_print_templates" | "document_taxes" | "document_types" | "document_type_taxes" | "documents" | "document_activity_events" | "fiscal_authorizations" | "fiscal_authorization_settings" | "fiscal_authorization_alerts" | "presupuesto_documents" | "orden_venta_documents" | "sales_commission_assignments" | "orden_compra_documents" | "employees" | "partners" | "product_structure_versions" | "entity_photos" | "files" | "intake_records" | "financial_investments" | "financial_investment_valuations" | "financial_investment_transactions" | "tax_jurisdictions" | "withholding_concepts" | "business_party_withholding_profiles" | "business_party_iibb_registrations" | "company_tax_jurisdictions" | "tax_rules" | "tax_rule_brackets" | "withholdings" | "withholding_remittances" | "withholding_tax_applications" | "withholding_allocations" | "hr_accounts" | "hr_account_entries" | "hr_vales" | "hr_vale_partner_share_details" | "hr_partner_investment_plans" | "hr_partner_investment_installments" | "hr_vale_commission_details" | "international_operations" | "international_operation_quotes" | "international_containers" | "container_events" | "international_operation_documents" | "international_operation_payments" | "international_operation_settings" | "cargo_transfer_items" | "cargo_transfers" | "delivery_notes" | "drivers" | "picking_items" | "picking_orders" | "picking_results" | "picking_sources" | "trip_cargo" | "trip_temperature_logs" | "dispatch_orders" | "dispatch_order_items" | "trips" | "trip_stops" | "trip_stop_orders" | "corridors" | "corridor_stops" | "vehicles" | "vehicle_combinations" | "transport_document_types" | "documents_vehicle" | "documents_driver" | "transfer_rates" | "dispatch_rates" | "maintenance_orders" | "maintenance_tasks" | "maintenance_parts" | "maintenance_labor" | "maintenance_services" | "maintenance_status_history" | "tires" | "vehicle_tire_positions" | "tire_movements" | "tire_position_history" | "maintenance_plans" | "maintenance_plan_assets" | "system_modules" | "locations" | "user_notifications" | "user_notification_alert_dismissals" | "operation_taxes" | "pallet_items" | "pallets" | "business_parties" | "business_party_roles" | "party_bank_accounts" | "party_locations" | "party_contacts" | "payment_advance_followups" | "treasury_advance_settings" | "product_price" | "products" | "units" | "product_variants" | "product_components" | "categories" | "product_categories" | "tags" | "product_tags" | "attributes" | "product_attribute_values" | "product_variant_prices" | "product_variant_costs" | "product_suppliers" | "product_party_prices" | "product_party_price_history" | "price_lists" | "product_list_prices" | "companies" | "intercompany_treasury_shares" | "task_external_shares" | "task_external_share_users" | "intercompany_treasury_operations" | "platform_modules" | "subscription_plans" | "subscription_plan_modules" | "company_subscriptions" | "company_module_overrides" | "refresh_tokens" | "audit_logs_public" | "users" | "user_profile_avatars" | "company_users" | "platform_admin_assignments" | "platform_admin_company_scopes" | "company_tax_settings" | "arca_invoice_tests" | "company_arca_settings" | "user_table_preferences" | "company_whatsapp_report_settings" | "company_whatsapp_report_runs" | "mcp_oauth_clients" | "mcp_oauth_pending_authorizations" | "mcp_oauth_grants" | "mcp_oauth_codes" | "mcp_oauth_refresh_tokens" | "company_arca_production_settings" | "permissions" | "business_roles" | "business_role_permissions" | "business_user_roles" | "user_permission_overrides" | "sales_flow_settings" | "sales_partner_share_assignments" | "commercial_operations" | "seller_groups" | "seller_group_members" | "task_boards" | "task_board_columns" | "tasks" | "task_relations" | "task_erp_links" | "task_members" | "task_labels" | "task_categories" | "task_label_assignments" | "task_comments" | "task_comment_reactions" | "task_work_logs" | "task_active_timers" | "task_checklists" | "task_checklist_items" | "task_board_column_preferences" | "tax_categories" | "tax_category_taxes" | "product_taxes" | "taxes" | "treasury_obligation_templates" | "treasury_obligations" | "bank_accounts" | "bank_charge_rules" | "bank_account_user_roles" | "bank_operations" | "bank_account_movements" | "bank_movement_accounting_entries" | "bank_movement_accounting_lines" | "payment_bank_charges" | "cash_boxes" | "cash_box_sessions" | "cash_box_balances" | "cash_box_movements" | "cash_box_renditions" | "cash_box_user_roles" | "cash_box_transfers" | "payments" | "payment_tenders" | "payment_documents" | "checks" | "payment_checks" | "credit_cards" | "credit_card_transactions" | "credit_card_settlements" | "bank_account_transfers" | "credit_card_installments" | "credit_card_summaries" | "credit_card_summary_items" | "current_accounts" | "current_account_entries" | "current_account_small_balance_limits" | "document_balance_adjustments" | "user_interface_guides" | "warehouse_stock" | "stock_reservations" | "stock_reservation_allocations" | "warehouse_stock_movements" | "warehouses" | "stock_replenishment_policies" | "user_whatsapp_contacts" | "company_whatsapp_notification_settings" | "whatsapp_notification_outbox" | "whatsapp_notification_dispatch_state"
+    modelProps: "accounts" | "audit_logs" | "bank_concepts" | "cash_flow_document_commitments" | "product_costs" | "product_cost_breakdowns" | "cost_components" | "cost_templates" | "cost_template_components" | "creditor_loans" | "creditor_installments" | "creditor_interest_events" | "creditor_loan_payments" | "currencies" | "currency_rates" | "dashboard_configs" | "document_sequences" | "commercial_adjustment_concepts" | "document_type_sequences" | "document_item_taxes" | "document_items" | "document_print_templates" | "document_taxes" | "document_types" | "document_type_taxes" | "documents" | "document_activity_events" | "fiscal_authorizations" | "fiscal_authorization_settings" | "fiscal_authorization_alerts" | "presupuesto_documents" | "orden_venta_documents" | "sales_commission_assignments" | "orden_compra_documents" | "employees" | "partners" | "product_structure_versions" | "entity_photos" | "files" | "intake_records" | "financial_investments" | "financial_investment_valuations" | "financial_investment_transactions" | "tax_jurisdictions" | "withholding_concepts" | "business_party_withholding_profiles" | "business_party_iibb_registrations" | "company_tax_jurisdictions" | "tax_rules" | "tax_rule_brackets" | "withholdings" | "withholding_remittances" | "withholding_tax_applications" | "withholding_allocations" | "hr_accounts" | "hr_account_entries" | "hr_vales" | "hr_vale_partner_share_details" | "hr_partner_investment_plans" | "hr_partner_investment_installments" | "hr_vale_commission_details" | "international_operations" | "international_operation_quotes" | "international_containers" | "container_events" | "international_operation_documents" | "international_operation_payments" | "international_operation_settings" | "cargo_transfer_items" | "cargo_transfers" | "delivery_notes" | "drivers" | "picking_items" | "picking_orders" | "picking_results" | "picking_sources" | "trip_cargo" | "trip_temperature_logs" | "dispatch_orders" | "dispatch_order_items" | "trips" | "trip_stops" | "trip_stop_orders" | "corridors" | "corridor_stops" | "vehicles" | "vehicle_combinations" | "transport_document_types" | "documents_vehicle" | "documents_driver" | "transfer_rates" | "dispatch_rates" | "maintenance_orders" | "maintenance_tasks" | "maintenance_parts" | "maintenance_labor" | "maintenance_services" | "maintenance_status_history" | "tires" | "vehicle_tire_positions" | "tire_movements" | "tire_position_history" | "maintenance_plans" | "maintenance_plan_assets" | "system_modules" | "locations" | "user_notifications" | "user_notification_alert_dismissals" | "operation_taxes" | "pallet_items" | "pallets" | "business_parties" | "business_party_roles" | "party_bank_accounts" | "party_locations" | "party_contacts" | "payment_advance_followups" | "treasury_advance_settings" | "product_price" | "products" | "units" | "product_variants" | "product_components" | "categories" | "product_categories" | "tags" | "product_tags" | "attributes" | "product_attribute_values" | "product_variant_prices" | "product_variant_costs" | "product_suppliers" | "product_party_prices" | "product_party_price_history" | "price_lists" | "product_list_prices" | "companies" | "intercompany_treasury_shares" | "task_external_shares" | "task_external_share_users" | "intercompany_treasury_operations" | "platform_modules" | "subscription_plans" | "subscription_plan_modules" | "company_subscriptions" | "company_module_overrides" | "refresh_tokens" | "audit_logs_public" | "users" | "user_profile_avatars" | "company_users" | "platform_admin_assignments" | "platform_admin_company_scopes" | "company_tax_settings" | "arca_invoice_tests" | "company_arca_settings" | "user_table_preferences" | "company_whatsapp_report_settings" | "company_whatsapp_report_runs" | "mcp_oauth_clients" | "mcp_oauth_pending_authorizations" | "mcp_oauth_grants" | "mcp_oauth_codes" | "mcp_oauth_refresh_tokens" | "company_arca_production_settings" | "permissions" | "business_roles" | "business_role_permissions" | "business_user_roles" | "user_permission_overrides" | "sales_flow_settings" | "sales_partner_share_assignments" | "commercial_operations" | "seller_groups" | "seller_group_members" | "task_boards" | "task_board_columns" | "tasks" | "task_relations" | "task_erp_links" | "task_members" | "task_labels" | "task_categories" | "task_label_assignments" | "task_comments" | "task_comment_reactions" | "task_work_logs" | "task_active_timers" | "task_checklists" | "task_checklist_items" | "task_board_column_preferences" | "task_recurrence_series" | "task_recurrence_occurrences" | "tax_categories" | "tax_category_taxes" | "product_taxes" | "taxes" | "treasury_obligation_templates" | "treasury_obligations" | "bank_accounts" | "bank_charge_rules" | "bank_account_user_roles" | "bank_operations" | "bank_account_movements" | "bank_movement_accounting_entries" | "bank_movement_accounting_lines" | "payment_bank_charges" | "cash_boxes" | "cash_box_sessions" | "cash_box_balances" | "cash_box_movements" | "cash_box_renditions" | "cash_box_user_roles" | "cash_box_transfers" | "payments" | "payment_tenders" | "payment_documents" | "checks" | "payment_checks" | "credit_cards" | "credit_card_transactions" | "credit_card_settlements" | "bank_account_transfers" | "credit_card_installments" | "credit_card_summaries" | "credit_card_summary_items" | "current_accounts" | "current_account_entries" | "current_account_small_balance_limits" | "document_balance_adjustments" | "user_interface_guides" | "warehouse_stock" | "stock_reservations" | "stock_reservation_allocations" | "warehouse_stock_movements" | "warehouses" | "stock_replenishment_policies" | "user_whatsapp_contacts" | "company_whatsapp_notification_settings" | "whatsapp_notification_outbox" | "whatsapp_notification_dispatch_state"
     txIsolationLevel: TransactionIsolationLevel
   }
   model: {
@@ -14776,6 +14778,154 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
         }
       }
     }
+    task_recurrence_series: {
+      payload: Prisma.$task_recurrence_seriesPayload<ExtArgs>
+      fields: Prisma.task_recurrence_seriesFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.task_recurrence_seriesFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$task_recurrence_seriesPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.task_recurrence_seriesFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$task_recurrence_seriesPayload>
+        }
+        findFirst: {
+          args: Prisma.task_recurrence_seriesFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$task_recurrence_seriesPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.task_recurrence_seriesFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$task_recurrence_seriesPayload>
+        }
+        findMany: {
+          args: Prisma.task_recurrence_seriesFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$task_recurrence_seriesPayload>[]
+        }
+        create: {
+          args: Prisma.task_recurrence_seriesCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$task_recurrence_seriesPayload>
+        }
+        createMany: {
+          args: Prisma.task_recurrence_seriesCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.task_recurrence_seriesCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$task_recurrence_seriesPayload>[]
+        }
+        delete: {
+          args: Prisma.task_recurrence_seriesDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$task_recurrence_seriesPayload>
+        }
+        update: {
+          args: Prisma.task_recurrence_seriesUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$task_recurrence_seriesPayload>
+        }
+        deleteMany: {
+          args: Prisma.task_recurrence_seriesDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.task_recurrence_seriesUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.task_recurrence_seriesUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$task_recurrence_seriesPayload>[]
+        }
+        upsert: {
+          args: Prisma.task_recurrence_seriesUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$task_recurrence_seriesPayload>
+        }
+        aggregate: {
+          args: Prisma.Task_recurrence_seriesAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateTask_recurrence_series>
+        }
+        groupBy: {
+          args: Prisma.task_recurrence_seriesGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.Task_recurrence_seriesGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.task_recurrence_seriesCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.Task_recurrence_seriesCountAggregateOutputType> | number
+        }
+      }
+    }
+    task_recurrence_occurrences: {
+      payload: Prisma.$task_recurrence_occurrencesPayload<ExtArgs>
+      fields: Prisma.task_recurrence_occurrencesFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.task_recurrence_occurrencesFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$task_recurrence_occurrencesPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.task_recurrence_occurrencesFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$task_recurrence_occurrencesPayload>
+        }
+        findFirst: {
+          args: Prisma.task_recurrence_occurrencesFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$task_recurrence_occurrencesPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.task_recurrence_occurrencesFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$task_recurrence_occurrencesPayload>
+        }
+        findMany: {
+          args: Prisma.task_recurrence_occurrencesFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$task_recurrence_occurrencesPayload>[]
+        }
+        create: {
+          args: Prisma.task_recurrence_occurrencesCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$task_recurrence_occurrencesPayload>
+        }
+        createMany: {
+          args: Prisma.task_recurrence_occurrencesCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.task_recurrence_occurrencesCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$task_recurrence_occurrencesPayload>[]
+        }
+        delete: {
+          args: Prisma.task_recurrence_occurrencesDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$task_recurrence_occurrencesPayload>
+        }
+        update: {
+          args: Prisma.task_recurrence_occurrencesUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$task_recurrence_occurrencesPayload>
+        }
+        deleteMany: {
+          args: Prisma.task_recurrence_occurrencesDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.task_recurrence_occurrencesUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.task_recurrence_occurrencesUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$task_recurrence_occurrencesPayload>[]
+        }
+        upsert: {
+          args: Prisma.task_recurrence_occurrencesUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$task_recurrence_occurrencesPayload>
+        }
+        aggregate: {
+          args: Prisma.Task_recurrence_occurrencesAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateTask_recurrence_occurrences>
+        }
+        groupBy: {
+          args: Prisma.task_recurrence_occurrencesGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.Task_recurrence_occurrencesGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.task_recurrence_occurrencesCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.Task_recurrence_occurrencesCountAggregateOutputType> | number
+        }
+      }
+    }
     tax_categories: {
       payload: Prisma.$tax_categoriesPayload<ExtArgs>
       fields: Prisma.tax_categoriesFieldRefs
@@ -21878,6 +22028,53 @@ export const Task_board_column_preferencesScalarFieldEnum = {
 export type Task_board_column_preferencesScalarFieldEnum = (typeof Task_board_column_preferencesScalarFieldEnum)[keyof typeof Task_board_column_preferencesScalarFieldEnum]
 
 
+export const Task_recurrence_seriesScalarFieldEnum = {
+  id: 'id',
+  board_id: 'board_id',
+  source_task_id: 'source_task_id',
+  destination_column_id: 'destination_column_id',
+  created_by: 'created_by',
+  title: 'title',
+  description: 'description',
+  party_id: 'party_id',
+  category_id: 'category_id',
+  assigned_to: 'assigned_to',
+  priority: 'priority',
+  remaining_minutes: 'remaining_minutes',
+  label_ids: 'label_ids',
+  members: 'members',
+  frequency: 'frequency',
+  interval: 'interval',
+  weekdays: 'weekdays',
+  monthly_mode: 'monthly_mode',
+  starts_at: 'starts_at',
+  due_offset_minutes: 'due_offset_minutes',
+  ends_at: 'ends_at',
+  occurrence_limit: 'occurrence_limit',
+  occurrences_created: 'occurrences_created',
+  next_run_at: 'next_run_at',
+  status: 'status',
+  version: 'version',
+  created_at: 'created_at',
+  updated_at: 'updated_at'
+} as const
+
+export type Task_recurrence_seriesScalarFieldEnum = (typeof Task_recurrence_seriesScalarFieldEnum)[keyof typeof Task_recurrence_seriesScalarFieldEnum]
+
+
+export const Task_recurrence_occurrencesScalarFieldEnum = {
+  id: 'id',
+  series_id: 'series_id',
+  scheduled_at: 'scheduled_at',
+  generated_task_id: 'generated_task_id',
+  status: 'status',
+  skipped_reason: 'skipped_reason',
+  created_at: 'created_at'
+} as const
+
+export type Task_recurrence_occurrencesScalarFieldEnum = (typeof Task_recurrence_occurrencesScalarFieldEnum)[keyof typeof Task_recurrence_occurrencesScalarFieldEnum]
+
+
 export const Tax_categoriesScalarFieldEnum = {
   id: 'id',
   code: 'code',
@@ -24522,6 +24719,8 @@ export type GlobalOmitConfig = {
   task_checklists?: Prisma.task_checklistsOmit
   task_checklist_items?: Prisma.task_checklist_itemsOmit
   task_board_column_preferences?: Prisma.task_board_column_preferencesOmit
+  task_recurrence_series?: Prisma.task_recurrence_seriesOmit
+  task_recurrence_occurrences?: Prisma.task_recurrence_occurrencesOmit
   tax_categories?: Prisma.tax_categoriesOmit
   tax_category_taxes?: Prisma.tax_category_taxesOmit
   product_taxes?: Prisma.product_taxesOmit

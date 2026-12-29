@@ -69,15 +69,13 @@ describe('MCP tool permissions', () => {
     }
   }
 
-  it('advertises permitted tools with older grants and requests consent before writing', async () => {
-    await withClient(baseIdentity.scopes, ['sales.create', 'purchases.create', 'intake.process', 'tasks.create'], async (client, names) => {
+  it('uses current Asterisk Suite permissions without separate OAuth action scopes', async () => {
+    await withClient([], ['sales.create', 'purchases.create', 'intake.process', 'tasks.create'], async (client, names) => {
       expect(names).toContain('create_purchase_invoice_draft');
       expect(names).toContain('create_sales_order');
       expect(names).toContain('create_crm_task');
       const result = await client.callTool({ name: 'get_connection_capabilities', arguments: {} });
-      expect(result).toMatchObject({
-        content: [{ type: 'text', text: expect.stringContaining('"oauth_granted": false') }],
-      });
+      expect(result).toMatchObject({ content: [{ type: 'text', text: expect.stringContaining('"user_allowed": true') }] });
       const sale = await client.callTool({
         name: 'create_sales_order',
         arguments: {
@@ -85,22 +83,14 @@ describe('MCP tool permissions', () => {
           items: [{ product_id: id, quantity: 20, unit_price: 200 }],
         },
       });
-      expect(sale).toMatchObject({
-        isError: true,
-        _meta: { 'mcp/www_authenticate': [
-          expect.stringContaining('scope="erp:read purchases:drafts.write sales:drafts.write"'),
-        ] },
-      });
+      expect(sale.isError).not.toBe(true);
       const task = await client.callTool({
         name: 'create_crm_task',
         arguments: { title: 'Hacer seguimiento', board_id: id, column_id: id },
       });
-      expect(task).toMatchObject({
-        isError: true,
-        _meta: { 'mcp/www_authenticate': [expect.stringContaining('crm:tasks.write')] },
-      });
-      expect(salesCreate).not.toHaveBeenCalled();
-      expect(taskCreate).not.toHaveBeenCalled();
+      expect(task.isError).not.toBe(true);
+      expect(salesCreate).toHaveBeenCalled();
+      expect(taskCreate).toHaveBeenCalled();
     });
   });
 
@@ -113,7 +103,7 @@ describe('MCP tool permissions', () => {
   });
 
   it('creates sales and manual purchase drafts and creates CRM tasks as the connected user', async () => {
-    const scopes = [...baseIdentity.scopes, 'sales:drafts.write', 'crm:tasks.write'];
+    const scopes: string[] = [];
     await withClient(scopes, ['sales.create', 'purchases.create', 'tasks.create'], async (client, names) => {
       expect(names).toContain('list_purchase_invoice_types');
       expect(names).not.toContain('create_purchase_invoice_draft');
