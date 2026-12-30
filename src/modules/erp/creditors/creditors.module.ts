@@ -5,5 +5,5 @@ import { CreditorsController } from './creditors.controller';
 import { CreditorsService } from './creditors.service';
 import { CreditorAccessGuard } from './creditor-access.guard';
 
-@Module({ imports: [AccessControlModule, PaymentsModule], controllers: [CreditorsController], providers: [CreditorsService, CreditorAccessGuard] })
+@Module({ imports: [AccessControlModule, PaymentsModule], controllers: [CreditorsController], providers: [CreditorsService, CreditorAccessGuard], exports: [CreditorsService] })
 export class CreditorsModule {}

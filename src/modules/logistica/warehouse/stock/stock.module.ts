@@ -9,5 +9,6 @@ import { DocumentsSalesModule } from '@/modules/erp/documents-sales/documents_sa
   imports: [PrismaModule, EngineeringModule, DocumentsSalesModule],
   controllers: [StockController],
   providers: [StockService],
+  exports: [StockService],
 })
 export class StockModule {}

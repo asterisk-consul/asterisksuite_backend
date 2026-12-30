@@ -73,6 +73,43 @@ export class CashBoxMovementsService {
     }, { isolationLevel: 'Serializable' });
   }
 
+  async importManualBatch(cashBoxId: string, rows: Array<Omit<CreateCashBoxMovementDto, 'cash_box_id'>>, batchId: string, userId: string) {
+    if (!rows.length || rows.length > 50) throw new BadRequestException('La importación debe incluir entre 1 y 50 filas');
+    return this.prisma.$transaction(async (tx) => {
+      const box = await tx.cash_boxes.findFirst({ where: { id: cashBoxId, active: true, deleted_at: null }, include: { current_session: true } });
+      if (!box) throw new NotFoundException('Caja no encontrada o inactiva');
+      const previousImport = await tx.cash_box_movements.findFirst({ where: { cash_box_id: cashBoxId, reference_type: 'manual_cash_movement', reference_id: batchId, deleted_at: null }, select: { id: true } });
+      if (previousImport) return { created: 0, already_imported: rows.length, import_id: batchId, balance: Number((await tx.cash_box_balances.findUnique({ where: { cash_box_id_currency_code: { cash_box_id: cashBoxId, currency_code: rows[0].currency_code } }, select: { balance: true } }))?.balance ?? 0) };
+      if (box.status !== 'OPEN' || !box.current_session_id || box.current_session?.status !== 'OPEN') throw new BadRequestException('La caja debe tener una sesión abierta');
+      let current = await tx.cash_box_balances.findUnique({ where: { cash_box_id_currency_code: { cash_box_id: cashBoxId, currency_code: rows[0].currency_code } } });
+      let balance = Number(current?.balance ?? 0);
+      const currencies = new Set(rows.map((row) => row.currency_code));
+      if (currencies.size !== 1 || (box.currency_code && box.currency_code !== rows[0].currency_code)) throw new BadRequestException('Todas las filas deben usar la moneda de la caja');
+      const created: any[] = [];
+      let income = 0; let expenses = 0;
+      for (const row of rows) {
+        const amount = Number(row.amount);
+        if (!Number.isFinite(amount) || amount <= 0 || !row.concept?.trim() || !row.description?.trim()) throw new BadRequestException('Cada fila debe tener importe positivo, concepto y descripción');
+        const after = Number((balance + (row.type === 'DEBIT' ? -amount : amount)).toFixed(2));
+        if (after < 0) throw new BadRequestException(`Saldo insuficiente al procesar ${row.concept}. Disponible: ${balance.toFixed(2)}`);
+        created.push(await tx.cash_box_movements.create({ data: {
+          cash_box_id: cashBoxId, session_id: box.current_session_id, type: row.type, amount, currency_code: row.currency_code,
+          balance_before: balance, balance_after: after, description: `${row.concept.trim()}: ${row.description.trim()}`,
+          reference_type: 'manual_cash_movement', reference_id: batchId, date: row.date ? parseLocalDateTime(row.date) : new Date(), created_by: userId,
+        } }));
+        if (row.type === 'DEBIT') expenses += amount; else income += amount;
+        balance = after;
+      }
+      await tx.cash_box_balances.upsert({
+        where: { cash_box_id_currency_code: { cash_box_id: cashBoxId, currency_code: rows[0].currency_code } },
+        create: { cash_box_id: cashBoxId, currency_code: rows[0].currency_code, balance, created_by: userId },
+        update: { balance, updated_at: new Date(), updated_by: userId, deleted_at: null },
+      });
+      await tx.cash_box_sessions.update({ where: { id: box.current_session_id }, data: { movement_count: { increment: created.length }, total_income: { increment: income }, total_expenses: { increment: expenses } } });
+      return { created: created.length, import_id: batchId, movements: created, balance };
+    }, { isolationLevel: 'Serializable' });
+  }
+
   async reverse(id: string, dto: ReverseCashBoxMovementDto, userId: string) {
     return this.prisma.$transaction(async (tx) => {
       const original = await tx.cash_box_movements.findFirst({

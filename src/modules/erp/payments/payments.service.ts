@@ -586,35 +586,74 @@ export class PaymentsService {
 
     // Resolver los cheques antes de crear el pago o cobro. El instrumento
     // físico se recibe o entrega por su valor completo: no es fraccionable.
-    const checkAllocations: { check_id: string; amount_applied: number }[] = [];
+    const checkAllocations: { check_id: string; amount_applied: number; preservePaymentLink?: boolean }[] = [];
+    const requestedCheckIds = dto.checks?.map((check) => check.check_id) ?? dto.check_ids ?? [];
+    if (new Set(requestedCheckIds).size !== requestedCheckIds.length) {
+      throw new BadRequestException('No se puede seleccionar el mismo cheque más de una vez');
+    }
+    const resolveCheckAllocation = async (checkId: string, requestedAmount = 0) => {
+      const check = await this.prisma.checks.findFirst({
+        where: { id: checkId, deleted_at: null },
+        include: { payment: { select: { id: true, type: true, status: true, deleted_at: true } } },
+      });
+      if (!check) throw new NotFoundException(`Cheque ${checkId} no encontrado`);
+      if (dto.type === 'COLLECTION' && check.is_own) {
+        throw new BadRequestException(`El cheque propio #${check.check_number} no puede asociarse a un cobro`);
+      }
+      if (!['PENDING', 'CONFIRMED', 'CLEARED'].includes(check.status)
+        || (check.is_own && check.status === 'CLEARED')) {
+        throw new BadRequestException(`El estado del cheque #${check.check_number} no permite asociarlo a un movimiento`);
+      }
+
+      const activeSameType = await this.prisma.payment_checks.findFirst({
+        where: {
+          check_id: check.id,
+          payment: {
+            type: dto.type,
+            deleted_at: null,
+            status: { notIn: ['CANCELLED', 'REVERSED'] },
+          },
+        },
+        select: { payment_id: true },
+      });
+      const directPaymentIsActive = Boolean(check.payment && !check.payment.deleted_at
+        && !['CANCELLED', 'REVERSED'].includes(check.payment.status));
+      if (activeSameType || (directPaymentIsActive && check.payment?.type === dto.type)) {
+        const label = dto.type === 'COLLECTION' ? 'cobro' : 'pago';
+        throw new BadRequestException(`El cheque #${check.check_number} ya está asociado a un ${label} activo`);
+      }
+
+      const available = check.available_amount != null ? Number(check.available_amount) : Number(check.amount);
+      const isClearedThirdPartyCheck = !check.is_own && check.status === 'CLEARED';
+      if (!isClearedThirdPartyCheck && requestedAmount > available + 0.01) {
+        throw new BadRequestException(
+          `El cheque #${check.check_number} tiene saldo disponible ${available} y se intenta aplicar ${requestedAmount}`,
+        );
+      }
+      const amountApplied = isClearedThirdPartyCheck ? Number(check.amount) : available;
+      if (check.is_own && Math.abs(amountApplied - Number(check.amount)) > 0.01) {
+        throw new BadRequestException(
+          `El cheque propio #${check.check_number} se aplica por su monto total (${check.amount}).`,
+        );
+      }
+
+      const paymentIsActive = Boolean(check.payment && !check.payment.deleted_at
+        && !['CANCELLED', 'REVERSED'].includes(check.payment.status));
+      return {
+        check_id: check.id,
+        amount_applied: amountApplied,
+        // El vínculo singular de cartera no debe pisar una asociación vigente
+        // del tipo opuesto. payment_checks conserva ambos movimientos.
+        preservePaymentLink: paymentIsActive && check.payment?.type !== dto.type,
+      };
+    };
     if (dto.checks?.length) {
       for (const requested of dto.checks) {
-        const check = await this.prisma.checks.findFirst({
-          where: { id: requested.check_id, deleted_at: null },
-        });
-        if (!check) throw new NotFoundException(`Cheque ${requested.check_id} no encontrado`);
-        const available = check.available_amount != null ? Number(check.available_amount) : Number(check.amount);
-        if (requested.amount_applied > available + 0.01) {
-          throw new BadRequestException(
-            `El cheque #${check.check_number} tiene saldo disponible ${available} y se intenta aplicar ${requested.amount_applied}`,
-          );
-        }
-        const amountApplied = available;
-        if (check.is_own && Math.abs(amountApplied - Number(check.amount)) > 0.01) {
-          throw new BadRequestException(
-            `El cheque propio #${check.check_number} se aplica por su monto total (${check.amount}).`,
-          );
-        }
-        checkAllocations.push({ check_id: requested.check_id, amount_applied: amountApplied });
+        checkAllocations.push(await resolveCheckAllocation(requested.check_id, requested.amount_applied));
       }
     } else if (dto.check_ids?.length) {
       for (const checkId of dto.check_ids) {
-        const check = await this.prisma.checks.findFirst({ where: { id: checkId, deleted_at: null } });
-        if (!check) throw new NotFoundException(`Cheque ${checkId} no encontrado`);
-        checkAllocations.push({
-          check_id: checkId,
-          amount_applied: check.available_amount != null ? Number(check.available_amount) : Number(check.amount),
-        });
+        checkAllocations.push(await resolveCheckAllocation(checkId));
       }
     }
     if (isMixedPayment) {
@@ -672,7 +711,46 @@ export class PaymentsService {
 
     try {
       console.log('[payments] create dto.date:', dto.date, '→ parsed:', parseLocalDateTime(dto.date).toISOString());
-      const payment = await this.prisma.payments.create({
+      const payment = await this.prisma.$transaction(async (tx) => {
+        for (const allocation of [...checkAllocations].sort((a, b) => a.check_id.localeCompare(b.check_id))) {
+          await tx.$queryRaw`SELECT id FROM tenant.checks WHERE id = ${allocation.check_id}::uuid FOR UPDATE`;
+          const check = await tx.checks.findFirst({
+            where: { id: allocation.check_id, deleted_at: null },
+            include: { payment: { select: { id: true, type: true, status: true, deleted_at: true } } },
+          });
+          if (!check) throw new NotFoundException(`Cheque ${allocation.check_id} no encontrado`);
+          if (!['PENDING', 'CONFIRMED', 'CLEARED'].includes(check.status)
+            || (check.is_own && (dto.type === 'COLLECTION' || check.status === 'CLEARED'))) {
+            throw new BadRequestException(`El estado del cheque #${check.check_number} no permite asociarlo a este movimiento`);
+          }
+          const activeSameType = await tx.payment_checks.findFirst({
+            where: {
+              check_id: check.id,
+              payment: {
+                type: dto.type,
+                deleted_at: null,
+                status: { notIn: ['CANCELLED', 'REVERSED'] },
+              },
+            },
+            select: { payment_id: true },
+          });
+          const directPaymentIsActive = Boolean(check.payment && !check.payment.deleted_at
+            && !['CANCELLED', 'REVERSED'].includes(check.payment.status));
+          if (activeSameType || (directPaymentIsActive && check.payment?.type === dto.type)) {
+            const label = dto.type === 'COLLECTION' ? 'cobro' : 'pago';
+            throw new BadRequestException(`El cheque #${check.check_number} ya está asociado a un ${label} activo`);
+          }
+          const isClearedThirdPartyCheck = !check.is_own && check.status === 'CLEARED';
+          const currentAmount = isClearedThirdPartyCheck
+            ? Number(check.amount)
+            : Number(check.available_amount ?? check.amount);
+          if (Math.abs(currentAmount - allocation.amount_applied) > 0.01) {
+            throw new BadRequestException(`Cambió el saldo del cheque #${check.check_number}; actualizá la selección e intentá de nuevo`);
+          }
+          allocation.preservePaymentLink = directPaymentIsActive && check.payment?.type !== dto.type;
+        }
+
+      const payment = await tx.payments.create({
         data: {
           number: nextNumber,
           ...(creditorLink ? { creditor_loan_payment: { create: { ...creditorLink, allocations: creditorLink.allocations } } } : {}),
@@ -704,7 +782,7 @@ export class PaymentsService {
       });
 
       if (isMixedPayment) {
-        await this.prisma.payment_tenders.createMany({
+        await tx.payment_tenders.createMany({
           data: dto.tenders!.map((tender) => ({
             payment_id: payment.id,
             method: tender.method as any,
@@ -723,7 +801,7 @@ export class PaymentsService {
       // Store documents for later confirmation
       if (dto.documents && dto.documents.length > 0) {
         for (const doc of dto.documents) {
-          await this.prisma.payment_documents.create({
+          await tx.payment_documents.create({
             data: {
               payment_id: payment.id,
               document_id: doc.document_id,
@@ -734,10 +812,10 @@ export class PaymentsService {
         }
       }
 
-      await this.syncTreasuryObligations(payment.id, dto.obligations, dto.party_id, dto.currency_code, userId);
+      await this.syncTreasuryObligations(payment.id, dto.obligations, dto.party_id, dto.currency_code, userId, tx);
 
       if (dto.payment_method === 'CREDIT_CARD' && dto.credit_card_id) {
-        const card = await this.prisma.credit_cards.findFirst({
+        const card = await tx.credit_cards.findFirst({
           where: { id: dto.credit_card_id, active: true, deleted_at: null },
         });
         if (!card) throw new BadRequestException('La tarjeta o canal de cobro seleccionado no existe o está inactivo');
@@ -752,7 +830,7 @@ export class PaymentsService {
         const installments = Math.max(1, dto.installments_total ?? 1);
         const commissionRate = dto.type === 'COLLECTION' ? Number(card.commission_rate ?? 0) : 0;
         const commissionAmount = Number(((effectiveAmount * commissionRate) / 100).toFixed(2));
-        const transaction = await this.prisma.credit_card_transactions.create({
+        const transaction = await tx.credit_card_transactions.create({
           data: {
             credit_card_id: card.id,
             payment_id: payment.id,
@@ -784,7 +862,7 @@ export class PaymentsService {
           for (let installment = 1; installment <= installments; installment += 1) {
             const dueDate = new Date(baseDate);
             dueDate.setMonth(dueDate.getMonth() + installment);
-            await this.prisma.credit_card_installments.create({
+            await tx.credit_card_installments.create({
               data: {
                 transaction_id: transaction.id,
                 installment_number: installment,
@@ -806,7 +884,7 @@ export class PaymentsService {
           throw new BadRequestException('party_id es requerido cuando se registran retenciones');
         }
         for (const wh of dto.withholdings) {
-          await this.prisma.withholdings.create({
+          await tx.withholdings.create({
             data: {
               company_id: this.getCompanyId() ?? payment.id,
               business_party_id: payment.party_id!,
@@ -855,7 +933,7 @@ export class PaymentsService {
           );
         }
         for (const charge of dto.bank_charges) {
-          const concept = await this.prisma.bank_concepts.findFirst({
+          const concept = await tx.bank_concepts.findFirst({
             where: { id: charge.bank_concept_id, deleted_at: null },
           });
           if (!concept) throw new NotFoundException('Concepto bancario no encontrado');
@@ -870,7 +948,7 @@ export class PaymentsService {
             totalAmount: charge.total_amount,
             nature: (charge.nature as any) ?? null,
           });
-          await this.prisma.payment_bank_charges.create({
+          await tx.payment_bank_charges.create({
             data: {
               payment_id: payment.id,
               bank_concept_id: concept.id,
@@ -894,11 +972,13 @@ export class PaymentsService {
       }
 
       for (const alloc of checkAllocations) {
-        await this.prisma.checks.update({
-          where: { id: alloc.check_id },
-          data: { payment_id: payment.id, updated_at: new Date(), updated_by: userId },
-        });
-        await this.prisma.payment_checks.upsert({
+        if (!alloc.preservePaymentLink) {
+          await tx.checks.update({
+            where: { id: alloc.check_id },
+            data: { payment_id: payment.id, updated_at: new Date(), updated_by: userId },
+          });
+        }
+        await tx.payment_checks.upsert({
           where: { payment_id_check_id: { payment_id: payment.id, check_id: alloc.check_id } },
           update: { amount_applied: alloc.amount_applied },
           create: {
@@ -910,6 +990,8 @@ export class PaymentsService {
         });
       }
 
+      return payment;
+      }, { timeout: 30_000, maxWait: 10_000 });
       return payment;
     } catch (error) {
       console.error('[payments] create ERROR:', error);
@@ -1640,15 +1722,29 @@ export class PaymentsService {
       if (checkIds.length) {
         const checks = await tx.checks.findMany({
           where: { id: { in: checkIds }, deleted_at: null },
-          select: { id: true, payment_id: true, status: true, check_number: true },
+          select: {
+            id: true,
+            payment_id: true,
+            status: true,
+            check_number: true,
+            is_own: true,
+            payment: { select: { type: true, status: true, deleted_at: true } },
+          },
         });
         if (checks.length !== checkIds.length) {
           throw new BadRequestException('No se puede recuperar el pago porque uno de sus cheques fue eliminado');
         }
-        const unavailableCheck = checks.find((check) =>
-          !['PENDING', 'CANCELLED'].includes(check.status)
-          || (check.payment_id != null && check.payment_id !== id),
-        );
+        const unavailableCheck = checks.find((check) => {
+          const checkMovementAllowsReopen = ['PENDING', 'CANCELLED'].includes(check.status)
+            || (!check.is_own && check.status === 'CLEARED');
+          const linkedPaymentIsActive = Boolean(check.payment && !check.payment.deleted_at
+            && !['CANCELLED', 'REVERSED'].includes(check.payment.status));
+          const conflictingSameTypeLink = check.payment_id != null
+            && check.payment_id !== id
+            && linkedPaymentIsActive
+            && check.payment?.type === payment.type;
+          return !checkMovementAllowsReopen || conflictingSameTypeLink;
+        });
         if (unavailableCheck) {
           throw new BadRequestException(
             `No se puede recuperar el pago porque el cheque #${unavailableCheck.check_number} ya tuvo otro movimiento o está asociado a otro pago`,
@@ -2313,9 +2409,12 @@ export class PaymentsService {
       if (dto.checks !== undefined || dto.check_ids !== undefined) {
         const requestedChecks = dto.checks ?? (dto.check_ids ?? []).map((check_id) => ({ check_id, amount_applied: 0 }));
         const requestedIds = new Set(requestedChecks.map((check) => check.check_id));
+        if (requestedIds.size !== requestedChecks.length) {
+          throw new BadRequestException('No se puede seleccionar el mismo cheque más de una vez');
+        }
         const existingAllocations = await tx.payment_checks.findMany({
           where: { payment_id: id },
-          include: { check: { select: { amount: true, available_amount: true } } },
+          include: { check: { select: { amount: true, available_amount: true, status: true } } },
         });
 
         for (const allocation of existingAllocations) {
@@ -2324,8 +2423,9 @@ export class PaymentsService {
             where: { id: allocation.check_id, payment_id: id },
             data: {
               payment_id: null,
-              status: 'PENDING',
-              available_amount: allocation.amount_applied,
+              ...(allocation.check.status === 'CLEARED'
+                ? {}
+                : { status: 'PENDING', available_amount: allocation.amount_applied }),
               updated_at: new Date(),
               updated_by: userId,
             },
@@ -2337,8 +2437,35 @@ export class PaymentsService {
 
         for (const requested of requestedChecks) {
           await tx.$queryRaw`SELECT id FROM tenant.checks WHERE id = ${requested.check_id}::uuid FOR UPDATE`;
-          const check = await tx.checks.findFirst({ where: { id: requested.check_id, deleted_at: null } });
+          const check = await tx.checks.findFirst({
+            where: { id: requested.check_id, deleted_at: null },
+          });
           if (!check) throw new NotFoundException(`Cheque ${requested.check_id} no encontrado`);
+          if (payment.type === 'COLLECTION' && check.is_own) {
+            throw new BadRequestException(`El cheque propio #${check.check_number} no puede asociarse a un cobro`);
+          }
+          if (!['PENDING', 'CONFIRMED', 'CLEARED'].includes(check.status)
+            || (check.is_own && check.status === 'CLEARED')) {
+            throw new BadRequestException(`El estado del cheque #${check.check_number} no permite asociarlo a un movimiento`);
+          }
+          const activeSameType = await tx.payment_checks.findFirst({
+            where: {
+              check_id: check.id,
+              payment_id: { not: id },
+              payment: {
+                type: payment.type,
+                deleted_at: null,
+                status: { notIn: ['CANCELLED', 'REVERSED'] },
+              },
+            },
+            select: { payment_id: true },
+          });
+          if (activeSameType) {
+            const label = payment.type === 'COLLECTION' ? 'cobro' : 'pago';
+            throw new BadRequestException(`El cheque #${check.check_number} ya está asociado a otro ${label} activo`);
+          }
+          let previousLinkWasInactive = false;
+          let preservePaymentLink = false;
           if (check.payment_id && check.payment_id !== id) {
             await tx.$queryRaw`SELECT id FROM tenant.payments WHERE id = ${check.payment_id}::uuid FOR UPDATE`;
             const previousPayment = await tx.payments.findUnique({
@@ -2348,27 +2475,32 @@ export class PaymentsService {
             const previousPaymentIsInactive = !previousPayment
               || Boolean(previousPayment.deleted_at)
               || ['CANCELLED', 'REVERSED'].includes(previousPayment.status);
-            if (!previousPaymentIsInactive) {
-              throw new BadRequestException(`El cheque #${check.check_number} ya está vinculado a un pago activo`);
+            if (!previousPaymentIsInactive && previousPayment?.type === payment.type) {
+              const label = payment.type === 'COLLECTION' ? 'cobro' : 'pago';
+              throw new BadRequestException(`El cheque #${check.check_number} ya está asociado a otro ${label} activo`);
             }
+            previousLinkWasInactive = previousPaymentIsInactive;
+            preservePaymentLink = !previousPaymentIsInactive && previousPayment?.type !== payment.type;
           }
           const available = check.available_amount != null ? Number(check.available_amount) : Number(check.amount);
-          if (requested.amount_applied > 0 && requested.amount_applied > available + 0.01) {
+          const isClearedThirdPartyCheck = !check.is_own && check.status === 'CLEARED';
+          if (!isClearedThirdPartyCheck && requested.amount_applied > 0 && requested.amount_applied > available + 0.01) {
             throw new BadRequestException(`El cheque #${check.check_number} no tiene saldo suficiente`);
           }
-          const amountApplied = available;
-          const previousLinkWasInactive = Boolean(check.payment_id && check.payment_id !== id);
-          await tx.checks.update({
-            where: { id: check.id },
-            data: {
-              payment_id: id,
-              ...(previousLinkWasInactive && check.status === 'CONFIRMED'
-                ? { status: 'PENDING', confirmed_by: null, confirmed_at: null }
-                : {}),
-              updated_at: new Date(),
-              updated_by: userId,
-            },
-          });
+          const amountApplied = isClearedThirdPartyCheck ? Number(check.amount) : available;
+          if (!preservePaymentLink) {
+            await tx.checks.update({
+              where: { id: check.id },
+              data: {
+                payment_id: id,
+                ...(previousLinkWasInactive && check.status === 'CONFIRMED'
+                  ? { status: 'PENDING', confirmed_by: null, confirmed_at: null }
+                  : {}),
+                updated_at: new Date(),
+                updated_by: userId,
+              },
+            });
+          }
           await tx.payment_checks.upsert({
             where: { payment_id_check_id: { payment_id: id, check_id: check.id } },
             update: { amount_applied: amountApplied },
@@ -3195,11 +3327,13 @@ export class PaymentsService {
     partyId: string | undefined,
     currencyCode: string,
     userId: string,
+    tx?: PrismaTransactionClient,
   ) {
     if (obligations === undefined) return;
+    const db = tx ?? this.prisma;
     const ids = [...new Set(obligations.map((item) => item.obligation_id))];
     const rows = ids.length
-      ? await this.prisma.treasury_obligations.findMany({
+      ? await db.treasury_obligations.findMany({
           where: { id: { in: ids }, deleted_at: null },
         })
       : [];
@@ -3223,12 +3357,12 @@ export class PaymentsService {
         );
       }
     }
-    await this.prisma.treasury_obligations.updateMany({
+    await db.treasury_obligations.updateMany({
       where: { payment_id: paymentId, id: { notIn: ids }, deleted_at: null },
       data: { payment_id: null, status: 'READY', paid_at: null, updated_by: userId },
     });
     if (ids.length) {
-      await this.prisma.treasury_obligations.updateMany({
+      await db.treasury_obligations.updateMany({
         where: { id: { in: ids } },
         data: { payment_id: paymentId, status: 'READY', paid_at: null, updated_by: userId },
       });
@@ -3252,9 +3386,20 @@ export class PaymentsService {
   private async processLinkedChecks(payment: any, userId: string, tx?: any) {
     const prisma = tx || this.prisma;
 
-    const checks = await prisma.checks.findMany({
-      where: { payment_id: payment.id, deleted_at: null },
-    });
+    const [directChecks, paymentCheckLinks] = await Promise.all([
+      prisma.checks.findMany({
+        where: { payment_id: payment.id, deleted_at: null },
+        select: { id: true },
+      }),
+      prisma.payment_checks.findMany({ where: { payment_id: payment.id }, select: { check_id: true } }),
+    ]);
+    const checkIds = [...new Set([
+      ...directChecks.map((check: any) => check.id),
+      ...paymentCheckLinks.map((link: any) => link.check_id),
+    ])];
+    const checks = checkIds.length
+      ? await prisma.checks.findMany({ where: { id: { in: checkIds }, deleted_at: null } })
+      : [];
     for (const check of checks) {
       if (check.is_own) {
         // Cheque propio: queda confirmado y pendiente de conciliación.
@@ -3296,9 +3441,14 @@ export class PaymentsService {
           },
         });
       } else {
+        // La asociación de una operación no repite ni revierte un movimiento
+        // bancario que ya dejó el cheque acreditado.
+        if (check.status === 'CLEARED') continue;
         if (payment.type === 'COLLECTION') {
           // Un cheque recibido cancela la deuda del cliente, pero permanece en
-          // cartera hasta ser depositado o entregado en otro pago.
+          // cartera hasta ser depositado o entregado en otro pago. Si ya está
+          // acreditado porque se depositó o se usó en un pago, el cobro solo
+          // documenta la recepción y no debe devolverlo a cartera.
           await prisma.checks.update({
             where: { id: check.id },
             data: { status: 'PENDING', updated_at: new Date(), updated_by: userId },
@@ -4169,9 +4319,20 @@ export class PaymentsService {
     userId: string,
     checkAction: 'RETURN_TO_PORTFOLIO' | 'CANCEL' = 'RETURN_TO_PORTFOLIO',
   ) {
-    const checks = await tx.checks.findMany({
-      where: { payment_id: payment.id, deleted_at: null },
-    });
+    const [directChecks, paymentCheckLinks] = await Promise.all([
+      tx.checks.findMany({
+        where: { payment_id: payment.id, deleted_at: null },
+        select: { id: true },
+      }),
+      tx.payment_checks.findMany({ where: { payment_id: payment.id }, select: { check_id: true } }),
+    ]);
+    const checkIds = [...new Set([
+      ...directChecks.map((check: any) => check.id),
+      ...paymentCheckLinks.map((link: any) => link.check_id),
+    ])];
+    const checks = checkIds.length
+      ? await tx.checks.findMany({ where: { id: { in: checkIds }, deleted_at: null } })
+      : [];
 
     for (const check of checks) {
       if (check.is_own) {
@@ -4243,6 +4404,11 @@ export class PaymentsService {
           },
         });
       } else {
+        // Anular un cobro no cambia el estado físico/bancario del cheque.
+        if (payment.type === 'COLLECTION') continue;
+        // Si el cheque ya se acreditó en banco, su movimiento es independiente
+        // del pago asociado y no se devuelve a cartera al anular ese vínculo.
+        if (check.deposit_date || check.bank_account_id || check.bank_account_external_id) continue;
         // Revertir estado del cheque de tercero según la decisión tomada al
         // anular. Al devolverlo a cartera recupera el valor físico completo.
         await tx.checks.update({

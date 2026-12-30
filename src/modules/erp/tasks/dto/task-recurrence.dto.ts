@@ -37,3 +37,8 @@ export class TaskRecurrenceBoardQueryDto {
   @IsOptional() @IsInt() @Min(1) @Max(200) take?: number;
   @IsOptional() @IsString() cursor?: string;
 }
+
+export class TaskRecurrenceOccurrencesQueryDto {
+  @IsDateString() from!: string;
+  @IsDateString() to!: string;
+}

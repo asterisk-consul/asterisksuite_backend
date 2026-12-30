@@ -227,6 +227,7 @@ export const ModelName = {
   seller_groups: 'seller_groups',
   seller_group_members: 'seller_group_members',
   task_boards: 'task_boards',
+  task_board_members: 'task_board_members',
   task_board_columns: 'task_board_columns',
   tasks: 'tasks',
   task_relations: 'task_relations',
@@ -3619,6 +3620,17 @@ export const Task_boardsScalarFieldEnum = {
 export type Task_boardsScalarFieldEnum = (typeof Task_boardsScalarFieldEnum)[keyof typeof Task_boardsScalarFieldEnum]
 
 
+export const Task_board_membersScalarFieldEnum = {
+  board_id: 'board_id',
+  user_id: 'user_id',
+  role: 'role',
+  created_at: 'created_at',
+  created_by: 'created_by'
+} as const
+
+export type Task_board_membersScalarFieldEnum = (typeof Task_board_membersScalarFieldEnum)[keyof typeof Task_board_membersScalarFieldEnum]
+
+
 export const Task_board_columnsScalarFieldEnum = {
   id: 'id',
   board_id: 'board_id',
@@ -3713,6 +3725,7 @@ export type Task_labelsScalarFieldEnum = (typeof Task_labelsScalarFieldEnum)[key
 
 export const Task_categoriesScalarFieldEnum = {
   id: 'id',
+  board_id: 'board_id',
   name: 'name',
   color: 'color',
   active: 'active',

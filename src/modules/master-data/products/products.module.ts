@@ -30,6 +30,7 @@ import { EngineeringModule } from './engineering/engineering.module';
     ProductComponentsModule,
     ProductTagsModule,
     ProductVariantsModule,
+    ProductsService,
   ],
 })
 export class ProductsModule {}

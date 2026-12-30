@@ -922,6 +922,11 @@ export type seller_group_members = Prisma.seller_group_membersModel
  */
 export type task_boards = Prisma.task_boardsModel
 /**
+ * Model task_board_members
+ * 
+ */
+export type task_board_members = Prisma.task_board_membersModel
+/**
  * Model task_board_columns
  * 
  */

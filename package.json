@@ -35,6 +35,7 @@
     "migrate:task-erp-links": "tsx src/scripts/apply-task-erp-links-migration.ts",
     "migrate:task-external-shares": "tsx scripts/apply-task-external-shares-migration.ts",
     "migrate:task-board-numbering": "tsx src/scripts/apply-task-board-numbering-migration.ts",
+    "migrate:task-board-access": "tsx src/scripts/apply-task-board-access-migration.ts",
     "migrate:task-remaining-estimate": "tsx src/scripts/apply-task-remaining-estimate-migration.ts",
     "migrate:task-change-notifications": "tsx src/scripts/apply-task-change-notifications-migration.ts",
     "migrate:task-comment-edit-reactions": "tsx src/scripts/apply-task-comment-edit-reactions-migration.ts",

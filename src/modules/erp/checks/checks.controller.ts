@@ -59,8 +59,16 @@ export class ChecksController {
 
   @Get('available')
   @RequirePermissions('checks.read')
-  findAvailable(@Query('is_own') isOwn?: string) {
-    return this.checksService.findAvailable(isOwn !== undefined ? isOwn === 'true' : undefined);
+  findAvailable(
+    @Query('is_own') isOwn?: string,
+    @Query('for_collection') forCollection?: string,
+    @Query('for_payment') forPayment?: string,
+  ) {
+    return this.checksService.findAvailable(
+      isOwn !== undefined ? isOwn === 'true' : undefined,
+      forCollection === 'true',
+      forPayment === 'true',
+    );
   }
 
   @Get('issuer')

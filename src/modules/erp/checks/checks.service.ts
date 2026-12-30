@@ -562,7 +562,52 @@ export class ChecksService {
     );
   }
 
-  async findAvailable(isOwn?: boolean) {
+  async findAvailable(isOwn?: boolean, forCollection = false, forPayment = false) {
+    if (forCollection || forPayment) {
+      const associationType = forCollection ? 'COLLECTION' : 'PAYMENT';
+      const candidates = await this.prisma.checks.findMany({
+        where: {
+          deleted_at: null,
+          ...(forCollection ? { is_own: false } : isOwn !== undefined ? { is_own: isOwn } : {}),
+          OR: [
+            {
+              status: 'PENDING',
+              OR: [{ available_amount: null }, { available_amount: { gt: 0 } }],
+            },
+            {
+              status: 'CONFIRMED',
+              OR: [{ available_amount: null }, { available_amount: { gt: 0 } }],
+            },
+            // La asociación financiera es independiente del movimiento del
+            // cheque. Un cheque de tercero acreditado puede documentar el otro
+            // lado del circuito sin volver a cartera ni repetir el banco.
+            { status: 'CLEARED', is_own: false },
+          ],
+        },
+        orderBy: { due_date: 'asc' },
+        include: {
+          payment: { select: { id: true, type: true, status: true, deleted_at: true } },
+          payment_allocations: {
+            select: {
+              payment: { select: { id: true, type: true, status: true, deleted_at: true } },
+            },
+          },
+          bank_account: {
+            select: { id: true, name: true, bank_name: true, currency_code: true },
+          },
+          bank_concept: { select: { id: true, code: true, name: true, nature: true } },
+        },
+      });
+
+      return candidates.filter((check) => {
+        const hasActiveSameTypePayment = [check.payment, ...check.payment_allocations.map((allocation) => allocation.payment)]
+          .some((payment) => payment?.type === associationType
+            && !payment.deleted_at
+            && !['CANCELLED', 'REVERSED'].includes(payment.status));
+        return !hasActiveSameTypePayment;
+      });
+    }
+
     const where: Record<string, any> = {
       deleted_at: null,
       status: 'PENDING',
@@ -670,6 +715,20 @@ export class ChecksService {
         || ['CANCELLED', 'REVERSED'].includes(payment.status);
       if (!paymentIsInactive) {
         throw new BadRequestException('Solo se puede liberar el vínculo de un pago anulado, rechazado o eliminado');
+      }
+      const activeAllocation = await tx.payment_checks.findFirst({
+        where: {
+          check_id: id,
+          payment_id: { not: check.payment_id },
+          payment: {
+            deleted_at: null,
+            status: { notIn: ['CANCELLED', 'REVERSED'] },
+          },
+        },
+        select: { payment_id: true },
+      });
+      if (activeAllocation) {
+        throw new BadRequestException('El cheque todavía está asociado a otro pago o cobro activo');
       }
       return tx.checks.update({
         where: { id },

@@ -23,6 +23,9 @@ describe('MCP tool permissions', () => {
   const salesCreate = jest.fn().mockResolvedValue({ id, status: 0, total: 4000 });
   const taskCreate = jest.fn().mockResolvedValue({ id });
   const subtaskCreate = jest.fn().mockResolvedValue({ id });
+  const taskCommentCreate = jest.fn().mockResolvedValue({ id, content: 'Comentario desde MCP' });
+  const businessPartyCreate = jest.fn().mockResolvedValue({ id, type: 'CUSTOMER', name: 'Cliente MCP' });
+  const businessPartySearch = jest.fn().mockResolvedValue([{ id, type: 'CUSTOMER', name: 'Cliente existente' }]);
 
   beforeEach(() => jest.clearAllMocks());
 
@@ -48,12 +51,53 @@ describe('MCP tool permissions', () => {
             ? [area === 'sales' ? 'ORDER' : 'INVOICE']
             : [],
         assertDocumentType: jest.fn(),
+        getBusinessPartyAccess: async () => ({
+          read: 'all',
+          create: permissions.includes('business_parties.create') ? 'all' : null,
+          update: permissions.includes('business_parties.update') ? 'all' : null,
+          delete: permissions.includes('business_parties.delete') ? 'all' : null,
+          canImport: permissions.includes('business_parties.import'),
+        }),
       } as any,
       { create: purchaseCreate } as any,
       { create: salesCreate, applyOrderAmountVisibility: (document: unknown) => document } as any,
-      { createTask: taskCreate, createSubtask: subtaskCreate } as any,
+      { createTask: taskCreate, createSubtask: subtaskCreate, createComment: taskCommentCreate, getComments: jest.fn().mockResolvedValue([{ id, content: 'Comentario existente' }]) } as any,
       {} as any,
       { hasModuleOrLegacyAccess: async () => true } as any,
+      { search: businessPartySearch, findOne: jest.fn().mockResolvedValue({ id }), create: businessPartyCreate, update: jest.fn().mockResolvedValue({ id }), remove: jest.fn().mockResolvedValue({ id }) } as any,
+      {} as any,
+      {} as any,
+      {} as any,
+      {} as any,
+      {} as any,
+      {} as any,
+      {} as any,
+      {} as any,
+      {} as any,
+      {} as any,
+      {} as any,
+      {} as any,
+      {} as any,
+      {} as any,
+      {} as any,
+      {} as any,
+      {} as any,
+      {} as any,
+      {} as any,
+      {} as any,
+      {} as any,
+      {} as any,
+      {} as any,
+      {} as any,
+      {} as any,
+      {} as any,
+      {} as any,
+      {} as any,
+      {} as any,
+      {} as any,
+      {} as any,
+      {} as any,
+      {} as any,
     );
     const server = await subject.createServer({ ...baseIdentity, scopes }, new URL('https://api.example.com/api/mcp'));
     const client = new Client({ name: 'mcp-test', version: '1.0.0' });
@@ -70,10 +114,12 @@ describe('MCP tool permissions', () => {
   }
 
   it('uses current Asterisk Suite permissions without separate OAuth action scopes', async () => {
-    await withClient([], ['sales.create', 'purchases.create', 'intake.process', 'tasks.create'], async (client, names) => {
+    await withClient([], ['sales.create', 'purchases.create', 'intake.process', 'tasks.create', 'tasks.comment'], async (client, names) => {
       expect(names).toContain('create_purchase_invoice_draft');
       expect(names).toContain('create_sales_order');
       expect(names).toContain('create_crm_task');
+      expect(names).toContain('list_crm_task_comments');
+      expect(names).toContain('add_crm_task_comment');
       const result = await client.callTool({ name: 'get_connection_capabilities', arguments: {} });
       expect(result).toMatchObject({ content: [{ type: 'text', text: expect.stringContaining('"user_allowed": true') }] });
       const sale = await client.callTool({
@@ -89,6 +135,17 @@ describe('MCP tool permissions', () => {
         arguments: { title: 'Hacer seguimiento', board_id: id, column_id: id },
       });
       expect(task.isError).not.toBe(true);
+      const comment = await client.callTool({
+        name: 'add_crm_task_comment',
+        arguments: { task_id: id, content: 'Comentario desde MCP' },
+      });
+      expect(comment.isError).not.toBe(true);
+      expect(taskCommentCreate).toHaveBeenCalledWith(id, { content: 'Comentario desde MCP' }, { id });
+      const comments = await client.callTool({
+        name: 'list_crm_task_comments',
+        arguments: { task_id: id },
+      });
+      expect(comments.isError).not.toBe(true);
       expect(salesCreate).toHaveBeenCalled();
       expect(taskCreate).toHaveBeenCalled();
     });
@@ -99,6 +156,26 @@ describe('MCP tool permissions', () => {
       expect(names).not.toContain('create_sales_order');
       expect(names).not.toContain('create_manual_purchase_invoice_draft');
       expect(names).not.toContain('create_crm_task');
+      expect(names).not.toContain('add_crm_task_comment');
+      expect(names).not.toContain('list_crm_task_comments');
+    });
+  });
+
+  it('searches and creates business parties with the same scoped access as the app', async () => {
+    await withClient([], ['business_parties.read', 'business_parties.create', 'business_parties.update', 'business_parties.delete'], async (client, names) => {
+      expect(names).toContain('search_parties');
+      expect(names).toContain('get_business_party');
+      expect(names).toContain('create_business_party');
+      expect(names).toContain('update_business_party');
+      expect(names).toContain('deactivate_business_party');
+      const search = await client.callTool({ name: 'search_parties', arguments: { query: 'Cliente', type: 'CUSTOMER' } });
+      expect(search.isError).not.toBe(true);
+      expect(businessPartySearch).toHaveBeenCalledWith('Cliente', ['CUSTOMER'], 50, 'all');
+      const created = await client.callTool({ name: 'create_business_party', arguments: { type: 'CUSTOMER', name: 'Cliente MCP' } });
+      expect(created.isError).not.toBe(true);
+      expect(businessPartyCreate).toHaveBeenCalledWith(
+        expect.objectContaining({ type: 'CUSTOMER', name: 'Cliente MCP', active: true }), 'all', 'all',
+      );
     });
   });
 

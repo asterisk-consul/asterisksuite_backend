@@ -8,11 +8,12 @@ import { AllowCompanyAdmins } from '@/access-control/decorators/allow-company-ad
 import { TasksService } from './tasks.service';
 import { TaskErpLinksService } from './task-erp-links.service';
 import { TaskRecurrenceService } from './task-recurrence.service';
-import { CreateTaskRecurrenceDto, TaskRecurrenceBoardQueryDto, TaskRecurrencePreviewDto, UpdateTaskRecurrenceDto } from './dto/task-recurrence.dto';
+import { CreateTaskRecurrenceDto, TaskRecurrenceBoardQueryDto, TaskRecurrenceOccurrencesQueryDto, TaskRecurrencePreviewDto, UpdateTaskRecurrenceDto } from './dto/task-recurrence.dto';
 import { TaskSalesCandidatesQueryDto, TaskSalesPipelineQueryDto, UpdateTaskSalesStageDto } from './dto/task-sales.dto';
-import { CreateTaskBoardDto, CreateTaskCategoryDto, CreateTaskChecklistDto, CreateTaskChecklistItemDto, CreateTaskColumnDto, CreateTaskCommentDto, CreateTaskDto, CreateTaskErpLinkDto, CreateTaskExternalShareDto, CreateTaskLabelDto, CreateTaskManualWorkLogDto, CreateTaskRelationDto, CreateTaskSubtaskDto, FinishTaskTimerDto, FinishTaskTimerForTaskDto, MoveAllTasksDto, MoveTaskColumnDto, ReactToTaskCommentDto, SetTaskCompletionDto, TaskBoardQueryDto, TaskColumnPreferencesDto, TaskErpLinkCandidatesQueryDto, TaskMyTasksQueryDto, TaskNotificationSettingsDto, TaskPartyQueryDto, TaskRelationCandidatesQueryDto, TaskTimerKeyDto, UpdateTaskBoardDto, UpdateTaskBoardSettingsDto, UpdateTaskCategoryDto, UpdateTaskChecklistItemDto, UpdateTaskCommentDto, UpdateTaskLabelDto, UpdateTaskDto } from './dto/task.dto';
+import { TaskBoardAccessGuard } from './task-board-access.guard';
+import { AttachTaskSubtasksDto, CopyTaskCategoriesDto, CreateTaskBoardDto, CreateTaskCategoryDto, CreateTaskChecklistDto, CreateTaskChecklistItemDto, CreateTaskColumnDto, CreateTaskCommentDto, CreateTaskDto, CreateTaskErpLinkDto, CreateTaskExternalShareDto, CreateTaskLabelDto, CreateTaskManualWorkLogDto, CreateTaskRelationDto, CreateTaskSubtaskDto, FinishTaskTimerDto, FinishTaskTimerForTaskDto, MoveAllTasksDto, MoveTaskColumnDto, ReactToTaskCommentDto, SetTaskCompletionDto, TaskBoardQueryDto, TaskColumnPreferencesDto, TaskErpLinkCandidatesQueryDto, TaskMyTasksQueryDto, TaskNotificationSettingsDto, TaskPartyQueryDto, TaskRelationCandidatesQueryDto, TaskTimerKeyDto, UpdateTaskBoardDto, UpdateTaskBoardSettingsDto, UpdateTaskBoardMembersDto, UpdateTaskCategoryDto, UpdateTaskChecklistItemDto, UpdateTaskCommentDto, UpdateTaskLabelDto, UpdateTaskDto } from './dto/task.dto';
 
-@UseGuards(JwtAuthGuard)
+@UseGuards(JwtAuthGuard, TaskBoardAccessGuard)
 @Controller('erp/tasks')
 export class TasksController {
   constructor(private readonly service: TasksService, private readonly recurrences: TaskRecurrenceService, @Optional() private readonly erpLinks?: TaskErpLinksService) {}
@@ -27,6 +28,12 @@ export class TasksController {
   @RequirePermissions('tasks.read')
   getBoardRecurrences(@Param('boardId', ParseUUIDPipe) boardId: string, @Query() query: TaskRecurrenceBoardQueryDto) {
     return this.recurrences.listBoard(boardId, query);
+  }
+
+  @Get('boards/:boardId/recurrences/occurrences')
+  @RequirePermissions('tasks.read')
+  getBoardRecurrenceOccurrences(@Param('boardId', ParseUUIDPipe) boardId: string, @Query() query: TaskRecurrenceOccurrencesQueryDto) {
+    return this.recurrences.projectBoardOccurrences(boardId, query);
   }
 
   @Post(':taskId/recurrence')
@@ -201,32 +208,45 @@ export class TasksController {
 
   @Get('boards')
   @RequirePermissions('tasks.read')
-  getBoards(@Query('skip') skip?: string, @Query('take') take?: string) {
-    return this.service.getBoards(Number(skip), Number(take));
+  getBoards(@Query('skip') skip?: string, @Query('take') take?: string, @CurrentUser() user?: AuthUser, @Req() request?: any) {
+    return this.service.getBoards(Number(skip), Number(take), user?.id, request?.companyUserRole);
+  }
+
+  @Get('boards/:boardId/members')
+  @RequirePermissions('tasks.read')
+  getBoardMembers(@Param('boardId', ParseUUIDPipe) boardId: string, @CurrentUser() user: AuthUser, @Req() request: any) {
+    return this.service.getBoardMembers(boardId, user.id, request.companyUserRole);
+  }
+
+  @Put('boards/:boardId/members')
+  @RequirePermissions('tasks.update')
+  async updateBoardMembers(@Param('boardId', ParseUUIDPipe) boardId: string, @Body() dto: UpdateTaskBoardMembersDto, @CurrentUser() user: AuthUser, @Req() request: any) {
+    await this.service.assertBoardAccess(boardId, user.id, request.companyUserRole, true);
+    return this.service.updateBoardMembers(boardId, dto.members, user, request.companyUserRole);
   }
 
   @Get('my')
   @RequirePermissions('tasks.read')
-  getMyTasks(@Query() query: TaskMyTasksQueryDto, @CurrentUser() user: AuthUser) {
-    return this.service.getMyTasks(query.date, user.id);
+  getMyTasks(@Query() query: TaskMyTasksQueryDto, @CurrentUser() user: AuthUser, @Req() request: any) {
+    return this.service.getMyTasks(query.date, user.id, request.companyUserRole);
   }
 
   @Get('follow-up')
   @RequirePermissions('tasks.read')
-  getTaskFollowUps(@CurrentUser() user: AuthUser, @Query('days') days?: string) {
-    return this.service.getTaskFollowUps(user.id, days === undefined ? 7 : Number(days));
+  getTaskFollowUps(@CurrentUser() user: AuthUser, @Query('days') days?: string, @Req() request?: any) {
+    return this.service.getTaskFollowUps(user.id, days === undefined ? 7 : Number(days), request?.companyUserRole);
   }
 
   @Get('sales/pipeline')
   @RequirePermissions('tasks.read')
-  getSalesPipeline(@Query() query: TaskSalesPipelineQueryDto, @CurrentUser() user: AuthUser) {
-    return this.service.getSalesPipeline(query, user.id);
+  getSalesPipeline(@Query() query: TaskSalesPipelineQueryDto, @CurrentUser() user: AuthUser, @Req() request: any) {
+    return this.service.getSalesPipeline(query, user.id, request.companyUserRole);
   }
 
   @Get('sales/candidates')
   @RequirePermissions('tasks.read')
-  getSalesCandidates(@Query() query: TaskSalesCandidatesQueryDto) {
-    return this.service.getSalesCandidates(query.search);
+  getSalesCandidates(@Query() query: TaskSalesCandidatesQueryDto, @CurrentUser() user: AuthUser, @Req() request: any) {
+    return this.service.getSalesCandidates(query.search, user.id, request.companyUserRole);
   }
 
   @Patch(':taskId/sales-stage')
@@ -283,14 +303,26 @@ export class TasksController {
 
   @Get('categories')
   @RequirePermissions('tasks.read')
-  getCategories() {
-    return this.service.getCategories();
+  getCategories(@CurrentUser() user: AuthUser, @Req() request: any) {
+    return this.service.getCategories(undefined, user.id, request.companyUserRole);
   }
 
-  @Post('categories')
+  @Get('boards/:boardId/categories')
+  @RequirePermissions('tasks.read')
+  getBoardCategories(@Param('boardId', ParseUUIDPipe) boardId: string, @CurrentUser() user: AuthUser, @Req() request: any) {
+    return this.service.getCategories(boardId, user.id, request.companyUserRole);
+  }
+
+  @Post('boards/:boardId/categories')
   @RequirePermissions('tasks.update')
-  createCategory(@Body() dto: CreateTaskCategoryDto, @CurrentUser() user: AuthUser) {
-    return this.service.createCategory(dto, user);
+  createCategory(@Param('boardId', ParseUUIDPipe) boardId: string, @Body() dto: CreateTaskCategoryDto, @CurrentUser() user: AuthUser, @Req() request: any) {
+    return this.service.createCategory(boardId, dto, user, request.companyUserRole);
+  }
+
+  @Post('boards/:boardId/categories/copy')
+  @RequirePermissions('tasks.update')
+  copyCategoriesToBoard(@Param('boardId', ParseUUIDPipe) boardId: string, @Body() dto: CopyTaskCategoriesDto, @CurrentUser() user: AuthUser, @Req() request: any) {
+    return this.service.copyCategoriesToBoard(boardId, dto.categories, user, request.companyUserRole);
   }
 
   @Get(':taskId/work-logs')
@@ -385,8 +417,8 @@ export class TasksController {
 
   @Get('by-party/:partyId')
   @RequirePermissions('tasks.read')
-  getTasksByParty(@Param('partyId', ParseUUIDPipe) partyId: string, @Query() query: TaskPartyQueryDto) {
-    return this.service.getTasksByParty(partyId, query.limit);
+  getTasksByParty(@Param('partyId', ParseUUIDPipe) partyId: string, @Query() query: TaskPartyQueryDto, @CurrentUser() user: AuthUser, @Req() request: any) {
+    return this.service.getTasksByParty(partyId, query.limit, user.id, request.companyUserRole);
   }
 
   @Get('boards/:boardId')
@@ -515,8 +547,8 @@ export class TasksController {
 
   @Get(':taskId/relations/candidates')
   @RequirePermissions('tasks.read')
-  getTaskRelationCandidates(@Param('taskId', ParseUUIDPipe) taskId: string, @Query() query: TaskRelationCandidatesQueryDto) {
-    return this.service.getTaskRelationCandidates(taskId, query);
+  getTaskRelationCandidates(@Param('taskId', ParseUUIDPipe) taskId: string, @Query() query: TaskRelationCandidatesQueryDto, @CurrentUser() user: AuthUser, @Req() request: any) {
+    return this.service.getTaskRelationCandidates(taskId, query, user.id, request.companyUserRole);
   }
 
   @Post(':taskId/subtasks')
@@ -525,10 +557,22 @@ export class TasksController {
     return this.service.createSubtask(taskId, dto, user);
   }
 
+  @Get(':taskId/subtasks/candidates')
+  @RequirePermissions('tasks.read')
+  getSubtaskCandidates(@Param('taskId', ParseUUIDPipe) taskId: string, @Query() query: TaskRelationCandidatesQueryDto, @CurrentUser() user: AuthUser, @Req() request: any) {
+    return this.service.getSubtaskCandidates(taskId, query, user.id, request.companyUserRole);
+  }
+
+  @Post(':taskId/subtasks/attach')
+  @RequirePermissions('tasks.update')
+  attachSubtasks(@Param('taskId', ParseUUIDPipe) taskId: string, @Body() dto: AttachTaskSubtasksDto, @CurrentUser() user: AuthUser, @Req() request: any) {
+    return this.service.attachSubtasks(taskId, dto.task_ids, user, request.companyUserRole);
+  }
+
   @Post(':taskId/relations')
   @RequirePermissions('tasks.update')
-  createTaskRelation(@Param('taskId', ParseUUIDPipe) taskId: string, @Body() dto: CreateTaskRelationDto, @CurrentUser() user: AuthUser) {
-    return this.service.createTaskRelation(taskId, dto, user);
+  createTaskRelation(@Param('taskId', ParseUUIDPipe) taskId: string, @Body() dto: CreateTaskRelationDto, @CurrentUser() user: AuthUser, @Req() request: any) {
+    return this.service.createTaskRelation(taskId, dto, user, request.companyUserRole);
   }
 
   @Delete(':taskId/relations/:relatedTaskId')

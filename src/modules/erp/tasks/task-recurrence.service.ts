@@ -3,7 +3,7 @@ import type { PrismaClient } from '@/generated/prisma/client';
 import { PrismaService } from '@/prisma/prisma.service';
 import type { AuthUser } from '@/auth/types/auth-user.interface';
 import { NotificationsService } from '@/modules/notifications/notifications.service';
-import { CreateTaskRecurrenceDto, TaskRecurrenceBoardQueryDto, UpdateTaskRecurrenceDto } from './dto/task-recurrence.dto';
+import { CreateTaskRecurrenceDto, TaskRecurrenceBoardQueryDto, TaskRecurrenceOccurrencesQueryDto, UpdateTaskRecurrenceDto } from './dto/task-recurrence.dto';
 import { followingRecurrenceAt, nextRecurrenceAt, previewRecurrence, type RecurrenceRule, validateRecurrenceRule } from './task-recurrence.utils';
 
 type TenantClient = PrismaClient;
@@ -74,6 +74,48 @@ export class TaskRecurrenceService {
     });
     const hasMore = rows.length > take;
     return { items: rows.slice(0, take).map(row => this.withSummary(row)), next_cursor: hasMore ? rows[take - 1]?.id ?? null : null };
+  }
+
+  async projectBoardOccurrences(boardId: string, query: TaskRecurrenceOccurrencesQueryDto) {
+    const tenant = this.db.getClientForCurrentContext();
+    const from = new Date(query.from);
+    const to = new Date(query.to);
+    if (!Number.isFinite(from.getTime()) || !Number.isFinite(to.getTime()) || to <= from || to.getTime() - from.getTime() > 366 * 86400000) {
+      throw new BadRequestException('El rango debe ser válido y no puede superar 366 días.');
+    }
+    const board = await tenant.task_boards.findFirst({ where: { id: boardId, deleted_at: null }, select: { id: true } });
+    if (!board) throw new NotFoundException('Tablero no encontrado');
+    const series = await tenant.task_recurrence_series.findMany({
+      where: { board_id: boardId, status: 'ACTIVE', next_run_at: { lte: to } },
+      orderBy: { next_run_at: 'asc' }, take: 201,
+      select: { id: true, source_task_id: true, title: true, description: true, party_id: true, category_id: true, assigned_to: true, priority: true, frequency: true, interval: true, weekdays: true, monthly_mode: true, starts_at: true, due_offset_minutes: true, ends_at: true, occurrence_limit: true, occurrences_created: true, next_run_at: true, destination_column: { select: { id: true, name: true, deleted_at: true, is_closed: true } } },
+    });
+    const hasMoreSeries = series.length > 200;
+    const projections: Array<Record<string, unknown>> = [];
+    for (const item of series.slice(0, 200)) {
+      if (item.destination_column.deleted_at || item.destination_column.is_closed) continue;
+      const remaining = item.occurrence_limit == null ? 1000 : Math.max(0, item.occurrence_limit - item.occurrences_created);
+      if (!remaining) continue;
+      const rule = this.asRule(item as unknown as Partial<RecurrenceShape>);
+      let cursor = new Date(Math.max(item.next_run_at.getTime(), from.getTime()) - 1);
+      for (let count = 0; count < remaining && projections.length < 2000; count++) {
+        const scheduled = nextRecurrenceAt(rule, cursor);
+        if (!scheduled || scheduled >= to) break;
+        cursor = scheduled;
+        if (scheduled < from) continue;
+        const dueAt = item.due_offset_minutes == null ? null : new Date(scheduled.getTime() + item.due_offset_minutes * 60000);
+        projections.push({
+          id: `recurrence:${item.id}:${scheduled.toISOString()}`, series_id: item.id, source_task_id: item.source_task_id, board_id: boardId,
+          title: item.title, description: item.description,
+          party_id: item.party_id, category_id: item.category_id, assigned_to: item.assigned_to, priority: item.priority,
+          start_at: scheduled.toISOString(), due_at: dueAt?.toISOString() ?? null,
+          destination_column_id: item.destination_column.id, destination_column_name: item.destination_column.name,
+          frequency: item.frequency, interval: item.interval, status: 'SCHEDULED',
+        });
+      }
+      if (projections.length >= 2000) break;
+    }
+    return { items: projections, truncated: hasMoreSeries || projections.length >= 2000 };
   }
 
   async update(seriesId: string, dto: UpdateTaskRecurrenceDto) {

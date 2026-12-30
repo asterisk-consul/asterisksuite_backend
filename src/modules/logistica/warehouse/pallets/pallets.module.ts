@@ -7,5 +7,6 @@ import { PrismaModule } from '@/prisma/prisma.module';
   imports: [PrismaModule],
   controllers: [PalletsController],
   providers: [PalletsService],
+  exports: [PalletsService],
 })
 export class PalletsModule {}

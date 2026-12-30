@@ -9,11 +9,12 @@ import { TaskTimerScheduler } from './task-timer.scheduler';
 import { TaskErpLinksService } from './task-erp-links.service';
 import { TaskRecurrenceService } from './task-recurrence.service';
 import { TaskRecurrenceScheduler } from './task-recurrence.scheduler';
+import { TaskBoardAccessGuard } from './task-board-access.guard';
 
 @Module({
   imports: [AccessControlModule, PrismaModule, FilesModule, NotificationsModule],
   controllers: [TasksController],
-  providers: [TasksService, TaskTimerScheduler, TaskErpLinksService, TaskRecurrenceService, TaskRecurrenceScheduler],
-  exports: [TasksService],
+  providers: [TasksService, TaskBoardAccessGuard, TaskTimerScheduler, TaskErpLinksService, TaskRecurrenceService, TaskRecurrenceScheduler],
+  exports: [TasksService, TaskRecurrenceService, TaskErpLinksService],
 })
 export class TasksModule {}

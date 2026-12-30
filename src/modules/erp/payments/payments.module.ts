@@ -20,6 +20,6 @@ import { HistoricalPaymentsController } from './historical-payments.controller';
   imports: [CurrenciesModule, CurrentAccountsModule, DocumentsSalesModule, DocumentsPurchasesModule, AccessControlModule, BankMovementsModule, CreditCardsModule, IntercompanyTreasuryModule, CashBoxesModule],
   controllers: [PaymentsController, AdvanceAssistanceController, HistoricalPaymentsController],
   providers: [PaymentsService, AdvanceAssistanceService, AdvanceRemindersScheduler, CreditorAccessGuard],
-  exports: [PaymentsService],
+  exports: [PaymentsService, AdvanceAssistanceService],
 })
 export class PaymentsModule {}

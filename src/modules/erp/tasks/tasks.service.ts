@@ -465,11 +465,104 @@ export class TasksService {
     return { in_app_enabled: row.in_app_tasks_enabled, task_changes_enabled: row.task_changes_enabled };
   }
 
-  async getBoards(skip = 0, take = 50) {
+  async assertBoardAccess(boardId: string, userId: string, companyRole?: string, requireManager = false) {
+    const board = await this.tenant.task_boards.findFirst({
+      where: { id: boardId, active: true, deleted_at: null },
+      select: { id: true, created_by: true },
+    });
+    if (!board) throw new NotFoundException('Tablero no encontrado');
+    if (companyRole === 'OWNER' || companyRole === 'ADMIN') return board;
+    const membership = await this.tenant.task_board_members.findUnique({
+      where: { board_id_user_id: { board_id: boardId, user_id: userId } },
+      select: { role: true },
+    });
+    if (!membership) throw new NotFoundException('Tablero no encontrado');
+    if (requireManager && membership.role !== 'MANAGER') throw new ForbiddenException('Solo quien administra este tablero puede gestionar sus participantes');
+    return board;
+  }
+
+  async assertRequestBoardAccess(params: Record<string, string | undefined>, userId: string, companyRole?: string) {
+    if (companyRole === 'OWNER' || companyRole === 'ADMIN') return;
+    const tenant = this.tenant as any;
+    let boardId = params.boardId;
+    if (!boardId && params.taskId) boardId = (await tenant.tasks.findFirst({ where: { id: params.taskId, deleted_at: null }, select: { board_id: true } }))?.board_id;
+    if (!boardId && params.columnId) boardId = (await tenant.task_board_columns.findFirst({ where: { id: params.columnId, deleted_at: null }, select: { board_id: true } }))?.board_id;
+    if (!boardId && params.categoryId) boardId = (await tenant.task_categories.findUnique({ where: { id: params.categoryId }, select: { board_id: true } }))?.board_id;
+    if (!boardId && params.seriesId) boardId = (await tenant.task_recurrence_series.findUnique({ where: { id: params.seriesId }, select: { board_id: true } }))?.board_id;
+    if (!boardId && params.checklistId) {
+      const row = await tenant.task_checklists.findUnique({ where: { id: params.checklistId }, select: { task: { select: { board_id: true } } } });
+      boardId = row?.task?.board_id;
+    }
+    if (!boardId && params.itemId) {
+      const row = await tenant.task_checklist_items.findUnique({ where: { id: params.itemId }, select: { checklist: { select: { task: { select: { board_id: true } } } } } });
+      boardId = row?.checklist?.task?.board_id;
+    }
+    if (!boardId && params.linkId) {
+      const row = await tenant.task_erp_links.findUnique({ where: { id: params.linkId }, select: { task: { select: { board_id: true } } } });
+      boardId = row?.task?.board_id;
+    }
+    if (!boardId && params.shareId) {
+      const row = await (this.db.getDefaultClient() as any).task_external_shares.findFirst({
+        where: { id: params.shareId, owner_company_id: this.context().companyId },
+        select: { source_task_id: true },
+      });
+      if (row?.source_task_id) boardId = (await tenant.tasks.findFirst({ where: { id: row.source_task_id, deleted_at: null }, select: { board_id: true } }))?.board_id;
+    }
+    if (boardId) await this.assertBoardAccess(boardId, userId, companyRole);
+  }
+
+  async getBoardMembers(boardId: string, userId: string, companyRole?: string) {
+    await this.assertBoardAccess(boardId, userId, companyRole);
+    const memberships = await this.tenant.task_board_members.findMany({
+      where: { board_id: boardId },
+      orderBy: [{ role: 'asc' }, { created_at: 'asc' }],
+      select: { user_id: true, role: true, created_by: true, created_at: true },
+    });
+    if (!memberships.length) return [];
+    const users = await this.db.getDefaultClient().users.findMany({
+      where: { id: { in: memberships.map(item => item.user_id) }, active: true, deleted_at: null, companyUsers: { some: { company_id: this.context().companyId } } },
+      select: profileIdentitySelection,
+      orderBy: { name: 'asc' },
+    });
+    const userById = new Map(users.map(item => [item.id, withAvatar(item)]));
+    return memberships.flatMap(item => {
+      const user = userById.get(item.user_id);
+      return user ? [{ ...user, role: item.role, created_by: item.created_by, created_at: item.created_at }] : [];
+    });
+  }
+
+  async updateBoardMembers(boardId: string, members: Array<{ user_id: string; role: 'MANAGER' | 'MEMBER' }>, user: AuthUser, companyRole?: string) {
+    const board = await this.assertBoardAccess(boardId, user.id, companyRole, true);
+    const requested = new Map(members.map(member => [member.user_id, member.role]));
+    if (board.created_by) requested.set(board.created_by, 'MANAGER');
+    const companyMembers = requested.size ? await this.db.getDefaultClient().company_users.findMany({
+      where: { company_id: this.context().companyId, user_id: { in: [...requested.keys()] }, user: { active: true, deleted_at: null } },
+      select: { user_id: true },
+    }) : [];
+    const validIds = new Set(companyMembers.map(member => member.user_id));
+    if ([...requested.keys()].some(id => !validIds.has(id))) throw new BadRequestException('Todos los participantes deben ser usuarios activos de la empresa');
+    await this.tenant.$transaction(async tx => {
+      await tx.task_board_members.deleteMany({ where: { board_id: boardId, user_id: { notIn: [...requested.keys()] } } });
+      if (requested.size) await tx.task_board_members.createMany({
+        data: [...requested].map(([userId, role]) => ({ board_id: boardId, user_id: userId, role, created_by: user.id })),
+        skipDuplicates: true,
+      });
+      for (const [userId, role] of requested) {
+        await tx.task_board_members.update({ where: { board_id_user_id: { board_id: boardId, user_id: userId } }, data: { role } });
+      }
+    });
+    return this.getBoardMembers(boardId, user.id, companyRole);
+  }
+
+  async getBoards(skip = 0, take = 50, userId?: string, companyRole?: string) {
     const pageSkip = Number.isFinite(skip) ? Math.max(0, Math.floor(skip)) : 0;
     const pageSize = Number.isFinite(take) ? Math.min(100, Math.max(1, Math.floor(take))) : 50;
     const boards = await this.tenant.task_boards.findMany({
-      where: { active: true, deleted_at: null },
+      where: {
+        active: true,
+        deleted_at: null,
+        ...(companyRole === 'OWNER' || companyRole === 'ADMIN' ? {} : { members: { some: { user_id: userId ?? '' } } }),
+      },
       orderBy: [{ is_default: 'desc' }, { name: 'asc' }, { id: 'asc' }],
       skip: pageSkip,
       take: pageSize,
@@ -485,6 +578,8 @@ export class TasksService {
         allow_task_timer: true,
         task_timer_max_hours: true,
         created_at: true,
+        created_by: true,
+        members: { where: { user_id: userId ?? '' }, select: { role: true }, take: 1 },
         _count: {
           select: {
             columns: { where: { deleted_at: null } },
@@ -496,7 +591,7 @@ export class TasksService {
     return boards;
   }
 
-  async getMyTasks(date: string, userId: string) {
+  async getMyTasks(date: string, userId: string, companyRole?: string) {
     const dateAsUtc = new Date(`${date}T00:00:00.000Z`);
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !Number.isFinite(dateAsUtc.getTime()) || dateAsUtc.toISOString().slice(0, 10) !== date) {
       throw new BadRequestException('La fecha de consulta no es válida');
@@ -510,7 +605,7 @@ export class TasksService {
       where: {
         deleted_at: null,
         completed_at: null,
-        board: { is: { active: true, deleted_at: null } },
+        board: { is: { active: true, deleted_at: null, ...(companyRole === 'OWNER' || companyRole === 'ADMIN' ? {} : { members: { some: { user_id: userId } } }) } },
         column: { is: { deleted_at: null, is_closed: false } },
         assigned_to: userId,
         AND: [
@@ -590,7 +685,7 @@ export class TasksService {
     };
   }
 
-  async getTaskFollowUps(userId: string, days = 7) {
+  async getTaskFollowUps(userId: string, days = 7, companyRole?: string) {
     if (!Number.isInteger(days) || days < 1 || days > 365) {
       throw new BadRequestException('La antigüedad debe estar entre 1 y 365 días');
     }
@@ -600,7 +695,7 @@ export class TasksService {
         deleted_at: null,
         completed_at: null,
         created_at: { lt: cutoff },
-        board: { is: { active: true, deleted_at: null } },
+        board: { is: { active: true, deleted_at: null, ...(companyRole === 'OWNER' || companyRole === 'ADMIN' ? {} : { members: { some: { user_id: userId } } }) } },
         column: { is: { deleted_at: null, is_closed: false } },
         AND: [{ OR: [{ start_at: null }, { start_at: { lte: cutoff } }] }],
         OR: [
@@ -675,6 +770,8 @@ export class TasksService {
         },
         select: { id: true, name: true, task_key_prefix: true, description: true, is_default: true, require_work_log_on_transition: true, allow_task_timer: true, task_timer_max_hours: true },
       });
+      await tx.task_board_members.create({ data: { board_id: board.id, user_id: user.id, role: 'MANAGER', created_by: user.id } });
+      await tx.task_categories.createMany({ data: DEFAULT_TASK_CATEGORIES.map(category => ({ ...category, board_id: board.id, created_by: user.id })), skipDuplicates: true });
       return board;
     });
   }
@@ -1116,13 +1213,13 @@ export class TasksService {
     };
   }
 
-  async getSalesPipeline(query: TaskSalesPipelineQueryDto, userId: string) {
+  async getSalesPipeline(query: TaskSalesPipelineQueryDto, userId: string, companyRole?: string) {
     const { stage, page = 1 } = query;
     const tenant = this.tenant;
     const filters = await this.buildBoardTaskWhere(query, userId);
     const scope: Prisma.tasksWhereInput = {
       ...filters,
-      board: { active: true, deleted_at: null },
+      board: { active: true, deleted_at: null, ...(companyRole === 'OWNER' || companyRole === 'ADMIN' ? {} : { members: { some: { user_id: userId } } }) },
       column: { deleted_at: null },
     };
     const stages = stage ? [stage] : Object.values(TaskSalesStage);
@@ -1146,7 +1243,7 @@ export class TasksService {
     return { groups };
   }
 
-  async getSalesCandidates(search: string) {
+  async getSalesCandidates(search: string, userId: string, companyRole?: string) {
     const term = search.trim();
     if (term.length < 2) return [];
     const match: Prisma.tasksWhereInput[] = [
@@ -1164,7 +1261,7 @@ export class TasksService {
       where: {
         deleted_at: null,
         sales_stage: null,
-        board: { active: true, deleted_at: null },
+        board: { active: true, deleted_at: null, ...(companyRole === 'OWNER' || companyRole === 'ADMIN' ? {} : { members: { some: { user_id: userId } } }) },
         column: { deleted_at: null },
         OR: match,
       },
@@ -1202,7 +1299,7 @@ export class TasksService {
     });
   }
 
-  async getTasksByParty(partyId: string, limit = 100) {
+  async getTasksByParty(partyId: string, limit = 100, userId?: string, companyRole?: string) {
     this.context();
     const tenant = this.db.getClientForCurrentContext();
     const party = await tenant.business_parties.findFirst({
@@ -1218,7 +1315,7 @@ export class TasksService {
     });
     if (!party) throw new NotFoundException('Cliente no encontrado');
     const tasks = await tenant.tasks.findMany({
-      where: { party_id: partyId, deleted_at: null },
+      where: { party_id: partyId, deleted_at: null, board: companyRole === 'OWNER' || companyRole === 'ADMIN' ? undefined : { members: { some: { user_id: userId ?? '' } } } },
       orderBy: [{ due_at: 'asc' }, { updated_at: 'desc' }],
       take: Math.min(limit, 200),
       select: {
@@ -1499,38 +1596,85 @@ export class TasksService {
     });
   }
 
-  async getCategories() {
+  async getCategories(boardId?: string, userId?: string, companyRole?: string) {
     const tenant = this.tenant;
-    const existing = await tenant.task_categories.findMany({ select: { name: true }, take: 200 });
+    if (!boardId) {
+      const visibleBoards: Array<{ id: string }> = [];
+      let skip = 0;
+      while (true) {
+        const page = await this.getBoards(skip, 100, userId, companyRole);
+        visibleBoards.push(...page);
+        if (page.length < 100) break;
+        skip += page.length;
+      }
+      return tenant.task_categories.findMany({ where: { board_id: { in: visibleBoards.map(board => board.id) }, active: true }, orderBy: [{ name: 'asc' }, { board_id: 'asc' }], take: 500, select: { id: true, board_id: true, name: true, color: true, active: true, board: { select: { name: true } } } });
+    }
+    await this.assertBoardAccess(boardId, userId ?? this.context().userId!, companyRole ?? this.context().role);
+    const existing = await tenant.task_categories.findMany({ where: { board_id: boardId }, select: { name: true }, take: 200 });
     const existingNames = new Set(existing.map(item => item.name.toLocaleLowerCase('es')));
     const missing = DEFAULT_TASK_CATEGORIES.filter(item => !existingNames.has(item.name.toLocaleLowerCase('es')));
     if (missing.length) {
-      await tenant.task_categories.createMany({ data: missing.map(item => ({ ...item })), skipDuplicates: true });
+      await tenant.task_categories.createMany({ data: missing.map(item => ({ ...item, board_id: boardId })), skipDuplicates: true });
     }
-    return tenant.task_categories.findMany({ orderBy: [{ active: 'desc' }, { name: 'asc' }], take: 200, select: { id: true, name: true, color: true, active: true } });
+    return tenant.task_categories.findMany({ where: { board_id: boardId }, orderBy: [{ active: 'desc' }, { name: 'asc' }], take: 200, select: { id: true, board_id: true, name: true, color: true, active: true } });
   }
 
-  async createCategory(dto: CreateTaskCategoryDto, user: AuthUser) {
+  async createCategory(boardId: string, dto: CreateTaskCategoryDto, user: AuthUser, companyRole?: string) {
     const tenant = this.tenant;
+    await this.assertBoardAccess(boardId, user.id, companyRole);
     const name = dto.name.trim();
-    const existing = await tenant.task_categories.findFirst({ where: { name: { equals: name, mode: 'insensitive' } } });
+    const existing = await tenant.task_categories.findFirst({ where: { board_id: boardId, name: { equals: name, mode: 'insensitive' } } });
     if (existing) {
-      if (!existing.active) return tenant.task_categories.update({ where: { id: existing.id }, data: { active: true, color: dto.color ?? existing.color }, select: { id: true, name: true, color: true, active: true } });
+      if (!existing.active) return tenant.task_categories.update({ where: { id: existing.id }, data: { active: true, color: dto.color ?? existing.color }, select: { id: true, board_id: true, name: true, color: true, active: true } });
       throw new BadRequestException('Ya existe una categoría con ese nombre');
     }
-    return tenant.task_categories.create({ data: { name, color: dto.color ?? 'neutral', created_by: user.id }, select: { id: true, name: true, color: true, active: true } });
+    return tenant.task_categories.create({ data: { board_id: boardId, name, color: dto.color ?? 'neutral', created_by: user.id }, select: { id: true, board_id: true, name: true, color: true, active: true } });
+  }
+
+  async copyCategoriesToBoard(boardId: string, categories: CreateTaskCategoryDto[], user: AuthUser, companyRole?: string) {
+    const tenant = this.tenant;
+    await this.assertBoardAccess(boardId, user.id, companyRole);
+    const unique = new Map<string, { name: string; color: string }>();
+    for (const category of categories) {
+      const name = category.name.trim();
+      if (!name) throw new BadRequestException('Las categorías copiadas deben tener un nombre');
+      const key = name.toLocaleLowerCase('es');
+      if (!unique.has(key)) unique.set(key, { name, color: category.color ?? 'neutral' });
+    }
+
+    return tenant.$transaction(async tx => {
+      let created = 0;
+      let reactivated = 0;
+      let existing = 0;
+      for (const category of unique.values()) {
+        const current = await tx.task_categories.findFirst({
+          where: { board_id: boardId, name: { equals: category.name, mode: 'insensitive' } },
+          select: { id: true, active: true },
+        });
+        if (!current) {
+          await tx.task_categories.create({ data: { board_id: boardId, name: category.name, color: category.color, created_by: user.id } });
+          created++;
+        } else if (!current.active) {
+          await tx.task_categories.update({ where: { id: current.id }, data: { active: true, color: category.color } });
+          reactivated++;
+        } else {
+          existing++;
+        }
+      }
+      return { created, reactivated, existing, total: unique.size };
+    });
   }
 
   async updateCategory(categoryId: string, dto: UpdateTaskCategoryDto) {
     const tenant = this.tenant;
     if (dto.name !== undefined && (typeof dto.name !== 'string' || !dto.name.trim())) throw new BadRequestException('El nombre de la categoría no puede quedar vacío');
-    const current = await tenant.task_categories.findUnique({ where: { id: categoryId }, select: { id: true } });
+    const current = await tenant.task_categories.findUnique({ where: { id: categoryId }, select: { id: true, board_id: true } });
     if (!current) throw new NotFoundException('Categoría no encontrada');
     if (dto.name?.trim()) {
-      const duplicate = await tenant.task_categories.findFirst({ where: { id: { not: categoryId }, name: { equals: dto.name.trim(), mode: 'insensitive' } }, select: { id: true } });
+      const duplicate = await tenant.task_categories.findFirst({ where: { id: { not: categoryId }, board_id: current.board_id, name: { equals: dto.name.trim(), mode: 'insensitive' } }, select: { id: true } });
       if (duplicate) throw new BadRequestException('Ya existe una categoría con ese nombre');
     }
-    return tenant.task_categories.update({ where: { id: categoryId }, data: { ...(dto.name !== undefined ? { name: dto.name.trim() } : {}), ...(dto.color !== undefined ? { color: dto.color } : {}), ...(dto.active !== undefined ? { active: dto.active } : {}) }, select: { id: true, name: true, color: true, active: true } });
+    return tenant.task_categories.update({ where: { id: categoryId }, data: { ...(dto.name !== undefined ? { name: dto.name.trim() } : {}), ...(dto.color !== undefined ? { color: dto.color } : {}), ...(dto.active !== undefined ? { active: dto.active } : {}) }, select: { id: true, board_id: true, name: true, color: true, active: true } });
   }
 
   private parseFilterIds(value: string) {
@@ -1658,7 +1802,7 @@ export class TasksService {
     return { users: userIds.map(id => namesById.get(id) || 'Usuario') };
   }
 
-  async createComment(taskId: string, dto: CreateTaskCommentDto, user: AuthUser) {
+  async createComment(taskId: string, dto: CreateTaskCommentDto, user: Pick<AuthUser, 'id'>) {
     const tenant = this.tenant;
     const context = this.context();
     const inAppEnabled = await this.getInAppTasksNotificationsEnabled(context.companyId!);
@@ -1872,6 +2016,10 @@ export class TasksService {
       select: { id: true, board_id: true, column_id: true, party_id: true, column: { select: { is_closed: true } }, board: { select: { active: true, deleted_at: true } } },
     });
     if (!parent || !parent.board.active || parent.board.deleted_at) throw new NotFoundException('Tarea no encontrada');
+    if (dto.category_id) {
+      const category = await tenant.task_categories.findFirst({ where: { id: dto.category_id, board_id: parent.board_id }, select: { id: true } });
+      if (!category) throw new BadRequestException('La categoría no pertenece a este tablero');
+    }
     return tenant.$transaction(async tx => {
       const [maxPosition, taskNumber] = await Promise.all([
         tx.tasks.aggregate({ where: { column_id: parent.column_id, deleted_at: null }, _max: { position: true } }),
@@ -1899,7 +2047,7 @@ export class TasksService {
     });
   }
 
-  async getTaskRelationCandidates(taskId: string, query: TaskRelationCandidatesQueryDto) {
+  async getTaskRelationCandidates(taskId: string, query: TaskRelationCandidatesQueryDto, userId?: string, companyRole?: string) {
     const tenant = this.tenant;
     const task = await tenant.tasks.findFirst({ where: { id: taskId, deleted_at: null }, select: { id: true } });
     if (!task) throw new NotFoundException('Tarea no encontrada');
@@ -1914,6 +2062,7 @@ export class TasksService {
       where: {
         id: { not: taskId },
         deleted_at: null,
+        board: companyRole === 'OWNER' || companyRole === 'ADMIN' ? undefined : { members: { some: { user_id: userId ?? '' } } },
         AND: [
           { relations_from: { none: { target_task_id: taskId } } },
           { relations_to: { none: { source_task_id: taskId } } },
@@ -1928,7 +2077,88 @@ export class TasksService {
     });
   }
 
-  async createTaskRelation(taskId: string, dto: CreateTaskRelationDto, user: AuthUser) {
+  async getSubtaskCandidates(taskId: string, query: TaskRelationCandidatesQueryDto, userId: string, companyRole?: string) {
+    const tenant = this.tenant;
+    await this.assertRequestBoardAccess({ taskId }, userId, companyRole);
+    const parent = await tenant.tasks.findFirst({ where: { id: taskId, deleted_at: null }, select: { id: true, board_id: true, parent_task_id: true } });
+    if (!parent) throw new NotFoundException('Tarea no encontrada');
+
+    const excludedIds = new Set<string>([taskId]);
+    const existingChildren = await tenant.tasks.findMany({ where: { parent_task_id: taskId, deleted_at: null }, select: { id: true }, take: 500 });
+    existingChildren.forEach(task => excludedIds.add(task.id));
+    let ancestorId = parent.parent_task_id;
+    while (ancestorId && !excludedIds.has(ancestorId)) {
+      excludedIds.add(ancestorId);
+      const ancestor = await tenant.tasks.findUnique({ where: { id: ancestorId }, select: { parent_task_id: true } });
+      ancestorId = ancestor?.parent_task_id ?? null;
+    }
+
+    const search = query.search?.trim();
+    const keyMatch = search?.match(/\b([a-z0-9]{1,8})-?(\d{1,9})\b/i);
+    const searchConditions: any[] = [];
+    if (search) searchConditions.push({ title: { contains: search, mode: 'insensitive' } });
+    if (keyMatch) searchConditions.push({ task_number: Number(keyMatch[2]), board: { task_key_prefix: { equals: keyMatch[1], mode: 'insensitive' } } });
+
+    return tenant.tasks.findMany({
+      where: {
+        board_id: parent.board_id,
+        id: { notIn: [...excludedIds] },
+        parent_task_id: null,
+        deleted_at: null,
+        ...(search ? { OR: searchConditions } : {}),
+      },
+      orderBy: { updated_at: 'desc' },
+      take: 50,
+      select: { id: true, task_number: true, title: true, board: { select: { name: true, task_key_prefix: true } }, column: { select: { name: true } } },
+    });
+  }
+
+  async attachSubtasks(parentTaskId: string, childTaskIds: string[], user: AuthUser, companyRole?: string) {
+    const tenant = this.tenant;
+    const taskIds = [...new Set(childTaskIds)];
+    if (taskIds.length !== childTaskIds.length) throw new BadRequestException('No repitas la misma tarea en la selección');
+    if (taskIds.includes(parentTaskId)) throw new BadRequestException('Una tarea no puede ser subtarea de sí misma');
+    await this.assertRequestBoardAccess({ taskId: parentTaskId }, user.id, companyRole);
+
+    const parent = await tenant.tasks.findFirst({
+      where: { id: parentTaskId, deleted_at: null },
+      select: { id: true, board_id: true, column_id: true, party_id: true, parent_task_id: true },
+    });
+    if (!parent) throw new NotFoundException('Tarea principal no encontrada');
+
+    const children = await tenant.tasks.findMany({
+      where: { id: { in: taskIds }, board_id: parent.board_id, parent_task_id: null, deleted_at: null },
+      select: { id: true, title: true },
+    });
+    if (children.length !== taskIds.length) {
+      throw new BadRequestException('Solo puedes asociar tareas raíz, activas y del mismo tablero como subtareas');
+    }
+
+    let ancestorId = parent.parent_task_id;
+    while (ancestorId) {
+      if (taskIds.includes(ancestorId)) throw new BadRequestException('No se puede asociar una tarea antecesora como subtarea');
+      const ancestor = await tenant.tasks.findUnique({ where: { id: ancestorId }, select: { parent_task_id: true } });
+      ancestorId = ancestor?.parent_task_id ?? null;
+    }
+
+    return tenant.$transaction(async tx => {
+      await tx.tasks.updateMany({
+        where: { id: { in: taskIds }, board_id: parent.board_id, parent_task_id: null, deleted_at: null },
+        data: { parent_task_id: parent.id, column_id: parent.column_id, party_id: parent.party_id, updated_by: user.id },
+      });
+      await tx.task_relations.deleteMany({
+        where: {
+          OR: taskIds.flatMap(childId => [
+            { source_task_id: parent.id, target_task_id: childId },
+            { source_task_id: childId, target_task_id: parent.id },
+          ]),
+        },
+      });
+      return { attached: children.length, task_ids: taskIds };
+    });
+  }
+
+  async createTaskRelation(taskId: string, dto: CreateTaskRelationDto, user: AuthUser, companyRole?: string) {
     if (taskId === dto.related_task_id) throw new BadRequestException('Una tarea no puede relacionarse consigo misma');
     const tenant = this.tenant;
     const [current, related] = await Promise.all([
@@ -1936,6 +2166,7 @@ export class TasksService {
       tenant.tasks.findFirst({ where: { id: dto.related_task_id, deleted_at: null }, select: { id: true, title: true } }),
     ]);
     if (!current || !related) throw new NotFoundException('No se encontró una de las tareas relacionadas');
+    await this.assertRequestBoardAccess({ taskId: dto.related_task_id }, user.id, companyRole);
 
     let sourceTaskId = taskId;
     let targetTaskId = dto.related_task_id;
@@ -2084,8 +2315,13 @@ export class TasksService {
     await this.validateMember(dto.assigned_to);
     const taskMembers = this.withoutResponsible(dto.members ?? [], dto.assigned_to);
     await this.validateMembers(taskMembers);
+    await this.validateBoardParticipants(boardId, [dto.assigned_to, ...taskMembers.map(member => member.user_id)]);
     await this.validateLabels(dto.label_ids);
     await this.validateCategory(dto.category_id);
+    if (dto.category_id) {
+      const category = await tenant.task_categories.findFirst({ where: { id: dto.category_id, board_id: boardId }, select: { id: true } });
+      if (!category) throw new BadRequestException('La categoría no pertenece a este tablero');
+    }
     const maxPosition = await tenant.tasks.aggregate({ where: { column_id: column.id, deleted_at: null }, _max: { position: true } });
     const title = dto.title.trim();
     const description = dto.description?.trim() || null;
@@ -2254,8 +2490,15 @@ export class TasksService {
     const labelsChanged = dto.label_ids !== undefined && [...dto.label_ids].sort().join('|') !== task.labels.map(item => item.label_id).sort().join('|');
     const sameDate = (incoming: string | null | undefined, current: Date | null) => incoming === undefined || (incoming ? new Date(incoming).getTime() : null) === (current?.getTime() ?? null);
     if (dto.members !== undefined) await this.validateMembers(nextMembers);
+    if (dto.members !== undefined || dto.assigned_to !== undefined) await this.validateBoardParticipants(task.board_id, [assignedTo, ...nextMembers.map(member => member.user_id)]);
     if (dto.label_ids !== undefined) await this.validateLabels(dto.label_ids);
-    if (dto.category_id !== undefined && dto.category_id !== task.category_id) await this.validateCategory(dto.category_id);
+    if (dto.category_id !== undefined && dto.category_id !== task.category_id) {
+      await this.validateCategory(dto.category_id);
+      if (dto.category_id) {
+        const category = await tenant.task_categories.findFirst({ where: { id: dto.category_id, board_id: task.board_id }, select: { id: true } });
+        if (!category) throw new BadRequestException('La categoría no pertenece al tablero de esta tarea');
+      }
+    }
     const taskMoved = !!targetColumn && targetColumn.id !== task.column_id;
     const taskUpdated = taskMoved
       || (dto.title !== undefined && dto.title.trim() !== task.title)
@@ -2561,6 +2804,13 @@ export class TasksService {
       take: userIds.length,
     });
     if (activeMembers.length !== userIds.length) throw new BadRequestException('Todos los miembros deben ser usuarios activos de esta empresa');
+  }
+
+  private async validateBoardParticipants(boardId: string, userIds: Array<string | null | undefined>) {
+    const ids = [...new Set(userIds.filter((id): id is string => !!id))];
+    if (!ids.length) return;
+    const activeIds = await this.tenant.task_board_members.findMany({ where: { board_id: boardId, user_id: { in: ids } }, select: { user_id: true }, take: ids.length });
+    if (activeIds.length !== ids.length) throw new BadRequestException('Solo se pueden asignar personas que participan en este tablero');
   }
 
   private async validateLabels(labelIds?: string[]) {

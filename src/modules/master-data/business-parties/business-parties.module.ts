@@ -8,5 +8,6 @@ import { AccessControlModule } from '@/access-control/access-control.module';
   imports: [PrismaModule, AccessControlModule],
   controllers: [BusinessPartiesController],
   providers: [BusinessPartiesService],
+  exports: [BusinessPartiesService],
 })
 export class BusinessPartiesModule {}

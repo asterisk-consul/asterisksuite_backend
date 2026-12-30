@@ -13,6 +13,6 @@ import { AccessControlModule } from '@/access-control/access-control.module';
   imports: [DocumentSequencesModule, DocumentsPurchasesModule, AccessControlModule],
   controllers: [IntlOpsSettingsController, InternationalOperationsController],
   providers: [InternationalOperationsService, ContainersService, EventsService, IntlOpsSettingsService],
-  exports: [InternationalOperationsService],
+  exports: [InternationalOperationsService, ContainersService, EventsService],
 })
 export class InternationalOperationsModule {}

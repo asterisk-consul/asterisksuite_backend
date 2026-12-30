@@ -318,7 +318,11 @@ export class TaskErpLinksService {
     if (!record) throw new NotFoundException('No se encontró el registro del ERP');
 
     const links = await this.prisma.task_erp_links.findMany({
-      where: { record_type: recordType, record_id: recordId },
+      where: {
+        record_type: recordType,
+        record_id: recordId,
+        ...(companyRole === 'OWNER' || companyRole === 'ADMIN' ? {} : { task: { board: { members: { some: { user_id: user.id } } } } }),
+      },
       orderBy: { created_at: 'desc' },
       select: {
         created_at: true,

@@ -24,6 +24,23 @@ export class TaskMemberInputDto {
   role!: TaskMemberRoleDto;
 }
 
+export class TaskBoardMemberInputDto {
+  @IsUUID()
+  user_id!: string;
+
+  @IsIn(['MANAGER', 'MEMBER'])
+  role!: 'MANAGER' | 'MEMBER';
+}
+
+export class UpdateTaskBoardMembersDto {
+  @IsArray()
+  @ArrayMaxSize(200)
+  @ArrayUnique((item: TaskBoardMemberInputDto) => item.user_id)
+  @ValidateNested({ each: true })
+  @Type(() => TaskBoardMemberInputDto)
+  members!: TaskBoardMemberInputDto[];
+}
+
 export class TaskWorkLogInputDto {
   @IsInt()
   @Min(1)
@@ -326,6 +343,15 @@ export class CreateTaskCategoryDto {
   color?: string;
 }
 
+export class CopyTaskCategoriesDto {
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(200)
+  @ValidateNested({ each: true })
+  @Type(() => CreateTaskCategoryDto)
+  categories!: CreateTaskCategoryDto[];
+}
+
 export class UpdateTaskCategoryDto {
   @IsOptional()
   @IsString()
@@ -411,6 +437,15 @@ export class CreateTaskSubtaskDto {
   @IsOptional()
   @IsUUID()
   category_id?: string | null;
+}
+
+export class AttachTaskSubtasksDto {
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(50)
+  @ArrayUnique()
+  @IsUUID('all', { each: true })
+  task_ids!: string[];
 }
 
 export class CreateTaskRelationDto {
