@@ -9,7 +9,7 @@ import { DocumentAccessService } from '@/access-control/services/document-access
 import { DocumentsSalesService } from '@/modules/erp/documents-sales/documents_sales.services';
 import { DocumentsPurchasesService } from '@/modules/erp/documents-purchases/documents_purchases.service';
 import { TasksService } from '@/modules/erp/tasks/tasks.service';
-import { TaskPriorityDto } from '@/modules/erp/tasks/dto/task.dto';
+import { TaskMemberRoleDto, TaskPriorityDto } from '@/modules/erp/tasks/dto/task.dto';
 import { FilesService } from '@/modules/logistica/media/files/files.service';
 import { PlatformModulesService } from '@/modules/core/platform-modules/platform-modules.service';
 import { BusinessPartiesService } from '@/modules/master-data/business-parties/business-parties.service';
@@ -997,7 +997,7 @@ export class McpToolsService {
       assigned_to: z.string().uuid().nullable().optional(),
       members: z.array(z.object({
         user_id: z.string().uuid().describe('Usuario miembro de la empresa que participa de la tarea'),
-        role: z.enum(['COLLABORATOR', 'REVIEWER', 'OBSERVER']).describe('Rol del miembro dentro de esta tarea'),
+        role: z.enum(TaskMemberRoleDto).describe('Rol del miembro dentro de esta tarea'),
       })).max(50).optional().describe('Miembros de la tarea y su rol. El responsable asignado se informa por separado en assigned_to.'),
       column_id: z.string().uuid(),
       category_id: z.string().uuid().nullable().optional(),
