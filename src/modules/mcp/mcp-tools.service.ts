@@ -995,6 +995,10 @@ export class McpToolsService {
       priority: z.enum(TaskPriorityDto).optional(),
       due_at: z.iso.datetime({ offset: true }).nullable().optional().describe('Vencimiento ISO 8601 con zona horaria'),
       assigned_to: z.string().uuid().nullable().optional(),
+      members: z.array(z.object({
+        user_id: z.string().uuid().describe('Usuario miembro de la empresa que participa de la tarea'),
+        role: z.enum(['COLLABORATOR', 'REVIEWER', 'OBSERVER']).describe('Rol del miembro dentro de esta tarea'),
+      })).max(50).optional().describe('Miembros de la tarea y su rol. El responsable asignado se informa por separado en assigned_to.'),
       column_id: z.string().uuid(),
       category_id: z.string().uuid().nullable().optional(),
       estimated_minutes: z.number().int().min(0).max(525600).nullable().optional()
@@ -1041,13 +1045,20 @@ export class McpToolsService {
           });
           if (!parent) throw new NotFoundException('Tarea principal no encontrada');
           if ((board_id && board_id !== parent.board_id) || (task.column_id && task.column_id !== parent.column_id)
-            || (task.party_id && task.party_id !== parent.party_id) || task.assigned_to) {
-            throw new Error('Las subtareas heredan tablero, columna y cliente. Asigná un responsable después de crearla.');
+            || (task.party_id && task.party_id !== parent.party_id)) {
+            throw new Error('Las subtareas heredan tablero, columna y cliente de su tarea principal.');
           }
-          return textResult(await this.tasks.createSubtask(parent_task_id, {
+          const created = await this.tasks.createSubtask(parent_task_id, {
             title: task.title, description: task.description, category_id: task.category_id,
             priority: task.priority, due_at: task.due_at ?? undefined, remaining_minutes: estimated_minutes ?? undefined,
-          }, actor));
+          }, actor);
+          if (task.assigned_to !== undefined || task.members !== undefined) {
+            await this.tasks.updateTask(created.id, {
+              ...(task.assigned_to !== undefined ? { assigned_to: task.assigned_to } : {}),
+              ...(task.members !== undefined ? { members: task.members } : {}),
+            }, actor);
+          }
+          return textResult(created);
         }
         if (!board_id || !task.column_id) throw new Error('Indicá tablero y columna para crear una tarea principal');
         await ensureBoardAccess(board_id);
