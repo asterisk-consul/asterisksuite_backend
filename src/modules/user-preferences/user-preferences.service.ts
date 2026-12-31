@@ -1,14 +1,50 @@
 import { BadRequestException, ForbiddenException, Injectable } from '@nestjs/common';
+import { Cron } from '@nestjs/schedule';
 import { Prisma } from '@/generated/prisma/client';
 import { requestContext } from '@/common/context/request-context';
 import { PrismaService } from '@/prisma/prisma.service';
 import { SaveTablePreferencesDto } from './dto/save-table-preferences.dto';
 
 const MAX_COLUMNS = 250;
+const GREETING_YEAR = 2027;
+const GREETING_START = Date.parse('2027-01-01T00:00:00-03:00');
+const GREETING_END = Date.parse('2027-02-01T00:00:00-03:00');
+
+function isGreetingActive() {
+  const now = Date.now();
+  return now >= GREETING_START && now < GREETING_END;
+}
 
 @Injectable()
 export class UserPreferencesService {
   constructor(private readonly db: PrismaService) {}
+
+  async getGreeting(userId: string) {
+    if (!isGreetingActive()) return { show: false };
+    const dismissed = await this.db.getDefaultClient().user_greeting_dismissals.findUnique({
+      where: { year_user_id: { year: GREETING_YEAR, user_id: userId } },
+      select: { year: true },
+    });
+    return { show: !dismissed };
+  }
+
+  async dismissGreeting(userId: string) {
+    if (!isGreetingActive()) return { show: false };
+    await this.db.getDefaultClient().user_greeting_dismissals.createMany({
+      data: [{ year: GREETING_YEAR, user_id: userId }],
+      skipDuplicates: true,
+    });
+    return { show: false };
+  }
+
+  // En febrero se puede reintentar si el servidor estaba apagado el día 1.
+  @Cron('5 0 * 2 *', { timeZone: 'America/Argentina/Buenos_Aires' })
+  async purgeExpiredGreetings() {
+    if (Date.now() < GREETING_END) return;
+    await this.db.getDefaultClient().user_greeting_dismissals.deleteMany({
+      where: { year: GREETING_YEAR },
+    });
+  }
 
   async getInterfaceGuide(userId: string) {
     return this.db.getDefaultClient().user_interface_guides.findUnique({

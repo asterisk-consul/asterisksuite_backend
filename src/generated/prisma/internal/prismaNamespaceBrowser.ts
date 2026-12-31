@@ -200,6 +200,7 @@ export const ModelName = {
   refresh_tokens: 'refresh_tokens',
   audit_logs_public: 'audit_logs_public',
   users: 'users',
+  user_greeting_dismissals: 'user_greeting_dismissals',
   user_profile_avatars: 'user_profile_avatars',
   company_users: 'company_users',
   platform_admin_assignments: 'platform_admin_assignments',
@@ -3189,6 +3190,14 @@ export const UsersScalarFieldEnum = {
 } as const
 
 export type UsersScalarFieldEnum = (typeof UsersScalarFieldEnum)[keyof typeof UsersScalarFieldEnum]
+
+
+export const User_greeting_dismissalsScalarFieldEnum = {
+  year: 'year',
+  user_id: 'user_id'
+} as const
+
+export type User_greeting_dismissalsScalarFieldEnum = (typeof User_greeting_dismissalsScalarFieldEnum)[keyof typeof User_greeting_dismissalsScalarFieldEnum]
 
 
 export const User_profile_avatarsScalarFieldEnum = {

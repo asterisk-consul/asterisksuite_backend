@@ -284,11 +284,21 @@ model users {
   externalTaskShares      task_external_share_users[]
   tablePreferences        user_table_preferences[]
   interfaceGuide          user_interface_guides?
+  greetingDismissals      user_greeting_dismissals[]
   mcpGrants               mcp_oauth_grants[]
   platformAdminAssignment platform_admin_assignments?  @relation("platform_admin_user")
   platformAdminGrants     platform_admin_assignments[] @relation("platform_admin_granted_by")
   platformAdminUpdates    platform_admin_assignments[] @relation("platform_admin_updated_by")
 
+  @@schema("public")
+}
+
+model user_greeting_dismissals {
+  year    Int    @db.SmallInt
+  user_id String @db.Uuid
+  user    users  @relation(fields: [user_id], references: [id], onDelete: Cascade)
+
+  @@id([year, user_id])
   @@schema("public")
 }
 

@@ -23,6 +23,7 @@ describe('Galería de archivos por entidad', () => {
     if (fixture) {
       unlinkSync(fixture.path);
       rmdirSync(fixture.directory);
+      fixture = undefined;
     }
   });
 
@@ -111,5 +112,44 @@ describe('Galería de archivos por entidad', () => {
     await expect(controller.deletePhoto('adjunto', user, req)).rejects.toMatchObject({ status: 404 });
     const otherDocument = await controller.findByEntity('document', 'otro', user, req);
     expect(otherDocument).toEqual([expect.objectContaining({ id: 'copia-en-otro-doc' })]);
+  });
+
+  it('autoriza leer adjuntos de pagos con payments.read sin requerir media.read', async () => {
+    const paymentId = 'pago';
+    const findByEntity = jest.fn().mockResolvedValue([{ id: 'adjunto', created_by: 'usuario' }]);
+    const filesService = {
+      assertPaymentAttachmentTarget: jest.fn().mockResolvedValue({ id: paymentId, status: 'CONFIRMED' }),
+      findByEntity,
+    } as unknown as FilesService;
+    const permissions = {
+      build: jest.fn().mockResolvedValue({ can: (permission: string) => permission === 'payments.read' }),
+    } as unknown as PermissionContextBuilder;
+    const controller = new FilesController(filesService, permissions);
+    const user = { id: 'usuario' } as AuthUser;
+    const req = { companyUserRole: 'USER' } as unknown as Request;
+
+    await expect(controller.findByEntity('payment', paymentId, user, req)).resolves.toEqual([
+      expect.objectContaining({ id: 'adjunto', can_delete: true }),
+    ]);
+    expect(findByEntity).toHaveBeenCalledWith('payment', paymentId);
+  });
+
+  it('permite quitar adjuntos de pago a quien los subió y bloquea a otros usuarios', async () => {
+    const filesService = {
+      findPhotoAssociation: jest.fn().mockResolvedValue({ entity_type: 'payment', entity_id: 'pago', created_by: 'autor', files: { uploaded_by: 'autor' } }),
+      deletePhoto: jest.fn().mockResolvedValue({ success: true }),
+    } as unknown as FilesService;
+    const permissions = {
+      build: jest.fn().mockResolvedValue({ can: () => false }),
+    } as unknown as PermissionContextBuilder;
+    const controller = new FilesController(filesService, permissions);
+    const uploader = { id: 'autor' } as AuthUser;
+    const otherUser = { id: 'otro' } as AuthUser;
+    const uploaderRequest = { companyUserRole: 'USER' } as unknown as Request;
+    const otherUserRequest = { companyUserRole: 'USER' } as unknown as Request;
+
+    await expect(controller.deletePhoto('adjunto', uploader, uploaderRequest)).resolves.toEqual({ success: true });
+    expect(filesService.deletePhoto).toHaveBeenCalledWith('adjunto', 'autor');
+    await expect(controller.deletePhoto('adjunto', otherUser, otherUserRequest)).rejects.toMatchObject({ status: 403 });
   });
 });

@@ -1,5 +1,5 @@
 import { IsIn } from 'class-validator';
-import { Body, Controller, Get, Put, Query, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Header, Put, Query, UseGuards } from '@nestjs/common';
 import { JwtAuthGuard } from '@/auth/jwt/jwt-auth.guard';
 import { CurrentUser } from '@/auth/decorators/current-user.decorator';
 import type { AuthUser } from '@/auth/types/auth-user.interface';
@@ -16,6 +16,17 @@ class SaveInterfaceGuideDto {
 @UseGuards(JwtAuthGuard)
 export class UserPreferencesController {
   constructor(private readonly preferences: UserPreferencesService) {}
+
+  @Get('new-year-2027')
+  @Header('Cache-Control', 'private, no-store')
+  getGreeting(@CurrentUser() user: AuthUser) {
+    return this.preferences.getGreeting(user.id);
+  }
+
+  @Put('new-year-2027')
+  dismissGreeting(@CurrentUser() user: AuthUser) {
+    return this.preferences.dismissGreeting(user.id);
+  }
 
   @Get('interface-guide')
   getInterfaceGuide(@CurrentUser() user: AuthUser) {

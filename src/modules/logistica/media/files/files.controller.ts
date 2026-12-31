@@ -69,6 +69,18 @@ export class FilesController {
       }
       await this.filesService.assertTaskAttachmentTarget(entityId);
     }
+    if (entityType === 'payment') {
+      if (!user?.id) throw new ForbiddenException('No tienes permisos para adjuntar archivos al pago o cobro');
+      const payment = await this.filesService.assertPaymentAttachmentTarget(entityId);
+      if ((req as any)?.companyUserRole !== 'OWNER') {
+        const permissionContext = await this.permissionContextBuilder.build(user.id);
+        const canManagePayment = permissionContext.can('payments.update')
+          || payment.status === 'DRAFT' && permissionContext.can('payments.create');
+        if (!canManagePayment) {
+          throw new ForbiddenException('Necesitas permiso para crear o actualizar pagos y cobros para adjuntar archivos');
+        }
+      }
+    }
     if (entityType === 'intake' && (req as any)?.companyUserRole !== 'OWNER') {
       if (!user?.id) throw new ForbiddenException('No tienes permisos para adjuntar archivos');
       const permissionContext = await this.permissionContextBuilder.build(user.id);
@@ -106,7 +118,7 @@ export class FilesController {
     @CurrentUser() user: AuthUser,
     @Req() req: Request,
   ) {
-    await this.assertPermission(user, req, await this.filesService.isTaskAttachmentFile(fileUuid) ? 'tasks.read' : 'media.read');
+    await this.assertFileReadPermission(user, req, fileUuid);
     const stored = await this.filesService.getStoredFile(fileUuid, 'original');
     if (!stored?.filePath || !fs.existsSync(stored.filePath)) {
       return res.status(404).json({ message: 'Archivo no encontrado' });
@@ -122,7 +134,7 @@ export class FilesController {
 
   @Get('files/:fileUuid/view')
   async view(@Param('fileUuid') fileUuid: string, @Res() res: Response, @CurrentUser() user: AuthUser, @Req() req: Request) {
-    await this.assertPermission(user, req, await this.filesService.isTaskAttachmentFile(fileUuid) ? 'tasks.read' : 'media.read');
+    await this.assertFileReadPermission(user, req, fileUuid);
     const stored = await this.filesService.getStoredFile(fileUuid, 'original');
     if (!stored?.filePath || !fs.existsSync(stored.filePath)) return res.status(404).json({ message: 'Archivo no encontrado' });
     res.set({
@@ -142,7 +154,7 @@ export class FilesController {
     @CurrentUser() user: AuthUser,
     @Req() req: Request,
   ) {
-    await this.assertPermission(user, req, await this.filesService.isTaskAttachmentFile(fileUuid) ? 'tasks.read' : 'media.read');
+    await this.assertFileReadPermission(user, req, fileUuid);
     const stored = await this.filesService.getStoredFile(fileUuid, 'medium');
     if (!stored?.filePath || !fs.existsSync(stored.filePath)) {
       return res.status(404).json({ message: 'Archivo no encontrado' });
@@ -163,7 +175,7 @@ export class FilesController {
     @CurrentUser() user: AuthUser,
     @Req() req: Request,
   ) {
-    await this.assertPermission(user, req, await this.filesService.isTaskAttachmentFile(fileUuid) ? 'tasks.read' : 'media.read');
+    await this.assertFileReadPermission(user, req, fileUuid);
     const stored = await this.filesService.getStoredFile(fileUuid, 'thumb');
     if (!stored?.filePath || !fs.existsSync(stored.filePath)) {
       return res.status(404).json({ message: 'Archivo no encontrado' });
@@ -185,9 +197,15 @@ export class FilesController {
     @CurrentUser() user?: AuthUser,
     @Req() req?: Request,
   ) {
-    await this.assertPermission(user, req, entityType === 'task' ? 'tasks.read' : 'media.read');
+    if (entityType === 'payment') await this.assertAnyPermission(user, req, ['payments.read', 'payments.update', 'media.read']);
+    else await this.assertPermission(user, req, entityType === 'task' ? 'tasks.read' : 'media.read');
     if (entityType === 'task') await this.filesService.assertTaskAttachmentTarget(entityId);
-    return this.filesService.findByEntity(entityType, entityId);
+    if (entityType === 'payment') await this.filesService.assertPaymentAttachmentTarget(entityId);
+    const files = await this.filesService.findByEntity(entityType, entityId);
+    if (entityType !== 'payment') return files;
+    const isOwner = (req as any)?.companyUserRole === 'OWNER';
+    const canUpdatePayments = isOwner || Boolean(user?.id && (await this.permissionContextBuilder.build(user.id)).can('payments.update'));
+    return files.map(file => ({ ...file, can_delete: canUpdatePayments || Boolean(user?.id && file.created_by === user.id) }));
   }
 
   private async assertPermission(user: AuthUser | undefined, req: Request | undefined, permission: string) {
@@ -195,6 +213,21 @@ export class FilesController {
     if ((req as any)?.companyUserRole !== 'OWNER') {
       const permissionContext = await this.permissionContextBuilder.build(user.id);
       if (!permissionContext.can(permission)) throw new ForbiddenException('No tienes permisos para acceder a este archivo');
+    }
+  }
+
+  private async assertFileReadPermission(user: AuthUser | undefined, req: Request | undefined, fileId: string) {
+    if (await this.filesService.isTaskAttachmentFile(fileId)) return this.assertPermission(user, req, 'tasks.read');
+    if (await this.filesService.isPaymentAttachmentFile(fileId)) return this.assertAnyPermission(user, req, ['payments.read', 'payments.update', 'media.read']);
+    return this.assertPermission(user, req, 'media.read');
+  }
+
+  private async assertAnyPermission(user: AuthUser | undefined, req: Request | undefined, permissions: string[]) {
+    if (!user?.id) throw new ForbiddenException('No tienes permisos para acceder a este archivo');
+    if ((req as any)?.companyUserRole === 'OWNER') return;
+    const permissionContext = await this.permissionContextBuilder.build(user.id);
+    if (!permissions.some(permission => permissionContext.can(permission))) {
+      throw new ForbiddenException('No tienes permisos para acceder a este archivo');
     }
   }
 
@@ -243,6 +276,11 @@ export class FilesController {
     }
     if (photo?.entity_type === 'intake') {
       await this.assertPermission(user, req, 'intake.upload');
+    }
+    if (photo?.entity_type === 'payment') {
+      const uploadedBy = photo.created_by || photo.files?.uploaded_by;
+      const isUploader = Boolean(user?.id && uploadedBy === user.id);
+      if (!isUploader) await this.assertPermission(user, req, 'payments.update');
     }
     if (photo?.entity_type === 'document') {
       await this.assertPermission(user, req, 'media.upload');

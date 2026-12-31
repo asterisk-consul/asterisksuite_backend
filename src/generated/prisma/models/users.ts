@@ -260,6 +260,7 @@ export type usersWhereInput = {
   externalTaskShares?: Prisma.Task_external_share_usersListRelationFilter
   tablePreferences?: Prisma.User_table_preferencesListRelationFilter
   interfaceGuide?: Prisma.XOR<Prisma.User_interface_guidesNullableScalarRelationFilter, Prisma.user_interface_guidesWhereInput> | null
+  greetingDismissals?: Prisma.User_greeting_dismissalsListRelationFilter
   mcpGrants?: Prisma.Mcp_oauth_grantsListRelationFilter
   platformAdminAssignment?: Prisma.XOR<Prisma.Platform_admin_assignmentsNullableScalarRelationFilter, Prisma.platform_admin_assignmentsWhereInput> | null
   platformAdminGrants?: Prisma.Platform_admin_assignmentsListRelationFilter
@@ -287,6 +288,7 @@ export type usersOrderByWithRelationInput = {
   externalTaskShares?: Prisma.task_external_share_usersOrderByRelationAggregateInput
   tablePreferences?: Prisma.user_table_preferencesOrderByRelationAggregateInput
   interfaceGuide?: Prisma.user_interface_guidesOrderByWithRelationInput
+  greetingDismissals?: Prisma.user_greeting_dismissalsOrderByRelationAggregateInput
   mcpGrants?: Prisma.mcp_oauth_grantsOrderByRelationAggregateInput
   platformAdminAssignment?: Prisma.platform_admin_assignmentsOrderByWithRelationInput
   platformAdminGrants?: Prisma.platform_admin_assignmentsOrderByRelationAggregateInput
@@ -317,6 +319,7 @@ export type usersWhereUniqueInput = Prisma.AtLeast<{
   externalTaskShares?: Prisma.Task_external_share_usersListRelationFilter
   tablePreferences?: Prisma.User_table_preferencesListRelationFilter
   interfaceGuide?: Prisma.XOR<Prisma.User_interface_guidesNullableScalarRelationFilter, Prisma.user_interface_guidesWhereInput> | null
+  greetingDismissals?: Prisma.User_greeting_dismissalsListRelationFilter
   mcpGrants?: Prisma.Mcp_oauth_grantsListRelationFilter
   platformAdminAssignment?: Prisma.XOR<Prisma.Platform_admin_assignmentsNullableScalarRelationFilter, Prisma.platform_admin_assignmentsWhereInput> | null
   platformAdminGrants?: Prisma.Platform_admin_assignmentsListRelationFilter
@@ -384,6 +387,7 @@ export type usersCreateInput = {
   externalTaskShares?: Prisma.task_external_share_usersCreateNestedManyWithoutUserInput
   tablePreferences?: Prisma.user_table_preferencesCreateNestedManyWithoutUserInput
   interfaceGuide?: Prisma.user_interface_guidesCreateNestedOneWithoutUserInput
+  greetingDismissals?: Prisma.user_greeting_dismissalsCreateNestedManyWithoutUserInput
   mcpGrants?: Prisma.mcp_oauth_grantsCreateNestedManyWithoutUserInput
   platformAdminAssignment?: Prisma.platform_admin_assignmentsCreateNestedOneWithoutUserInput
   platformAdminGrants?: Prisma.platform_admin_assignmentsCreateNestedManyWithoutGrantorInput
@@ -411,6 +415,7 @@ export type usersUncheckedCreateInput = {
   externalTaskShares?: Prisma.task_external_share_usersUncheckedCreateNestedManyWithoutUserInput
   tablePreferences?: Prisma.user_table_preferencesUncheckedCreateNestedManyWithoutUserInput
   interfaceGuide?: Prisma.user_interface_guidesUncheckedCreateNestedOneWithoutUserInput
+  greetingDismissals?: Prisma.user_greeting_dismissalsUncheckedCreateNestedManyWithoutUserInput
   mcpGrants?: Prisma.mcp_oauth_grantsUncheckedCreateNestedManyWithoutUserInput
   platformAdminAssignment?: Prisma.platform_admin_assignmentsUncheckedCreateNestedOneWithoutUserInput
   platformAdminGrants?: Prisma.platform_admin_assignmentsUncheckedCreateNestedManyWithoutGrantorInput
@@ -438,6 +443,7 @@ export type usersUpdateInput = {
   externalTaskShares?: Prisma.task_external_share_usersUpdateManyWithoutUserNestedInput
   tablePreferences?: Prisma.user_table_preferencesUpdateManyWithoutUserNestedInput
   interfaceGuide?: Prisma.user_interface_guidesUpdateOneWithoutUserNestedInput
+  greetingDismissals?: Prisma.user_greeting_dismissalsUpdateManyWithoutUserNestedInput
   mcpGrants?: Prisma.mcp_oauth_grantsUpdateManyWithoutUserNestedInput
   platformAdminAssignment?: Prisma.platform_admin_assignmentsUpdateOneWithoutUserNestedInput
   platformAdminGrants?: Prisma.platform_admin_assignmentsUpdateManyWithoutGrantorNestedInput
@@ -465,6 +471,7 @@ export type usersUncheckedUpdateInput = {
   externalTaskShares?: Prisma.task_external_share_usersUncheckedUpdateManyWithoutUserNestedInput
   tablePreferences?: Prisma.user_table_preferencesUncheckedUpdateManyWithoutUserNestedInput
   interfaceGuide?: Prisma.user_interface_guidesUncheckedUpdateOneWithoutUserNestedInput
+  greetingDismissals?: Prisma.user_greeting_dismissalsUncheckedUpdateManyWithoutUserNestedInput
   mcpGrants?: Prisma.mcp_oauth_grantsUncheckedUpdateManyWithoutUserNestedInput
   platformAdminAssignment?: Prisma.platform_admin_assignmentsUncheckedUpdateOneWithoutUserNestedInput
   platformAdminGrants?: Prisma.platform_admin_assignmentsUncheckedUpdateManyWithoutGrantorNestedInput
@@ -615,6 +622,20 @@ export type NullableEnumPlatformRoleFieldUpdateOperationsInput = {
   set?: $Enums.PlatformRole | null
 }
 
+export type usersCreateNestedOneWithoutGreetingDismissalsInput = {
+  create?: Prisma.XOR<Prisma.usersCreateWithoutGreetingDismissalsInput, Prisma.usersUncheckedCreateWithoutGreetingDismissalsInput>
+  connectOrCreate?: Prisma.usersCreateOrConnectWithoutGreetingDismissalsInput
+  connect?: Prisma.usersWhereUniqueInput
+}
+
+export type usersUpdateOneRequiredWithoutGreetingDismissalsNestedInput = {
+  create?: Prisma.XOR<Prisma.usersCreateWithoutGreetingDismissalsInput, Prisma.usersUncheckedCreateWithoutGreetingDismissalsInput>
+  connectOrCreate?: Prisma.usersCreateOrConnectWithoutGreetingDismissalsInput
+  upsert?: Prisma.usersUpsertWithoutGreetingDismissalsInput
+  connect?: Prisma.usersWhereUniqueInput
+  update?: Prisma.XOR<Prisma.XOR<Prisma.usersUpdateToOneWithWhereWithoutGreetingDismissalsInput, Prisma.usersUpdateWithoutGreetingDismissalsInput>, Prisma.usersUncheckedUpdateWithoutGreetingDismissalsInput>
+}
+
 export type usersCreateNestedOneWithoutProfile_avatarInput = {
   create?: Prisma.XOR<Prisma.usersCreateWithoutProfile_avatarInput, Prisma.usersUncheckedCreateWithoutProfile_avatarInput>
   connectOrCreate?: Prisma.usersCreateOrConnectWithoutProfile_avatarInput
@@ -751,6 +772,7 @@ export type usersCreateWithoutExternalTaskSharesInput = {
   companyUsers?: Prisma.company_usersCreateNestedManyWithoutUserInput
   tablePreferences?: Prisma.user_table_preferencesCreateNestedManyWithoutUserInput
   interfaceGuide?: Prisma.user_interface_guidesCreateNestedOneWithoutUserInput
+  greetingDismissals?: Prisma.user_greeting_dismissalsCreateNestedManyWithoutUserInput
   mcpGrants?: Prisma.mcp_oauth_grantsCreateNestedManyWithoutUserInput
   platformAdminAssignment?: Prisma.platform_admin_assignmentsCreateNestedOneWithoutUserInput
   platformAdminGrants?: Prisma.platform_admin_assignmentsCreateNestedManyWithoutGrantorInput
@@ -777,6 +799,7 @@ export type usersUncheckedCreateWithoutExternalTaskSharesInput = {
   companyUsers?: Prisma.company_usersUncheckedCreateNestedManyWithoutUserInput
   tablePreferences?: Prisma.user_table_preferencesUncheckedCreateNestedManyWithoutUserInput
   interfaceGuide?: Prisma.user_interface_guidesUncheckedCreateNestedOneWithoutUserInput
+  greetingDismissals?: Prisma.user_greeting_dismissalsUncheckedCreateNestedManyWithoutUserInput
   mcpGrants?: Prisma.mcp_oauth_grantsUncheckedCreateNestedManyWithoutUserInput
   platformAdminAssignment?: Prisma.platform_admin_assignmentsUncheckedCreateNestedOneWithoutUserInput
   platformAdminGrants?: Prisma.platform_admin_assignmentsUncheckedCreateNestedManyWithoutGrantorInput
@@ -819,6 +842,7 @@ export type usersUpdateWithoutExternalTaskSharesInput = {
   companyUsers?: Prisma.company_usersUpdateManyWithoutUserNestedInput
   tablePreferences?: Prisma.user_table_preferencesUpdateManyWithoutUserNestedInput
   interfaceGuide?: Prisma.user_interface_guidesUpdateOneWithoutUserNestedInput
+  greetingDismissals?: Prisma.user_greeting_dismissalsUpdateManyWithoutUserNestedInput
   mcpGrants?: Prisma.mcp_oauth_grantsUpdateManyWithoutUserNestedInput
   platformAdminAssignment?: Prisma.platform_admin_assignmentsUpdateOneWithoutUserNestedInput
   platformAdminGrants?: Prisma.platform_admin_assignmentsUpdateManyWithoutGrantorNestedInput
@@ -845,6 +869,7 @@ export type usersUncheckedUpdateWithoutExternalTaskSharesInput = {
   companyUsers?: Prisma.company_usersUncheckedUpdateManyWithoutUserNestedInput
   tablePreferences?: Prisma.user_table_preferencesUncheckedUpdateManyWithoutUserNestedInput
   interfaceGuide?: Prisma.user_interface_guidesUncheckedUpdateOneWithoutUserNestedInput
+  greetingDismissals?: Prisma.user_greeting_dismissalsUncheckedUpdateManyWithoutUserNestedInput
   mcpGrants?: Prisma.mcp_oauth_grantsUncheckedUpdateManyWithoutUserNestedInput
   platformAdminAssignment?: Prisma.platform_admin_assignmentsUncheckedUpdateOneWithoutUserNestedInput
   platformAdminGrants?: Prisma.platform_admin_assignmentsUncheckedUpdateManyWithoutGrantorNestedInput
@@ -871,6 +896,7 @@ export type usersCreateWithoutRefreshTokensInput = {
   externalTaskShares?: Prisma.task_external_share_usersCreateNestedManyWithoutUserInput
   tablePreferences?: Prisma.user_table_preferencesCreateNestedManyWithoutUserInput
   interfaceGuide?: Prisma.user_interface_guidesCreateNestedOneWithoutUserInput
+  greetingDismissals?: Prisma.user_greeting_dismissalsCreateNestedManyWithoutUserInput
   mcpGrants?: Prisma.mcp_oauth_grantsCreateNestedManyWithoutUserInput
   platformAdminAssignment?: Prisma.platform_admin_assignmentsCreateNestedOneWithoutUserInput
   platformAdminGrants?: Prisma.platform_admin_assignmentsCreateNestedManyWithoutGrantorInput
@@ -897,6 +923,7 @@ export type usersUncheckedCreateWithoutRefreshTokensInput = {
   externalTaskShares?: Prisma.task_external_share_usersUncheckedCreateNestedManyWithoutUserInput
   tablePreferences?: Prisma.user_table_preferencesUncheckedCreateNestedManyWithoutUserInput
   interfaceGuide?: Prisma.user_interface_guidesUncheckedCreateNestedOneWithoutUserInput
+  greetingDismissals?: Prisma.user_greeting_dismissalsUncheckedCreateNestedManyWithoutUserInput
   mcpGrants?: Prisma.mcp_oauth_grantsUncheckedCreateNestedManyWithoutUserInput
   platformAdminAssignment?: Prisma.platform_admin_assignmentsUncheckedCreateNestedOneWithoutUserInput
   platformAdminGrants?: Prisma.platform_admin_assignmentsUncheckedCreateNestedManyWithoutGrantorInput
@@ -939,6 +966,7 @@ export type usersUpdateWithoutRefreshTokensInput = {
   externalTaskShares?: Prisma.task_external_share_usersUpdateManyWithoutUserNestedInput
   tablePreferences?: Prisma.user_table_preferencesUpdateManyWithoutUserNestedInput
   interfaceGuide?: Prisma.user_interface_guidesUpdateOneWithoutUserNestedInput
+  greetingDismissals?: Prisma.user_greeting_dismissalsUpdateManyWithoutUserNestedInput
   mcpGrants?: Prisma.mcp_oauth_grantsUpdateManyWithoutUserNestedInput
   platformAdminAssignment?: Prisma.platform_admin_assignmentsUpdateOneWithoutUserNestedInput
   platformAdminGrants?: Prisma.platform_admin_assignmentsUpdateManyWithoutGrantorNestedInput
@@ -960,6 +988,131 @@ export type usersUncheckedUpdateWithoutRefreshTokensInput = {
   created_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   updated_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   deleted_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  profile_avatar?: Prisma.user_profile_avatarsUncheckedUpdateOneWithoutUserNestedInput
+  companyUsers?: Prisma.company_usersUncheckedUpdateManyWithoutUserNestedInput
+  externalTaskShares?: Prisma.task_external_share_usersUncheckedUpdateManyWithoutUserNestedInput
+  tablePreferences?: Prisma.user_table_preferencesUncheckedUpdateManyWithoutUserNestedInput
+  interfaceGuide?: Prisma.user_interface_guidesUncheckedUpdateOneWithoutUserNestedInput
+  greetingDismissals?: Prisma.user_greeting_dismissalsUncheckedUpdateManyWithoutUserNestedInput
+  mcpGrants?: Prisma.mcp_oauth_grantsUncheckedUpdateManyWithoutUserNestedInput
+  platformAdminAssignment?: Prisma.platform_admin_assignmentsUncheckedUpdateOneWithoutUserNestedInput
+  platformAdminGrants?: Prisma.platform_admin_assignmentsUncheckedUpdateManyWithoutGrantorNestedInput
+  platformAdminUpdates?: Prisma.platform_admin_assignmentsUncheckedUpdateManyWithoutUpdaterNestedInput
+}
+
+export type usersCreateWithoutGreetingDismissalsInput = {
+  id?: string
+  name: string
+  email: string
+  password_hash?: string | null
+  role?: $Enums.PlatformRole | null
+  active?: boolean | null
+  employee_id?: string | null
+  partner_id?: string | null
+  created_at?: Date | string
+  updated_at?: Date | string
+  deleted_at?: Date | string | null
+  created_by?: string | null
+  updated_by?: string | null
+  deleted_by?: string | null
+  refreshTokens?: Prisma.refresh_tokensCreateNestedManyWithoutUsersInput
+  profile_avatar?: Prisma.user_profile_avatarsCreateNestedOneWithoutUserInput
+  companyUsers?: Prisma.company_usersCreateNestedManyWithoutUserInput
+  externalTaskShares?: Prisma.task_external_share_usersCreateNestedManyWithoutUserInput
+  tablePreferences?: Prisma.user_table_preferencesCreateNestedManyWithoutUserInput
+  interfaceGuide?: Prisma.user_interface_guidesCreateNestedOneWithoutUserInput
+  mcpGrants?: Prisma.mcp_oauth_grantsCreateNestedManyWithoutUserInput
+  platformAdminAssignment?: Prisma.platform_admin_assignmentsCreateNestedOneWithoutUserInput
+  platformAdminGrants?: Prisma.platform_admin_assignmentsCreateNestedManyWithoutGrantorInput
+  platformAdminUpdates?: Prisma.platform_admin_assignmentsCreateNestedManyWithoutUpdaterInput
+}
+
+export type usersUncheckedCreateWithoutGreetingDismissalsInput = {
+  id?: string
+  name: string
+  email: string
+  password_hash?: string | null
+  role?: $Enums.PlatformRole | null
+  active?: boolean | null
+  employee_id?: string | null
+  partner_id?: string | null
+  created_at?: Date | string
+  updated_at?: Date | string
+  deleted_at?: Date | string | null
+  created_by?: string | null
+  updated_by?: string | null
+  deleted_by?: string | null
+  refreshTokens?: Prisma.refresh_tokensUncheckedCreateNestedManyWithoutUsersInput
+  profile_avatar?: Prisma.user_profile_avatarsUncheckedCreateNestedOneWithoutUserInput
+  companyUsers?: Prisma.company_usersUncheckedCreateNestedManyWithoutUserInput
+  externalTaskShares?: Prisma.task_external_share_usersUncheckedCreateNestedManyWithoutUserInput
+  tablePreferences?: Prisma.user_table_preferencesUncheckedCreateNestedManyWithoutUserInput
+  interfaceGuide?: Prisma.user_interface_guidesUncheckedCreateNestedOneWithoutUserInput
+  mcpGrants?: Prisma.mcp_oauth_grantsUncheckedCreateNestedManyWithoutUserInput
+  platformAdminAssignment?: Prisma.platform_admin_assignmentsUncheckedCreateNestedOneWithoutUserInput
+  platformAdminGrants?: Prisma.platform_admin_assignmentsUncheckedCreateNestedManyWithoutGrantorInput
+  platformAdminUpdates?: Prisma.platform_admin_assignmentsUncheckedCreateNestedManyWithoutUpdaterInput
+}
+
+export type usersCreateOrConnectWithoutGreetingDismissalsInput = {
+  where: Prisma.usersWhereUniqueInput
+  create: Prisma.XOR<Prisma.usersCreateWithoutGreetingDismissalsInput, Prisma.usersUncheckedCreateWithoutGreetingDismissalsInput>
+}
+
+export type usersUpsertWithoutGreetingDismissalsInput = {
+  update: Prisma.XOR<Prisma.usersUpdateWithoutGreetingDismissalsInput, Prisma.usersUncheckedUpdateWithoutGreetingDismissalsInput>
+  create: Prisma.XOR<Prisma.usersCreateWithoutGreetingDismissalsInput, Prisma.usersUncheckedCreateWithoutGreetingDismissalsInput>
+  where?: Prisma.usersWhereInput
+}
+
+export type usersUpdateToOneWithWhereWithoutGreetingDismissalsInput = {
+  where?: Prisma.usersWhereInput
+  data: Prisma.XOR<Prisma.usersUpdateWithoutGreetingDismissalsInput, Prisma.usersUncheckedUpdateWithoutGreetingDismissalsInput>
+}
+
+export type usersUpdateWithoutGreetingDismissalsInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  name?: Prisma.StringFieldUpdateOperationsInput | string
+  email?: Prisma.StringFieldUpdateOperationsInput | string
+  password_hash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  role?: Prisma.NullableEnumPlatformRoleFieldUpdateOperationsInput | $Enums.PlatformRole | null
+  active?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
+  employee_id?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  partner_id?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  created_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updated_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  deleted_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  created_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  updated_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  deleted_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  refreshTokens?: Prisma.refresh_tokensUpdateManyWithoutUsersNestedInput
+  profile_avatar?: Prisma.user_profile_avatarsUpdateOneWithoutUserNestedInput
+  companyUsers?: Prisma.company_usersUpdateManyWithoutUserNestedInput
+  externalTaskShares?: Prisma.task_external_share_usersUpdateManyWithoutUserNestedInput
+  tablePreferences?: Prisma.user_table_preferencesUpdateManyWithoutUserNestedInput
+  interfaceGuide?: Prisma.user_interface_guidesUpdateOneWithoutUserNestedInput
+  mcpGrants?: Prisma.mcp_oauth_grantsUpdateManyWithoutUserNestedInput
+  platformAdminAssignment?: Prisma.platform_admin_assignmentsUpdateOneWithoutUserNestedInput
+  platformAdminGrants?: Prisma.platform_admin_assignmentsUpdateManyWithoutGrantorNestedInput
+  platformAdminUpdates?: Prisma.platform_admin_assignmentsUpdateManyWithoutUpdaterNestedInput
+}
+
+export type usersUncheckedUpdateWithoutGreetingDismissalsInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  name?: Prisma.StringFieldUpdateOperationsInput | string
+  email?: Prisma.StringFieldUpdateOperationsInput | string
+  password_hash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  role?: Prisma.NullableEnumPlatformRoleFieldUpdateOperationsInput | $Enums.PlatformRole | null
+  active?: Prisma.NullableBoolFieldUpdateOperationsInput | boolean | null
+  employee_id?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  partner_id?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  created_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updated_at?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  deleted_at?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  created_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  updated_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  deleted_by?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  refreshTokens?: Prisma.refresh_tokensUncheckedUpdateManyWithoutUsersNestedInput
   profile_avatar?: Prisma.user_profile_avatarsUncheckedUpdateOneWithoutUserNestedInput
   companyUsers?: Prisma.company_usersUncheckedUpdateManyWithoutUserNestedInput
   externalTaskShares?: Prisma.task_external_share_usersUncheckedUpdateManyWithoutUserNestedInput
@@ -991,6 +1144,7 @@ export type usersCreateWithoutProfile_avatarInput = {
   externalTaskShares?: Prisma.task_external_share_usersCreateNestedManyWithoutUserInput
   tablePreferences?: Prisma.user_table_preferencesCreateNestedManyWithoutUserInput
   interfaceGuide?: Prisma.user_interface_guidesCreateNestedOneWithoutUserInput
+  greetingDismissals?: Prisma.user_greeting_dismissalsCreateNestedManyWithoutUserInput
   mcpGrants?: Prisma.mcp_oauth_grantsCreateNestedManyWithoutUserInput
   platformAdminAssignment?: Prisma.platform_admin_assignmentsCreateNestedOneWithoutUserInput
   platformAdminGrants?: Prisma.platform_admin_assignmentsCreateNestedManyWithoutGrantorInput
@@ -1017,6 +1171,7 @@ export type usersUncheckedCreateWithoutProfile_avatarInput = {
   externalTaskShares?: Prisma.task_external_share_usersUncheckedCreateNestedManyWithoutUserInput
   tablePreferences?: Prisma.user_table_preferencesUncheckedCreateNestedManyWithoutUserInput
   interfaceGuide?: Prisma.user_interface_guidesUncheckedCreateNestedOneWithoutUserInput
+  greetingDismissals?: Prisma.user_greeting_dismissalsUncheckedCreateNestedManyWithoutUserInput
   mcpGrants?: Prisma.mcp_oauth_grantsUncheckedCreateNestedManyWithoutUserInput
   platformAdminAssignment?: Prisma.platform_admin_assignmentsUncheckedCreateNestedOneWithoutUserInput
   platformAdminGrants?: Prisma.platform_admin_assignmentsUncheckedCreateNestedManyWithoutGrantorInput
@@ -1059,6 +1214,7 @@ export type usersUpdateWithoutProfile_avatarInput = {
   externalTaskShares?: Prisma.task_external_share_usersUpdateManyWithoutUserNestedInput
   tablePreferences?: Prisma.user_table_preferencesUpdateManyWithoutUserNestedInput
   interfaceGuide?: Prisma.user_interface_guidesUpdateOneWithoutUserNestedInput
+  greetingDismissals?: Prisma.user_greeting_dismissalsUpdateManyWithoutUserNestedInput
   mcpGrants?: Prisma.mcp_oauth_grantsUpdateManyWithoutUserNestedInput
   platformAdminAssignment?: Prisma.platform_admin_assignmentsUpdateOneWithoutUserNestedInput
   platformAdminGrants?: Prisma.platform_admin_assignmentsUpdateManyWithoutGrantorNestedInput
@@ -1085,6 +1241,7 @@ export type usersUncheckedUpdateWithoutProfile_avatarInput = {
   externalTaskShares?: Prisma.task_external_share_usersUncheckedUpdateManyWithoutUserNestedInput
   tablePreferences?: Prisma.user_table_preferencesUncheckedUpdateManyWithoutUserNestedInput
   interfaceGuide?: Prisma.user_interface_guidesUncheckedUpdateOneWithoutUserNestedInput
+  greetingDismissals?: Prisma.user_greeting_dismissalsUncheckedUpdateManyWithoutUserNestedInput
   mcpGrants?: Prisma.mcp_oauth_grantsUncheckedUpdateManyWithoutUserNestedInput
   platformAdminAssignment?: Prisma.platform_admin_assignmentsUncheckedUpdateOneWithoutUserNestedInput
   platformAdminGrants?: Prisma.platform_admin_assignmentsUncheckedUpdateManyWithoutGrantorNestedInput
@@ -1111,6 +1268,7 @@ export type usersCreateWithoutCompanyUsersInput = {
   externalTaskShares?: Prisma.task_external_share_usersCreateNestedManyWithoutUserInput
   tablePreferences?: Prisma.user_table_preferencesCreateNestedManyWithoutUserInput
   interfaceGuide?: Prisma.user_interface_guidesCreateNestedOneWithoutUserInput
+  greetingDismissals?: Prisma.user_greeting_dismissalsCreateNestedManyWithoutUserInput
   mcpGrants?: Prisma.mcp_oauth_grantsCreateNestedManyWithoutUserInput
   platformAdminAssignment?: Prisma.platform_admin_assignmentsCreateNestedOneWithoutUserInput
   platformAdminGrants?: Prisma.platform_admin_assignmentsCreateNestedManyWithoutGrantorInput
@@ -1137,6 +1295,7 @@ export type usersUncheckedCreateWithoutCompanyUsersInput = {
   externalTaskShares?: Prisma.task_external_share_usersUncheckedCreateNestedManyWithoutUserInput
   tablePreferences?: Prisma.user_table_preferencesUncheckedCreateNestedManyWithoutUserInput
   interfaceGuide?: Prisma.user_interface_guidesUncheckedCreateNestedOneWithoutUserInput
+  greetingDismissals?: Prisma.user_greeting_dismissalsUncheckedCreateNestedManyWithoutUserInput
   mcpGrants?: Prisma.mcp_oauth_grantsUncheckedCreateNestedManyWithoutUserInput
   platformAdminAssignment?: Prisma.platform_admin_assignmentsUncheckedCreateNestedOneWithoutUserInput
   platformAdminGrants?: Prisma.platform_admin_assignmentsUncheckedCreateNestedManyWithoutGrantorInput
@@ -1179,6 +1338,7 @@ export type usersUpdateWithoutCompanyUsersInput = {
   externalTaskShares?: Prisma.task_external_share_usersUpdateManyWithoutUserNestedInput
   tablePreferences?: Prisma.user_table_preferencesUpdateManyWithoutUserNestedInput
   interfaceGuide?: Prisma.user_interface_guidesUpdateOneWithoutUserNestedInput
+  greetingDismissals?: Prisma.user_greeting_dismissalsUpdateManyWithoutUserNestedInput
   mcpGrants?: Prisma.mcp_oauth_grantsUpdateManyWithoutUserNestedInput
   platformAdminAssignment?: Prisma.platform_admin_assignmentsUpdateOneWithoutUserNestedInput
   platformAdminGrants?: Prisma.platform_admin_assignmentsUpdateManyWithoutGrantorNestedInput
@@ -1205,6 +1365,7 @@ export type usersUncheckedUpdateWithoutCompanyUsersInput = {
   externalTaskShares?: Prisma.task_external_share_usersUncheckedUpdateManyWithoutUserNestedInput
   tablePreferences?: Prisma.user_table_preferencesUncheckedUpdateManyWithoutUserNestedInput
   interfaceGuide?: Prisma.user_interface_guidesUncheckedUpdateOneWithoutUserNestedInput
+  greetingDismissals?: Prisma.user_greeting_dismissalsUncheckedUpdateManyWithoutUserNestedInput
   mcpGrants?: Prisma.mcp_oauth_grantsUncheckedUpdateManyWithoutUserNestedInput
   platformAdminAssignment?: Prisma.platform_admin_assignmentsUncheckedUpdateOneWithoutUserNestedInput
   platformAdminGrants?: Prisma.platform_admin_assignmentsUncheckedUpdateManyWithoutGrantorNestedInput
@@ -1232,6 +1393,7 @@ export type usersCreateWithoutPlatformAdminAssignmentInput = {
   externalTaskShares?: Prisma.task_external_share_usersCreateNestedManyWithoutUserInput
   tablePreferences?: Prisma.user_table_preferencesCreateNestedManyWithoutUserInput
   interfaceGuide?: Prisma.user_interface_guidesCreateNestedOneWithoutUserInput
+  greetingDismissals?: Prisma.user_greeting_dismissalsCreateNestedManyWithoutUserInput
   mcpGrants?: Prisma.mcp_oauth_grantsCreateNestedManyWithoutUserInput
   platformAdminGrants?: Prisma.platform_admin_assignmentsCreateNestedManyWithoutGrantorInput
   platformAdminUpdates?: Prisma.platform_admin_assignmentsCreateNestedManyWithoutUpdaterInput
@@ -1258,6 +1420,7 @@ export type usersUncheckedCreateWithoutPlatformAdminAssignmentInput = {
   externalTaskShares?: Prisma.task_external_share_usersUncheckedCreateNestedManyWithoutUserInput
   tablePreferences?: Prisma.user_table_preferencesUncheckedCreateNestedManyWithoutUserInput
   interfaceGuide?: Prisma.user_interface_guidesUncheckedCreateNestedOneWithoutUserInput
+  greetingDismissals?: Prisma.user_greeting_dismissalsUncheckedCreateNestedManyWithoutUserInput
   mcpGrants?: Prisma.mcp_oauth_grantsUncheckedCreateNestedManyWithoutUserInput
   platformAdminGrants?: Prisma.platform_admin_assignmentsUncheckedCreateNestedManyWithoutGrantorInput
   platformAdminUpdates?: Prisma.platform_admin_assignmentsUncheckedCreateNestedManyWithoutUpdaterInput
@@ -1289,6 +1452,7 @@ export type usersCreateWithoutPlatformAdminGrantsInput = {
   externalTaskShares?: Prisma.task_external_share_usersCreateNestedManyWithoutUserInput
   tablePreferences?: Prisma.user_table_preferencesCreateNestedManyWithoutUserInput
   interfaceGuide?: Prisma.user_interface_guidesCreateNestedOneWithoutUserInput
+  greetingDismissals?: Prisma.user_greeting_dismissalsCreateNestedManyWithoutUserInput
   mcpGrants?: Prisma.mcp_oauth_grantsCreateNestedManyWithoutUserInput
   platformAdminAssignment?: Prisma.platform_admin_assignmentsCreateNestedOneWithoutUserInput
   platformAdminUpdates?: Prisma.platform_admin_assignmentsCreateNestedManyWithoutUpdaterInput
@@ -1315,6 +1479,7 @@ export type usersUncheckedCreateWithoutPlatformAdminGrantsInput = {
   externalTaskShares?: Prisma.task_external_share_usersUncheckedCreateNestedManyWithoutUserInput
   tablePreferences?: Prisma.user_table_preferencesUncheckedCreateNestedManyWithoutUserInput
   interfaceGuide?: Prisma.user_interface_guidesUncheckedCreateNestedOneWithoutUserInput
+  greetingDismissals?: Prisma.user_greeting_dismissalsUncheckedCreateNestedManyWithoutUserInput
   mcpGrants?: Prisma.mcp_oauth_grantsUncheckedCreateNestedManyWithoutUserInput
   platformAdminAssignment?: Prisma.platform_admin_assignmentsUncheckedCreateNestedOneWithoutUserInput
   platformAdminUpdates?: Prisma.platform_admin_assignmentsUncheckedCreateNestedManyWithoutUpdaterInput
@@ -1346,6 +1511,7 @@ export type usersCreateWithoutPlatformAdminUpdatesInput = {
   externalTaskShares?: Prisma.task_external_share_usersCreateNestedManyWithoutUserInput
   tablePreferences?: Prisma.user_table_preferencesCreateNestedManyWithoutUserInput
   interfaceGuide?: Prisma.user_interface_guidesCreateNestedOneWithoutUserInput
+  greetingDismissals?: Prisma.user_greeting_dismissalsCreateNestedManyWithoutUserInput
   mcpGrants?: Prisma.mcp_oauth_grantsCreateNestedManyWithoutUserInput
   platformAdminAssignment?: Prisma.platform_admin_assignmentsCreateNestedOneWithoutUserInput
   platformAdminGrants?: Prisma.platform_admin_assignmentsCreateNestedManyWithoutGrantorInput
@@ -1372,6 +1538,7 @@ export type usersUncheckedCreateWithoutPlatformAdminUpdatesInput = {
   externalTaskShares?: Prisma.task_external_share_usersUncheckedCreateNestedManyWithoutUserInput
   tablePreferences?: Prisma.user_table_preferencesUncheckedCreateNestedManyWithoutUserInput
   interfaceGuide?: Prisma.user_interface_guidesUncheckedCreateNestedOneWithoutUserInput
+  greetingDismissals?: Prisma.user_greeting_dismissalsUncheckedCreateNestedManyWithoutUserInput
   mcpGrants?: Prisma.mcp_oauth_grantsUncheckedCreateNestedManyWithoutUserInput
   platformAdminAssignment?: Prisma.platform_admin_assignmentsUncheckedCreateNestedOneWithoutUserInput
   platformAdminGrants?: Prisma.platform_admin_assignmentsUncheckedCreateNestedManyWithoutGrantorInput
@@ -1414,6 +1581,7 @@ export type usersUpdateWithoutPlatformAdminAssignmentInput = {
   externalTaskShares?: Prisma.task_external_share_usersUpdateManyWithoutUserNestedInput
   tablePreferences?: Prisma.user_table_preferencesUpdateManyWithoutUserNestedInput
   interfaceGuide?: Prisma.user_interface_guidesUpdateOneWithoutUserNestedInput
+  greetingDismissals?: Prisma.user_greeting_dismissalsUpdateManyWithoutUserNestedInput
   mcpGrants?: Prisma.mcp_oauth_grantsUpdateManyWithoutUserNestedInput
   platformAdminGrants?: Prisma.platform_admin_assignmentsUpdateManyWithoutGrantorNestedInput
   platformAdminUpdates?: Prisma.platform_admin_assignmentsUpdateManyWithoutUpdaterNestedInput
@@ -1440,6 +1608,7 @@ export type usersUncheckedUpdateWithoutPlatformAdminAssignmentInput = {
   externalTaskShares?: Prisma.task_external_share_usersUncheckedUpdateManyWithoutUserNestedInput
   tablePreferences?: Prisma.user_table_preferencesUncheckedUpdateManyWithoutUserNestedInput
   interfaceGuide?: Prisma.user_interface_guidesUncheckedUpdateOneWithoutUserNestedInput
+  greetingDismissals?: Prisma.user_greeting_dismissalsUncheckedUpdateManyWithoutUserNestedInput
   mcpGrants?: Prisma.mcp_oauth_grantsUncheckedUpdateManyWithoutUserNestedInput
   platformAdminGrants?: Prisma.platform_admin_assignmentsUncheckedUpdateManyWithoutGrantorNestedInput
   platformAdminUpdates?: Prisma.platform_admin_assignmentsUncheckedUpdateManyWithoutUpdaterNestedInput
@@ -1477,6 +1646,7 @@ export type usersUpdateWithoutPlatformAdminGrantsInput = {
   externalTaskShares?: Prisma.task_external_share_usersUpdateManyWithoutUserNestedInput
   tablePreferences?: Prisma.user_table_preferencesUpdateManyWithoutUserNestedInput
   interfaceGuide?: Prisma.user_interface_guidesUpdateOneWithoutUserNestedInput
+  greetingDismissals?: Prisma.user_greeting_dismissalsUpdateManyWithoutUserNestedInput
   mcpGrants?: Prisma.mcp_oauth_grantsUpdateManyWithoutUserNestedInput
   platformAdminAssignment?: Prisma.platform_admin_assignmentsUpdateOneWithoutUserNestedInput
   platformAdminUpdates?: Prisma.platform_admin_assignmentsUpdateManyWithoutUpdaterNestedInput
@@ -1503,6 +1673,7 @@ export type usersUncheckedUpdateWithoutPlatformAdminGrantsInput = {
   externalTaskShares?: Prisma.task_external_share_usersUncheckedUpdateManyWithoutUserNestedInput
   tablePreferences?: Prisma.user_table_preferencesUncheckedUpdateManyWithoutUserNestedInput
   interfaceGuide?: Prisma.user_interface_guidesUncheckedUpdateOneWithoutUserNestedInput
+  greetingDismissals?: Prisma.user_greeting_dismissalsUncheckedUpdateManyWithoutUserNestedInput
   mcpGrants?: Prisma.mcp_oauth_grantsUncheckedUpdateManyWithoutUserNestedInput
   platformAdminAssignment?: Prisma.platform_admin_assignmentsUncheckedUpdateOneWithoutUserNestedInput
   platformAdminUpdates?: Prisma.platform_admin_assignmentsUncheckedUpdateManyWithoutUpdaterNestedInput
@@ -1540,6 +1711,7 @@ export type usersUpdateWithoutPlatformAdminUpdatesInput = {
   externalTaskShares?: Prisma.task_external_share_usersUpdateManyWithoutUserNestedInput
   tablePreferences?: Prisma.user_table_preferencesUpdateManyWithoutUserNestedInput
   interfaceGuide?: Prisma.user_interface_guidesUpdateOneWithoutUserNestedInput
+  greetingDismissals?: Prisma.user_greeting_dismissalsUpdateManyWithoutUserNestedInput
   mcpGrants?: Prisma.mcp_oauth_grantsUpdateManyWithoutUserNestedInput
   platformAdminAssignment?: Prisma.platform_admin_assignmentsUpdateOneWithoutUserNestedInput
   platformAdminGrants?: Prisma.platform_admin_assignmentsUpdateManyWithoutGrantorNestedInput
@@ -1566,6 +1738,7 @@ export type usersUncheckedUpdateWithoutPlatformAdminUpdatesInput = {
   externalTaskShares?: Prisma.task_external_share_usersUncheckedUpdateManyWithoutUserNestedInput
   tablePreferences?: Prisma.user_table_preferencesUncheckedUpdateManyWithoutUserNestedInput
   interfaceGuide?: Prisma.user_interface_guidesUncheckedUpdateOneWithoutUserNestedInput
+  greetingDismissals?: Prisma.user_greeting_dismissalsUncheckedUpdateManyWithoutUserNestedInput
   mcpGrants?: Prisma.mcp_oauth_grantsUncheckedUpdateManyWithoutUserNestedInput
   platformAdminAssignment?: Prisma.platform_admin_assignmentsUncheckedUpdateOneWithoutUserNestedInput
   platformAdminGrants?: Prisma.platform_admin_assignmentsUncheckedUpdateManyWithoutGrantorNestedInput
@@ -1591,6 +1764,7 @@ export type usersCreateWithoutTablePreferencesInput = {
   companyUsers?: Prisma.company_usersCreateNestedManyWithoutUserInput
   externalTaskShares?: Prisma.task_external_share_usersCreateNestedManyWithoutUserInput
   interfaceGuide?: Prisma.user_interface_guidesCreateNestedOneWithoutUserInput
+  greetingDismissals?: Prisma.user_greeting_dismissalsCreateNestedManyWithoutUserInput
   mcpGrants?: Prisma.mcp_oauth_grantsCreateNestedManyWithoutUserInput
   platformAdminAssignment?: Prisma.platform_admin_assignmentsCreateNestedOneWithoutUserInput
   platformAdminGrants?: Prisma.platform_admin_assignmentsCreateNestedManyWithoutGrantorInput
@@ -1617,6 +1791,7 @@ export type usersUncheckedCreateWithoutTablePreferencesInput = {
   companyUsers?: Prisma.company_usersUncheckedCreateNestedManyWithoutUserInput
   externalTaskShares?: Prisma.task_external_share_usersUncheckedCreateNestedManyWithoutUserInput
   interfaceGuide?: Prisma.user_interface_guidesUncheckedCreateNestedOneWithoutUserInput
+  greetingDismissals?: Prisma.user_greeting_dismissalsUncheckedCreateNestedManyWithoutUserInput
   mcpGrants?: Prisma.mcp_oauth_grantsUncheckedCreateNestedManyWithoutUserInput
   platformAdminAssignment?: Prisma.platform_admin_assignmentsUncheckedCreateNestedOneWithoutUserInput
   platformAdminGrants?: Prisma.platform_admin_assignmentsUncheckedCreateNestedManyWithoutGrantorInput
@@ -1659,6 +1834,7 @@ export type usersUpdateWithoutTablePreferencesInput = {
   companyUsers?: Prisma.company_usersUpdateManyWithoutUserNestedInput
   externalTaskShares?: Prisma.task_external_share_usersUpdateManyWithoutUserNestedInput
   interfaceGuide?: Prisma.user_interface_guidesUpdateOneWithoutUserNestedInput
+  greetingDismissals?: Prisma.user_greeting_dismissalsUpdateManyWithoutUserNestedInput
   mcpGrants?: Prisma.mcp_oauth_grantsUpdateManyWithoutUserNestedInput
   platformAdminAssignment?: Prisma.platform_admin_assignmentsUpdateOneWithoutUserNestedInput
   platformAdminGrants?: Prisma.platform_admin_assignmentsUpdateManyWithoutGrantorNestedInput
@@ -1685,6 +1861,7 @@ export type usersUncheckedUpdateWithoutTablePreferencesInput = {
   companyUsers?: Prisma.company_usersUncheckedUpdateManyWithoutUserNestedInput
   externalTaskShares?: Prisma.task_external_share_usersUncheckedUpdateManyWithoutUserNestedInput
   interfaceGuide?: Prisma.user_interface_guidesUncheckedUpdateOneWithoutUserNestedInput
+  greetingDismissals?: Prisma.user_greeting_dismissalsUncheckedUpdateManyWithoutUserNestedInput
   mcpGrants?: Prisma.mcp_oauth_grantsUncheckedUpdateManyWithoutUserNestedInput
   platformAdminAssignment?: Prisma.platform_admin_assignmentsUncheckedUpdateOneWithoutUserNestedInput
   platformAdminGrants?: Prisma.platform_admin_assignmentsUncheckedUpdateManyWithoutGrantorNestedInput
@@ -1712,6 +1889,7 @@ export type usersCreateWithoutMcpGrantsInput = {
   externalTaskShares?: Prisma.task_external_share_usersCreateNestedManyWithoutUserInput
   tablePreferences?: Prisma.user_table_preferencesCreateNestedManyWithoutUserInput
   interfaceGuide?: Prisma.user_interface_guidesCreateNestedOneWithoutUserInput
+  greetingDismissals?: Prisma.user_greeting_dismissalsCreateNestedManyWithoutUserInput
   platformAdminAssignment?: Prisma.platform_admin_assignmentsCreateNestedOneWithoutUserInput
   platformAdminGrants?: Prisma.platform_admin_assignmentsCreateNestedManyWithoutGrantorInput
   platformAdminUpdates?: Prisma.platform_admin_assignmentsCreateNestedManyWithoutUpdaterInput
@@ -1738,6 +1916,7 @@ export type usersUncheckedCreateWithoutMcpGrantsInput = {
   externalTaskShares?: Prisma.task_external_share_usersUncheckedCreateNestedManyWithoutUserInput
   tablePreferences?: Prisma.user_table_preferencesUncheckedCreateNestedManyWithoutUserInput
   interfaceGuide?: Prisma.user_interface_guidesUncheckedCreateNestedOneWithoutUserInput
+  greetingDismissals?: Prisma.user_greeting_dismissalsUncheckedCreateNestedManyWithoutUserInput
   platformAdminAssignment?: Prisma.platform_admin_assignmentsUncheckedCreateNestedOneWithoutUserInput
   platformAdminGrants?: Prisma.platform_admin_assignmentsUncheckedCreateNestedManyWithoutGrantorInput
   platformAdminUpdates?: Prisma.platform_admin_assignmentsUncheckedCreateNestedManyWithoutUpdaterInput
@@ -1780,6 +1959,7 @@ export type usersUpdateWithoutMcpGrantsInput = {
   externalTaskShares?: Prisma.task_external_share_usersUpdateManyWithoutUserNestedInput
   tablePreferences?: Prisma.user_table_preferencesUpdateManyWithoutUserNestedInput
   interfaceGuide?: Prisma.user_interface_guidesUpdateOneWithoutUserNestedInput
+  greetingDismissals?: Prisma.user_greeting_dismissalsUpdateManyWithoutUserNestedInput
   platformAdminAssignment?: Prisma.platform_admin_assignmentsUpdateOneWithoutUserNestedInput
   platformAdminGrants?: Prisma.platform_admin_assignmentsUpdateManyWithoutGrantorNestedInput
   platformAdminUpdates?: Prisma.platform_admin_assignmentsUpdateManyWithoutUpdaterNestedInput
@@ -1806,6 +1986,7 @@ export type usersUncheckedUpdateWithoutMcpGrantsInput = {
   externalTaskShares?: Prisma.task_external_share_usersUncheckedUpdateManyWithoutUserNestedInput
   tablePreferences?: Prisma.user_table_preferencesUncheckedUpdateManyWithoutUserNestedInput
   interfaceGuide?: Prisma.user_interface_guidesUncheckedUpdateOneWithoutUserNestedInput
+  greetingDismissals?: Prisma.user_greeting_dismissalsUncheckedUpdateManyWithoutUserNestedInput
   platformAdminAssignment?: Prisma.platform_admin_assignmentsUncheckedUpdateOneWithoutUserNestedInput
   platformAdminGrants?: Prisma.platform_admin_assignmentsUncheckedUpdateManyWithoutGrantorNestedInput
   platformAdminUpdates?: Prisma.platform_admin_assignmentsUncheckedUpdateManyWithoutUpdaterNestedInput
@@ -1831,6 +2012,7 @@ export type usersCreateWithoutInterfaceGuideInput = {
   companyUsers?: Prisma.company_usersCreateNestedManyWithoutUserInput
   externalTaskShares?: Prisma.task_external_share_usersCreateNestedManyWithoutUserInput
   tablePreferences?: Prisma.user_table_preferencesCreateNestedManyWithoutUserInput
+  greetingDismissals?: Prisma.user_greeting_dismissalsCreateNestedManyWithoutUserInput
   mcpGrants?: Prisma.mcp_oauth_grantsCreateNestedManyWithoutUserInput
   platformAdminAssignment?: Prisma.platform_admin_assignmentsCreateNestedOneWithoutUserInput
   platformAdminGrants?: Prisma.platform_admin_assignmentsCreateNestedManyWithoutGrantorInput
@@ -1857,6 +2039,7 @@ export type usersUncheckedCreateWithoutInterfaceGuideInput = {
   companyUsers?: Prisma.company_usersUncheckedCreateNestedManyWithoutUserInput
   externalTaskShares?: Prisma.task_external_share_usersUncheckedCreateNestedManyWithoutUserInput
   tablePreferences?: Prisma.user_table_preferencesUncheckedCreateNestedManyWithoutUserInput
+  greetingDismissals?: Prisma.user_greeting_dismissalsUncheckedCreateNestedManyWithoutUserInput
   mcpGrants?: Prisma.mcp_oauth_grantsUncheckedCreateNestedManyWithoutUserInput
   platformAdminAssignment?: Prisma.platform_admin_assignmentsUncheckedCreateNestedOneWithoutUserInput
   platformAdminGrants?: Prisma.platform_admin_assignmentsUncheckedCreateNestedManyWithoutGrantorInput
@@ -1899,6 +2082,7 @@ export type usersUpdateWithoutInterfaceGuideInput = {
   companyUsers?: Prisma.company_usersUpdateManyWithoutUserNestedInput
   externalTaskShares?: Prisma.task_external_share_usersUpdateManyWithoutUserNestedInput
   tablePreferences?: Prisma.user_table_preferencesUpdateManyWithoutUserNestedInput
+  greetingDismissals?: Prisma.user_greeting_dismissalsUpdateManyWithoutUserNestedInput
   mcpGrants?: Prisma.mcp_oauth_grantsUpdateManyWithoutUserNestedInput
   platformAdminAssignment?: Prisma.platform_admin_assignmentsUpdateOneWithoutUserNestedInput
   platformAdminGrants?: Prisma.platform_admin_assignmentsUpdateManyWithoutGrantorNestedInput
@@ -1925,6 +2109,7 @@ export type usersUncheckedUpdateWithoutInterfaceGuideInput = {
   companyUsers?: Prisma.company_usersUncheckedUpdateManyWithoutUserNestedInput
   externalTaskShares?: Prisma.task_external_share_usersUncheckedUpdateManyWithoutUserNestedInput
   tablePreferences?: Prisma.user_table_preferencesUncheckedUpdateManyWithoutUserNestedInput
+  greetingDismissals?: Prisma.user_greeting_dismissalsUncheckedUpdateManyWithoutUserNestedInput
   mcpGrants?: Prisma.mcp_oauth_grantsUncheckedUpdateManyWithoutUserNestedInput
   platformAdminAssignment?: Prisma.platform_admin_assignmentsUncheckedUpdateOneWithoutUserNestedInput
   platformAdminGrants?: Prisma.platform_admin_assignmentsUncheckedUpdateManyWithoutGrantorNestedInput
@@ -1941,6 +2126,7 @@ export type UsersCountOutputType = {
   companyUsers: number
   externalTaskShares: number
   tablePreferences: number
+  greetingDismissals: number
   mcpGrants: number
   platformAdminGrants: number
   platformAdminUpdates: number
@@ -1951,6 +2137,7 @@ export type UsersCountOutputTypeSelect<ExtArgs extends runtime.Types.Extensions.
   companyUsers?: boolean | UsersCountOutputTypeCountCompanyUsersArgs
   externalTaskShares?: boolean | UsersCountOutputTypeCountExternalTaskSharesArgs
   tablePreferences?: boolean | UsersCountOutputTypeCountTablePreferencesArgs
+  greetingDismissals?: boolean | UsersCountOutputTypeCountGreetingDismissalsArgs
   mcpGrants?: boolean | UsersCountOutputTypeCountMcpGrantsArgs
   platformAdminGrants?: boolean | UsersCountOutputTypeCountPlatformAdminGrantsArgs
   platformAdminUpdates?: boolean | UsersCountOutputTypeCountPlatformAdminUpdatesArgs
@@ -1997,6 +2184,13 @@ export type UsersCountOutputTypeCountTablePreferencesArgs<ExtArgs extends runtim
 /**
  * UsersCountOutputType without action
  */
+export type UsersCountOutputTypeCountGreetingDismissalsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  where?: Prisma.user_greeting_dismissalsWhereInput
+}
+
+/**
+ * UsersCountOutputType without action
+ */
 export type UsersCountOutputTypeCountMcpGrantsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   where?: Prisma.mcp_oauth_grantsWhereInput
 }
@@ -2037,6 +2231,7 @@ export type usersSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = 
   externalTaskShares?: boolean | Prisma.users$externalTaskSharesArgs<ExtArgs>
   tablePreferences?: boolean | Prisma.users$tablePreferencesArgs<ExtArgs>
   interfaceGuide?: boolean | Prisma.users$interfaceGuideArgs<ExtArgs>
+  greetingDismissals?: boolean | Prisma.users$greetingDismissalsArgs<ExtArgs>
   mcpGrants?: boolean | Prisma.users$mcpGrantsArgs<ExtArgs>
   platformAdminAssignment?: boolean | Prisma.users$platformAdminAssignmentArgs<ExtArgs>
   platformAdminGrants?: boolean | Prisma.users$platformAdminGrantsArgs<ExtArgs>
@@ -2103,6 +2298,7 @@ export type usersInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs =
   externalTaskShares?: boolean | Prisma.users$externalTaskSharesArgs<ExtArgs>
   tablePreferences?: boolean | Prisma.users$tablePreferencesArgs<ExtArgs>
   interfaceGuide?: boolean | Prisma.users$interfaceGuideArgs<ExtArgs>
+  greetingDismissals?: boolean | Prisma.users$greetingDismissalsArgs<ExtArgs>
   mcpGrants?: boolean | Prisma.users$mcpGrantsArgs<ExtArgs>
   platformAdminAssignment?: boolean | Prisma.users$platformAdminAssignmentArgs<ExtArgs>
   platformAdminGrants?: boolean | Prisma.users$platformAdminGrantsArgs<ExtArgs>
@@ -2121,6 +2317,7 @@ export type $usersPayload<ExtArgs extends runtime.Types.Extensions.InternalArgs 
     externalTaskShares: Prisma.$task_external_share_usersPayload<ExtArgs>[]
     tablePreferences: Prisma.$user_table_preferencesPayload<ExtArgs>[]
     interfaceGuide: Prisma.$user_interface_guidesPayload<ExtArgs> | null
+    greetingDismissals: Prisma.$user_greeting_dismissalsPayload<ExtArgs>[]
     mcpGrants: Prisma.$mcp_oauth_grantsPayload<ExtArgs>[]
     platformAdminAssignment: Prisma.$platform_admin_assignmentsPayload<ExtArgs> | null
     platformAdminGrants: Prisma.$platform_admin_assignmentsPayload<ExtArgs>[]
@@ -2541,6 +2738,7 @@ export interface Prisma__usersClient<T, Null = never, ExtArgs extends runtime.Ty
   externalTaskShares<T extends Prisma.users$externalTaskSharesArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.users$externalTaskSharesArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$task_external_share_usersPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   tablePreferences<T extends Prisma.users$tablePreferencesArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.users$tablePreferencesArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$user_table_preferencesPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   interfaceGuide<T extends Prisma.users$interfaceGuideArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.users$interfaceGuideArgs<ExtArgs>>): Prisma.Prisma__user_interface_guidesClient<runtime.Types.Result.GetResult<Prisma.$user_interface_guidesPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
+  greetingDismissals<T extends Prisma.users$greetingDismissalsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.users$greetingDismissalsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$user_greeting_dismissalsPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   mcpGrants<T extends Prisma.users$mcpGrantsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.users$mcpGrantsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$mcp_oauth_grantsPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   platformAdminAssignment<T extends Prisma.users$platformAdminAssignmentArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.users$platformAdminAssignmentArgs<ExtArgs>>): Prisma.Prisma__platform_admin_assignmentsClient<runtime.Types.Result.GetResult<Prisma.$platform_admin_assignmentsPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
   platformAdminGrants<T extends Prisma.users$platformAdminGrantsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.users$platformAdminGrantsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$platform_admin_assignmentsPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
@@ -3112,6 +3310,30 @@ export type users$interfaceGuideArgs<ExtArgs extends runtime.Types.Extensions.In
    */
   include?: Prisma.user_interface_guidesInclude<ExtArgs> | null
   where?: Prisma.user_interface_guidesWhereInput
+}
+
+/**
+ * users.greetingDismissals
+ */
+export type users$greetingDismissalsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the user_greeting_dismissals
+   */
+  select?: Prisma.user_greeting_dismissalsSelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the user_greeting_dismissals
+   */
+  omit?: Prisma.user_greeting_dismissalsOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.user_greeting_dismissalsInclude<ExtArgs> | null
+  where?: Prisma.user_greeting_dismissalsWhereInput
+  orderBy?: Prisma.user_greeting_dismissalsOrderByWithRelationInput | Prisma.user_greeting_dismissalsOrderByWithRelationInput[]
+  cursor?: Prisma.user_greeting_dismissalsWhereUniqueInput
+  take?: number
+  skip?: number
+  distinct?: Prisma.User_greeting_dismissalsScalarFieldEnum | Prisma.User_greeting_dismissalsScalarFieldEnum[]
 }
 
 /**

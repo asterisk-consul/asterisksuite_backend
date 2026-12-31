@@ -417,7 +417,7 @@ export class FilesService {
   findPhotoAssociation(photoId: string) {
     return this.prisma.entity_photos.findFirst({
       where: { id: photoId, deleted_at: null },
-      select: { entity_type: true, entity_id: true },
+      select: { entity_type: true, entity_id: true, created_by: true, files: { select: { uploaded_by: true } } },
     });
   }
 
@@ -768,6 +768,7 @@ export class FilesService {
         file_name: storedFile.file_name || physical?.fileName || 'Archivo adjunto',
         file_size: fileSize,
         mime_type: mimeType,
+        created_by: p.created_by,
       };
     });
   }
@@ -844,6 +845,16 @@ export class FilesService {
 
   isTaskAttachmentFile(fileId: string) {
     return this.prisma.entity_photos.findFirst({ where: { file_id: fileId, entity_type: 'task', deleted_at: null }, select: { id: true } }).then(Boolean);
+  }
+
+  isPaymentAttachmentFile(fileId: string) {
+    return this.prisma.entity_photos.findFirst({ where: { file_id: fileId, entity_type: 'payment', deleted_at: null }, select: { id: true } }).then(Boolean);
+  }
+
+  async assertPaymentAttachmentTarget(paymentId: string) {
+    const payment = await this.prisma.payments.findFirst({ where: { id: paymentId, deleted_at: null }, select: { id: true, status: true } });
+    if (!payment) throw new BadRequestException('El pago o cobro no existe o fue eliminado');
+    return payment;
   }
 
   async deletePhoto(photoId: string, userId?: string) {
